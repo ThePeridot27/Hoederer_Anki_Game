@@ -1,0 +1,248 @@
+"""The game's own save file: settings, ledger, Siege progress, flags.
+
+Kept separate from Anki's collection. Removing the add-on leaves cards untouched.
+Writes are atomic (temp file + replace) and a rolling daily copy is kept.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+import shutil
+import time
+from typing import Any
+
+SCHEMA_VERSION = 1
+BACKUPS_KEPT = 10
+
+DEFAULT_SETTINGS: dict[str, Any] = {
+    "deck": "",  # empty = auto-detect
+    "siege_daily_cap": 150,
+    "context_on_prompt": True,
+    "autoplay_word_audio": True,
+    "autoplay_sentence_audio": False,
+    "sfx_volume": 0.5,
+    "quick_mode": False,
+    "reduce_motion": False,
+    "field_overrides": {},  # note type name -> {role: field}
+}
+
+DEFAULT_STATE: dict[str, Any] = {
+    "version": SCHEMA_VERSION,
+    "created": None,
+    "settings": DEFAULT_SETTINGS,
+    "phase": "unset",  # unset -> siege -> campaign
+    "stage": 1,
+    "supplies": 0,
+    "last_day_played": None,
+    "days": {},  # anki day number (str) -> day ledger
+    "totals": {
+        "answered": 0,
+        "readings_right": 0,
+        "typos_accepted": 0,
+        "overrides": 0,
+        "time_ms": 0,
+        "contracts_completed": 0,
+        "best_momentum": 0,
+    },
+    "siege": {
+        "started": False,
+        "backup_done": False,
+        "initial_pool": None,
+        "kept": 0,
+        "lost": 0,
+        "broken_day": None,
+        "intro_seen": False,
+    },
+    "alt_readings": {},  # note id (str) -> [extra accepted readings]
+    "lines_recent": {},  # line key -> recently used indexes
+}
+
+EMPTY_DAY: dict[str, Any] = {
+    "answered": 0,
+    "readings_right": 0,
+    "typos_accepted": 0,
+    "overrides": 0,
+    "time_ms": 0,
+    "again": 0,
+    "good": 0,
+    "siege_kept": 0,
+    "siege_lost": 0,
+    "best_momentum": 0,
+    "supplies_earned": 0,
+    "contract_completed": False,
+}
+
+
+def _merge(defaults: dict, loaded: dict) -> dict:
+    out = copy.deepcopy(defaults)
+    for key, value in loaded.items():
+        if key in out and isinstance(out[key], dict) and isinstance(value, dict) and key not in ("days", "alt_readings", "lines_recent", "field_overrides"):
+            out[key] = _merge(out[key], value)
+        else:
+            out[key] = value
+    return out
+
+
+class GameState:
+    def __init__(self, folder: str) -> None:
+        self.folder = folder
+        self.path = os.path.join(folder, "save.json")
+        self.backup_dir = os.path.join(folder, "save_backups")
+        os.makedirs(self.folder, exist_ok=True)
+        self.data = self._load()
+        self._undo_stack: list[dict] = []
+
+    # persistence -----------------------------------------------------------
+
+    def _load(self) -> dict:
+        if os.path.exists(self.path):
+            try:
+                with open(self.path, encoding="utf-8") as f:
+                    loaded = json.load(f)
+                return _merge(DEFAULT_STATE, loaded)
+            except (OSError, ValueError):
+                # keep the broken file for inspection, start from the newest backup
+                shutil.copy(self.path, self.path + f".broken-{int(time.time())}")
+                restored = self._newest_backup()
+                if restored is not None:
+                    return _merge(DEFAULT_STATE, restored)
+        data = copy.deepcopy(DEFAULT_STATE)
+        data["created"] = int(time.time())
+        return data
+
+    def _newest_backup(self) -> dict | None:
+        if not os.path.isdir(self.backup_dir):
+            return None
+        files = sorted(f for f in os.listdir(self.backup_dir) if f.endswith(".json"))
+        for name in reversed(files):
+            try:
+                with open(os.path.join(self.backup_dir, name), encoding="utf-8") as f:
+                    return json.load(f)
+            except (OSError, ValueError):
+                continue
+        return None
+
+    def save(self) -> None:
+        tmp = self.path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(self.data, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, self.path)
+        self._rolling_backup()
+
+    def _rolling_backup(self) -> None:
+        os.makedirs(self.backup_dir, exist_ok=True)
+        name = time.strftime("save-%Y%m%d.json")
+        shutil.copy(self.path, os.path.join(self.backup_dir, name))
+        files = sorted(f for f in os.listdir(self.backup_dir) if f.endswith(".json"))
+        for old in files[:-BACKUPS_KEPT]:
+            try:
+                os.remove(os.path.join(self.backup_dir, old))
+            except OSError:
+                pass
+
+    # accessors -------------------------------------------------------------
+
+    @property
+    def settings(self) -> dict:
+        return self.data["settings"]
+
+    def day(self, day_number: int) -> dict:
+        days = self.data["days"]
+        key = str(day_number)
+        if key not in days:
+            days[key] = copy.deepcopy(EMPTY_DAY)
+        else:
+            for k, v in EMPTY_DAY.items():
+                days[key].setdefault(k, v)
+        return days[key]
+
+    def set_setting(self, key: str, value: Any) -> None:
+        if key not in DEFAULT_SETTINGS:
+            raise KeyError(key)
+        if key == "siege_daily_cap":
+            value = max(100, min(250, int(value)))
+        if key == "sfx_volume":
+            value = max(0.0, min(1.0, float(value)))
+        self.settings[key] = value
+        self.save()
+
+    # ledger ----------------------------------------------------------------
+
+    def record_answer(
+        self,
+        day_number: int,
+        *,
+        rating: str,
+        reading_right: bool,
+        typo: bool,
+        override: bool,
+        time_ms: int,
+        momentum: int,
+        siege_outcome: str | None = None,
+    ) -> dict:
+        """Write one answer into the ledger; returns the delta so it can be undone."""
+        day = self.day(day_number)
+        totals = self.data["totals"]
+        delta = {
+            "day": day_number,
+            "answered": 1,
+            "readings_right": int(reading_right),
+            "typos_accepted": int(typo),
+            "overrides": int(override),
+            "time_ms": max(0, min(int(time_ms), 120_000)),
+            "again": int(rating == "again"),
+            "good": int(rating == "good"),
+            "siege_kept": int(siege_outcome == "keep"),
+            "siege_lost": int(siege_outcome == "lost"),
+            "supplies": 1,
+        }
+        for key in ("answered", "readings_right", "typos_accepted", "overrides", "time_ms", "again", "good", "siege_kept", "siege_lost"):
+            day[key] += delta[key]
+        for key in ("answered", "readings_right", "typos_accepted", "overrides", "time_ms"):
+            totals[key] += delta[key]
+        day["supplies_earned"] += delta["supplies"]
+        self.data["supplies"] += delta["supplies"]
+        if siege_outcome:
+            self.data["siege"]["kept" if siege_outcome == "keep" else "lost"] += 1
+        day["best_momentum"] = max(day["best_momentum"], momentum)
+        totals["best_momentum"] = max(totals["best_momentum"], momentum)
+        self.data["last_day_played"] = day_number
+        self._undo_stack.append(delta)
+        del self._undo_stack[:-50]
+        self.save()
+        return delta
+
+    def undo_last_answer(self) -> None:
+        if not self._undo_stack:
+            return
+        delta = self._undo_stack.pop()
+        day = self.day(delta["day"])
+        totals = self.data["totals"]
+        for key in ("answered", "readings_right", "typos_accepted", "overrides", "time_ms", "again", "good", "siege_kept", "siege_lost"):
+            day[key] = max(0, day[key] - delta[key])
+        for key in ("answered", "readings_right", "typos_accepted", "overrides", "time_ms"):
+            totals[key] = max(0, totals[key] - delta[key])
+        day["supplies_earned"] = max(0, day["supplies_earned"] - delta["supplies"])
+        self.data["supplies"] = max(0, self.data["supplies"] - delta["supplies"])
+        if delta["siege_kept"]:
+            self.data["siege"]["kept"] = max(0, self.data["siege"]["kept"] - 1)
+        if delta["siege_lost"]:
+            self.data["siege"]["lost"] = max(0, self.data["siege"]["lost"] - 1)
+        self.save()
+
+    def add_bonus(self, day_number: int, amount: int) -> None:
+        day = self.day(day_number)
+        day["supplies_earned"] += amount
+        self.data["supplies"] += amount
+        self.save()
+
+    def add_alt_reading(self, note_id: int, reading: str) -> None:
+        bucket = self.data["alt_readings"].setdefault(str(note_id), [])
+        if reading and reading not in bucket:
+            bucket.append(reading)
+        self.save()
+
+    def alt_readings(self, note_id: int) -> list[str]:
+        return list(self.data["alt_readings"].get(str(note_id), []))

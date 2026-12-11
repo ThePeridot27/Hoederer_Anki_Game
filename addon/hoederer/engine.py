@@ -1,0 +1,344 @@
+"""Scheduler bridge: everything the game does to the Anki collection.
+
+Imports only `anki` (no GUI), so the test suite can drive it against a real
+collection. The rules in the project bible apply here:
+
+- Anki's FSRS scheduler decides when cards are due. The game only shows the
+  queue and passes back Again or Good.
+- The only schedule change outside grading is the Siege reset (lost cards back
+  to new, original position restored, tagged), done after a backup.
+- Every collection change goes through Anki's undo system.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from anki.collection import Collection, SearchNode  # import first: avoids a circular import
+from anki.cards import Card
+from anki.scheduler.v3 import CardAnswer
+from anki.utils import ids2str
+
+from . import fields as fieldmap
+from . import text
+from .state import GameState
+
+SIEGE_TAG = "siege::lost"
+SIEGE_UNDO_NAME = "Siege: ground lost"
+CARD_KINDS = {0: "new", 1: "learning", 2: "review", 3: "relearning"}
+
+
+class GameError(Exception):
+    pass
+
+
+class Engine:
+    def __init__(self, col: Collection, state: GameState) -> None:
+        self.col = col
+        self.state = state
+        self._current: dict[str, Any] | None = None
+        self._last_undo_step: int | None = None
+
+    # deck ------------------------------------------------------------------
+
+    def deck_name(self) -> str:
+        name = self.state.settings.get("deck") or ""
+        if name and self.col.decks.id_for_name(name):
+            return name
+        detected = self.detect_deck()
+        if detected:
+            self.state.settings["deck"] = detected
+            self.state.save()
+            return detected
+        return self.col.decks.name(self.col.decks.get_current_id())
+
+    def detect_deck(self) -> str | None:
+        """Deck holding the most cards of a note type that matches a known profile."""
+        best: tuple[int, str] | None = None
+        for model in self.col.models.all_names_and_ids():
+            nt = self.col.models.get(model.id)
+            if not nt:
+                continue
+            profile, _ = fieldmap.detect([f["name"] for f in nt["flds"]])
+            if profile == "guessed":
+                continue
+            rows = self.col.db.all(
+                "select c.did, count() from cards c join notes n on c.nid = n.id where n.mid = ? group by c.did",
+                model.id,
+            )
+            for did, count in rows:
+                name = self.col.decks.name_if_exists(did)
+                if name and (best is None or count > best[0]):
+                    best = (count, name)
+        return best[1] if best else None
+
+    def deck_search(self) -> str:
+        return self.col.build_search_string(SearchNode(deck=self.deck_name()))
+
+    def select_deck(self) -> None:
+        did = self.col.decks.id_for_name(self.deck_name())
+        if did:
+            self.col.decks.select(did)
+
+    def deck_names(self) -> list[str]:
+        return sorted(d.name for d in self.col.decks.all_names_and_ids(include_filtered=False))
+
+    def today(self) -> int:
+        return self.col.sched.today
+
+    # mapping -----------------------------------------------------------------
+
+    def mapping_for(self, note) -> tuple[str, dict[str, str]]:
+        nt = note.note_type()
+        names = [f["name"] for f in nt["flds"]]
+        profile, mapping = fieldmap.detect(names)
+        overrides = self.state.settings.get("field_overrides", {}).get(nt["name"], {})
+        for role, field in overrides.items():
+            if field in names:
+                mapping[role] = field
+        return profile, mapping
+
+    # payloads ----------------------------------------------------------------
+
+    def card_payload(self, card: Card, mode: str) -> dict[str, Any]:
+        note = card.note()
+        profile, mapping = self.mapping_for(note)
+
+        def raw(role: str) -> str:
+            field = mapping.get(role)
+            return note[field] if field and field in note else ""
+
+        word = text.plain(raw("word"))
+        readings = text.split_readings(raw("reading"))
+        alt = self.state.alt_readings(note.id)
+        norm_word = text.normalize_reading(word)
+        kana_only = bool(word) and any(norm_word == text.normalize_reading(r) for r in readings)
+        memory = getattr(card, "memory_state", None)
+        word_furigana = raw("word_furigana")
+        return {
+            "cid": card.id,
+            "nid": note.id,
+            "mode": mode,
+            "kind": CARD_KINDS.get(card.type, "review"),
+            "leech": note.has_tag("leech"),
+            "lapses": card.lapses,
+            "reps": card.reps,
+            "interval": card.ivl,
+            "difficulty": round(memory.difficulty, 2) if memory else None,
+            "flag": card.user_flag(),
+            "profile": profile,
+            "word": word,
+            "word_furigana": text.furigana_html(word_furigana) if word_furigana else "",
+            "readings": readings,
+            "alt_readings": alt,
+            "kana_only": kana_only,
+            "meaning": text.sanitize(raw("meaning")),
+            "pos": text.plain(raw("pos")),
+            "caution": text.plain(raw("caution")),
+            "word_audio": text.sounds(raw("word_audio")),
+            "sentence": text.furigana_base(raw("sentence")),
+            "sentence_furigana": text.furigana_html(raw("sentence_furigana")),
+            "sentence_english": text.sanitize(raw("sentence_english")),
+            "sentence_clozed": text.furigana_html(raw("sentence_clozed")),
+            "sentence_audio": text.sounds(raw("sentence_audio")),
+        }
+
+    def refresh_current(self) -> dict[str, Any] | None:
+        if not self._current:
+            return None
+        card = self.col.get_card(self._current["cid"])
+        card.timer_started = self._current["card"].timer_started
+        self._current["card"] = card
+        return self.card_payload(card, self._current["mode"])
+
+    # contract (normal reviewing) -------------------------------------------------
+
+    def contract_counts(self) -> dict[str, int]:
+        self.select_deck()
+        qc = self.col.sched.get_queued_cards(fetch_limit=0)
+        return {"new": qc.new_count, "learning": qc.learning_count, "review": qc.review_count}
+
+    def learning_later_today(self) -> int:
+        return len(self.col.find_cards(f"{self.deck_search()} is:learn -is:due"))
+
+    def contract_next(self) -> dict[str, Any]:
+        self.select_deck()
+        qc = self.col.sched.get_queued_cards(fetch_limit=1)
+        counts = {"new": qc.new_count, "learning": qc.learning_count, "review": qc.review_count}
+        if not qc.cards:
+            self._current = None
+            return {"done": True, "counts": counts, "later": self.learning_later_today()}
+        top = qc.cards[0]
+        card = Card(self.col, backend_card=top.card)
+        card.start_timer()
+        self._current = {"cid": card.id, "card": card, "states": top.states, "mode": "contract"}
+        return {"done": False, "counts": counts, "card": self.card_payload(card, "contract")}
+
+    def contract_answer(self, cid: int, rating: str) -> dict[str, Any]:
+        cur = self._require_current(cid, "contract")
+        return self._grade(cur, rating)
+
+    # Siege (backlog triage) ------------------------------------------------------
+
+    def siege_pool(self) -> list[int]:
+        """Due, non-new cards in the deck: learning first, then deck order."""
+        ids = self.col.find_cards(f"{self.deck_search()} is:due -is:new -is:suspended -is:buried")
+        if not ids:
+            return []
+        rows = self.col.db.all(
+            f"select c.id, c.type, n.mid, n.flds from cards c join notes n on c.nid = n.id where c.id in {ids2str(ids)}"
+        )
+        order_index: dict[int, int | None] = {}
+
+        def order_of(mid: int, flds: str) -> float:
+            if mid not in order_index:
+                nt = self.col.models.get(mid)
+                names = [f["name"] for f in nt["flds"]] if nt else []
+                _, mapping = fieldmap.detect(names)
+                order_field = mapping.get("order")
+                order_index[mid] = names.index(order_field) if order_field in names else None
+            idx = order_index[mid]
+            if idx is None:
+                return float("inf")
+            try:
+                return float(text.plain(flds.split("\x1f")[idx]))
+            except (IndexError, ValueError):
+                return float("inf")
+
+        rows.sort(key=lambda r: (0 if r[1] in (1, 3) else 1, order_of(r[2], r[3]), r[0]))
+        return [r[0] for r in rows]
+
+    def siege_status(self) -> dict[str, Any]:
+        pool = self.siege_pool()
+        day = self.state.day(self.today())
+        done_today = day["siege_kept"] + day["siege_lost"]
+        cap = int(self.state.settings["siege_daily_cap"])
+        siege = self.state.data["siege"]
+        return {
+            "remaining": len(pool),
+            "today": done_today,
+            "cap": cap,
+            "kept": siege["kept"],
+            "lost": siege["lost"],
+            "initial": siege["initial_pool"],
+            "started": siege["started"],
+            "backup_done": siege["backup_done"],
+            "broken": siege["broken_day"] is not None,
+            "days_left": -(-len(pool) // cap) if pool else 0,
+        }
+
+    def siege_begin(self, backup) -> dict[str, Any]:
+        """Start the Siege. `backup` is a callable that makes a full Anki backup."""
+        siege = self.state.data["siege"]
+        if not siege["backup_done"]:
+            backup()
+            siege["backup_done"] = True
+        if not siege["started"]:
+            siege["started"] = True
+            siege["initial_pool"] = len(self.siege_pool())
+        self.state.data["phase"] = "siege"
+        self.state.save()
+        return self.siege_status()
+
+    def siege_next(self) -> dict[str, Any]:
+        siege = self.state.data["siege"]
+        if not siege["started"]:
+            raise GameError("The Siege has not begun.")
+        status = self.siege_status()
+        if status["remaining"] == 0:
+            if siege["broken_day"] is None:
+                siege["broken_day"] = self.today()
+                self.state.data["phase"] = "campaign"
+                self.state.save()
+            self._current = None
+            return {"done": True, "broken": True, "status": status}
+        if status["today"] >= status["cap"]:
+            self._current = None
+            return {"done": True, "broken": False, "status": status}
+        cid = self.siege_pool()[0]
+        card = self.col.get_card(cid)
+        card.start_timer()
+        states = self.col._backend.get_scheduling_states(cid)
+        self._current = {"cid": cid, "card": card, "states": states, "mode": "siege"}
+        return {"done": False, "status": status, "card": self.card_payload(card, "siege")}
+
+    def siege_answer(self, cid: int, outcome: str) -> dict[str, Any]:
+        cur = self._require_current(cid, "siege")
+        card: Card = cur["card"]
+        if outcome == "keep":
+            result = self._grade(cur, "good")
+        elif outcome == "lost":
+            if card.type in (1, 3):
+                # still being learned: a normal Again, no reset
+                result = self._grade(cur, "again")
+            else:
+                pos = self.col.add_custom_undo_entry(SIEGE_UNDO_NAME)
+                self.col.sched.schedule_cards_as_new([cid], restore_position=True, reset_counts=False)
+                self.col.tags.bulk_add([card.nid], SIEGE_TAG)
+                self.col.merge_undo_entries(pos)
+                self._current = None
+                self._last_undo_step = self.col.undo_status().last_step
+                result = {"leech": False, "reset": True}
+        else:
+            raise GameError(f"Unknown outcome {outcome!r}")
+        return result
+
+    # shared ------------------------------------------------------------------
+
+    def _require_current(self, cid: int, mode: str) -> dict[str, Any]:
+        cur = self._current
+        if not cur or cur["cid"] != cid or cur["mode"] != mode:
+            raise GameError("That card is no longer in front of you.")
+        return cur
+
+    def _grade(self, cur: dict[str, Any], rating: str) -> dict[str, Any]:
+        value = CardAnswer.AGAIN if rating == "again" else CardAnswer.GOOD
+        states = cur["states"]
+        new_state = states.again if value == CardAnswer.AGAIN else states.good
+        leech = value == CardAnswer.AGAIN and self.col.sched.state_is_leech(new_state)
+        answer = self.col.sched.build_answer(card=cur["card"], states=states, rating=value)
+        self.col.sched.answer_card(answer)
+        self._current = None
+        self._last_undo_step = self.col.undo_status().last_step
+        return {"leech": leech, "reset": False}
+
+    def can_undo(self) -> bool:
+        status = self.col.undo_status()
+        return bool(status.undo) and self._last_undo_step is not None and status.last_step == self._last_undo_step
+
+    def undo(self) -> str:
+        if not self.can_undo():
+            raise GameError("Nothing of yours to undo.")
+        changes = self.col.undo()
+        self._current = None
+        self._last_undo_step = None
+        return getattr(changes, "operation", "") or "Undo"
+
+    def bury(self, cid: int) -> None:
+        # not undoable from inside the game (Anki's Edit > Undo still works)
+        self.col.sched.bury_cards([cid], manual=True)
+        self._current = None
+        self._last_undo_step = None
+
+    def suspend(self, cid: int) -> None:
+        self.col.sched.suspend_cards([cid])
+        self._current = None
+        self._last_undo_step = None
+
+    def toggle_flag(self, cid: int) -> int:
+        card = self.col.get_card(cid)
+        new_flag = 0 if card.user_flag() == 1 else 1
+        self.col.set_user_flag_for_cards(new_flag, [cid])
+        self._last_undo_step = None
+        if self._current and self._current["cid"] == cid:
+            self._current["card"].set_user_flag(new_flag)
+        return new_flag
+
+    def ledger(self, days: int = 14) -> list[dict[str, Any]]:
+        today = self.today()
+        out = []
+        for d in range(today - days + 1, today + 1):
+            entry = self.state.data["days"].get(str(d))
+            if entry:
+                out.append({"day": d, **entry})
+        return out

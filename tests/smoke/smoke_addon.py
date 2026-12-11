@@ -1,0 +1,122 @@
+"""Integration smoke test: runs inside a real Anki 26.09.3 (offscreen), drives the camp window."""
+import json, os, traceback
+from aqt import mw, gui_hooks
+from aqt.qt import QTimer
+
+OUT = os.environ["SMOKE_OUT"]
+LOG = open(os.path.join(OUT, "smoke.log"), "w")
+FIX = os.environ["SMOKE_FIXTURE"]
+FIELDS = ["Optimized-Voc-Index", "Vocabulary-Kanji", "Vocabulary-Furigana", "Vocabulary-Kana", "Vocabulary-English",
+          "Vocabulary-Audio", "Vocabulary-Pos", "Caution", "Expression", "Reading", "Sentence-Kana", "Sentence-English",
+          "Sentence-Clozed", "Sentence-Audio", "Notes", "Core-Index", "Optimized-Sent-Index", "Frequency"]
+DECK = "KANJI::Core 2000 kanji vocab"
+results = {}
+
+def L(*a):
+    LOG.write(" ".join(str(x) for x in a) + "\n"); LOG.flush()
+
+def populate():
+    from anki.collection import Collection  # noqa
+    from anki.cards import Card
+    from anki.scheduler.v3 import CardAnswer
+    col = mw.col
+    col.set_config("fsrs", True)
+    mm = col.models
+    nt = mm.new("Core 2000")
+    for f in FIELDS: mm.add_field(nt, mm.new_field(f))
+    t = mm.new_template("Recognition"); t["qfmt"] = "{{Vocabulary-Kanji}}"; t["afmt"] = "{{FrontSide}}<hr id=answer>{{Vocabulary-Kana}}"
+    mm.add_template(nt, t); mm.add(nt); nt = mm.by_name("Core 2000")
+    did = col.decks.id(DECK)
+    rows = [l.rstrip("\n").split("\t") for l in open(FIX, encoding="utf-8") if not l.startswith("#")]
+    for r in rows:
+        n = col.new_note(nt)
+        for i, f in enumerate(FIELDS): n[f] = r[i]
+        col.add_note(n, did)
+    conf = col.decks.config_dict_for_deck_id(did); conf["new"]["perDay"] = 30; col.decks.update_config(conf)
+    col.decks.select(did)
+    for _ in range(4):
+        for _ in range(200):
+            qc = col.sched.get_queued_cards(fetch_limit=1)
+            if not qc.cards: break
+            top = qc.cards[0]; c = Card(col, backend_card=top.card); c.start_timer()
+            col.sched.answer_card(col.sched.build_answer(card=c, states=top.states, rating=CardAnswer.GOOD))
+        col.db.execute("update cards set due = due - 100000 where queue = 1")
+    ids = col.find_cards(f'"deck:{DECK}" is:review')
+    col.db.execute(f"update cards set due = ? where id in ({','.join(map(str, ids))})", col.sched.today - 40)
+    L("populated; overdue", len(ids))
+    results["overdue"] = len(ids)
+
+def finish(ok=True):
+    results["ok"] = ok
+    json.dump(results, open(os.path.join(OUT, "results.json"), "w"), indent=1)
+    L("done", ok)
+    os._exit(0)
+
+def run():
+    try:
+        populate()
+        from hoederer_camp.hoederer import window as W
+        W.open_game(mw)
+        win = W.GameWindow.instance
+        win.resize(1280, 860)
+        steps = []
+        def js(code, key=None):
+            def step(next_):
+                def cb(val):
+                    if key: results[key] = val
+                    next_()
+                win.web.evalWithCallback(code, cb)
+            steps.append(step)
+        def wait(ms):
+            steps.append(lambda next_: QTimer.singleShot(ms, next_))
+        def grab(name):
+            def step(next_):
+                win.web.grab().save(os.path.join(OUT, name)); next_()
+            steps.append(step)
+        def py(fn):
+            def step(next_):
+                try: fn()
+                except Exception: L(traceback.format_exc()); results.setdefault("errors", []).append(traceback.format_exc())
+                next_()
+            steps.append(step)
+        key = "document.dispatchEvent(new KeyboardEvent('keydown', {key: '%s', shiftKey: %s, ctrlKey: %s, bubbles: true}));"
+        wait(4000); grab("a_camp.png")
+        js("document.querySelector('.big-number') && document.querySelector('.big-number').textContent", "camp_number")
+        js(key % ("Enter", "false", "false")); wait(500)
+        for _ in range(4): js(key % ("Enter", "false", "false")); wait(250)
+        grab("b_orders.png")
+        js(key % ("Enter", "false", "false")); wait(3000)
+        grab("c_prompt.png")
+        js("JSON.stringify({word: Game._state.card.word, readings: Game._state.card.readings, kana_only: Game._state.card.kana_only, screen: Game._state.screen})", "first_card")
+        js("(function(){var i=document.getElementById('answer'); i.value=Game._state.card.readings[0]; })()")
+        js(key % ("Enter", "false", "false")); wait(800); grab("d_reveal.png")
+        js(key % ("Enter", "false", "false")); wait(1200)   # keep
+        js("Game._state.card && Game._state.card.word", "second_word")
+        js(key % ("Enter", "true", "false")); wait(600)     # don't know
+        grab("e_wrong.png")
+        js(key % ("Enter", "false", "false")); wait(1200)   # lost
+        def check_after():
+            st = win.state.data["siege"]; results["kept"] = st["kept"]; results["lost"] = st["lost"]
+            results["tagged_lost"] = len(mw.col.find_cards("tag:siege::lost"))
+            results["backups"] = len(os.listdir(mw.pm.backupFolder()))
+        py(check_after)
+        js(key % ("z", "false", "true")); wait(1500)        # undo
+        def check_undo():
+            results["tagged_after_undo"] = len(mw.col.find_cards("tag:siege::lost"))
+            results["lost_after_undo"] = win.state.data["siege"]["lost"]
+        py(check_undo)
+        grab("f_after_undo.png")
+        js(key % ("Escape", "false", "false")); wait(500); grab("g_pause.png")
+        js("document.body.innerText.indexOf('Something went wrong') >= 0", "error_toast_seen")
+        def close():
+            win.close(); results["closed"] = W.GameWindow.instance is None
+        py(close)
+        def chain(i=0):
+            if i >= len(steps): finish(True); return
+            steps[i](lambda: chain(i + 1))
+        chain()
+    except Exception:
+        L(traceback.format_exc()); results["fatal"] = traceback.format_exc(); finish(False)
+
+gui_hooks.main_window_did_init.append(lambda: QTimer.singleShot(1500, run))
+QTimer.singleShot(90000, lambda: (L("timeout"), finish(False)))

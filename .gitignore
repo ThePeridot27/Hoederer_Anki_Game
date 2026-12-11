@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+dist/
+tests/smoke/out/
+tools/preview/index.html
+tools/preview/mock_data.js
+addon/user_files/save.json
+addon/user_files/save_backups/
+addon/user_files/error.log
+addon/user_files/portraits/*
+!addon/user_files/portraits/README.txt
+addon/meta.json

@@ -1,0 +1,48 @@
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-sigil" viewBox="0 0 64 64">
+      <path d="M32 6a26 26 0 1 1-18.4 7.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M32 14c4 7 11 11 11 21a11 11 0 0 1-22 0c0-5 3-8 5-11 1 4 3 6 6 6-3-6-2-11 0-16z" fill="currentColor"/>
+      <path d="M13 51l9-9M51 51l-9-9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM19.4 13.5l1.6 1.2-1.8 3.1-1.9-.7a7 7 0 0 1-1.9 1.1l-.3 2h-3.6l-.3-2a7 7 0 0 1-1.9-1.1l-1.9.7-1.8-3.1 1.6-1.2a7 7 0 0 1 0-2.9L3.6 9.3l1.8-3.1 1.9.7a7 7 0 0 1 1.9-1.1l.3-2h3.6l.3 2a7 7 0 0 1 1.9 1.1l1.9-.7 1.8 3.1-1.6 1.2a7 7 0 0 1 0 2.9z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 2c2 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 .5 2 1.5 3 3 3-1.5-3-1-6 0-8z" fill="currentColor"/></symbol>
+    <symbol id="i-crate" viewBox="0 0 24 24"><path d="M3 8l9-4 9 4v9l-9 4-9-4z M3 8l9 4 9-4 M12 12v9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+<div id="app" class="app">
+  <canvas id="embers" class="embers" aria-hidden="true"></canvas>
+  <div class="glow" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="sigil"><use href="#i-sigil"/></svg>
+      <div class="brand-text">
+        <span class="brand-title">A Spared Life</span>
+        <span class="brand-sub" id="locus">The war table</span>
+      </div>
+    </div>
+    <div class="topstats">
+      <div class="stat" title="Supplies earned from reviews">
+        <svg class="stat-icon"><use href="#i-crate"/></svg>
+        <span class="stat-v" id="supplies">0</span>
+      </div>
+      <div class="stat momentum" id="momentumBox" title="Momentum: readings right in a row">
+        <svg class="stat-icon"><use href="#i-flame"/></svg>
+        <span class="stat-v" id="momentum">0</span>
+      </div>
+      <div class="progress" id="progress" hidden>
+        <div class="progress-fill" id="progressFill"></div>
+        <span class="progress-label" id="progressLabel"></span>
+      </div>
+      <button class="icon-btn" id="btnSettings" title="Settings"><svg><use href="#i-gear"/></svg></button>
+      <button class="icon-btn" id="btnPause" title="Pause (Esc)"><svg><use href="#i-pause"/></svg></button>
+    </div>
+  </header>
+  <main id="screen" class="screen" tabindex="-1"></main>
+  <footer class="hotkeys" id="hotkeys"></footer>
+  <div id="overlay" class="overlay" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</div>

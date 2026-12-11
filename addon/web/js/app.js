@@ -1,0 +1,711 @@
+/* A Spared Life — game screens and flow (M1: camp, Siege, contracts, debrief). */
+(function () {
+  "use strict";
+
+  // ---------- helpers ----------
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
+  function fmt(n) { return Number(n || 0).toLocaleString("en-US"); }
+  function pct(a, b) { return b ? Math.round((100 * a) / b) + "%" : "—"; }
+  function mins(ms) { var m = Math.round((ms || 0) / 60000); return m < 1 && ms > 0 ? "<1 min" : m + " min"; }
+  function kbd(k) { return '<span class="kbd">' + esc(k) + "</span>"; }
+  function btn(label, key, cls, action) {
+    return '<button class="btn ' + (cls || "") + '" data-action="' + action + '">' + (key ? kbd(key) : "") + "<span>" + esc(label) + "</span></button>";
+  }
+
+  // ---------- state ----------
+  var G = {
+    camp: null, settings: {}, screen: "boot", mode: null, card: null, phase: null, check: null,
+    momentum: 0, session: null, status: null, counts: null, overlay: null, busy: false,
+    supplies: 0, history: [], shownAt: 0, pendingRefresh: false, audio: null,
+  };
+
+  // ---------- chrome ----------
+  function setLocus(text) { $("#locus").textContent = text; }
+  function setSupplies() { $("#supplies").textContent = fmt(G.supplies); }
+  function setMomentum() {
+    $("#momentum").textContent = G.momentum;
+    $("#momentumBox").classList.toggle("hot", G.momentum >= 5);
+    if (window.Embers) Embers.setIntensity(G.momentum);
+  }
+  function setProgress(done, total, label) {
+    var box = $("#progress");
+    if (done == null) { box.hidden = true; return; }
+    box.hidden = false;
+    $("#progressFill").style.width = Math.min(100, total ? (100 * done) / total : 0) + "%";
+    $("#progressLabel").textContent = label;
+  }
+  function setHotkeys(items) {
+    $("#hotkeys").innerHTML = items.map(function (it) { return "<span>" + kbd(it[0]) + esc(it[1]) + "</span>"; }).join("");
+  }
+  var toastTimer = null;
+  function toast(html, ms) {
+    var t = $("#toast");
+    t.innerHTML = html;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove("show"); }, ms || 2600);
+  }
+  function toastLine(line) { toast('<span class="who">Hoederer</span><span class="said">' + esc(line) + "</span>", 4200); }
+  function toastError(err) { toast(esc((err && err.error) || String(err)), 4200); }
+
+  function applySettings() {
+    var s = G.settings || {};
+    document.body.classList.toggle("quick", !!s.quick_mode);
+    document.body.classList.toggle("reduce", !!s.reduce_motion);
+    if (window.Sfx) Sfx.setVolume(s.sfx_volume == null ? 0.5 : s.sfx_volume);
+    if (window.Embers) Embers.setReduced(!!s.reduce_motion);
+  }
+
+  function sfx(name, arg) { try { if (window.Sfx) Sfx[name](arg); } catch (e) { /* audio is optional */ } }
+
+  function play(files) {
+    if (!files || !files.length) return Promise.resolve();
+    if (G.audio) { G.audio.pause(); }
+    var queue = files.slice();
+    return new Promise(function (resolve) {
+      function next() {
+        if (!queue.length) { resolve(); return; }
+        var a = new Audio(queue.shift());
+        G.audio = a;
+        a.onended = next;
+        a.onerror = next;
+        a.play().catch(next);
+      }
+      next();
+    });
+  }
+  function autoplay() {
+    var c = G.card, s = G.settings;
+    if (!c) return;
+    var p = s.autoplay_word_audio ? play(c.word_audio) : Promise.resolve();
+    if (s.autoplay_sentence_audio) p.then(function () { if (G.card === c) play(c.sentence_audio); });
+  }
+
+  // ---------- boot & camp ----------
+  function boot(data) {
+    applyCamp(data);
+    if (window.Embers) Embers.start($("#embers"));
+    applySettings();
+    $("#btnSettings").addEventListener("click", function () { openSettings(); });
+    $("#btnPause").addEventListener("click", function () { if (G.overlay) closeOverlay(); else openPause(); });
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("click", onClick);
+    window.addEventListener("focus", function () { if (G.pendingRefresh) refreshCard(); });
+    $("#overlay").addEventListener("change", onSettingChange);
+    $("#overlay").addEventListener("input", function (e) {
+      if (e.target.dataset.setting === "siege_daily_cap") $("#capVal").textContent = e.target.value;
+    });
+    renderCamp();
+  }
+
+  function applyCamp(data) {
+    G.camp = data;
+    G.settings = data.settings || {};
+    G.supplies = data.supplies || 0;
+    setSupplies();
+  }
+
+  function reloadCamp() {
+    return Bridge.call("camp").then(function (data) { applyCamp(data); renderCamp(); }, toastError);
+  }
+
+  function portraitHtml() {
+    var src = G.camp && G.camp.portrait;
+    var inner = src
+      ? '<img src="' + esc(src) + '" alt="">'
+      : '<svg class="placeholder"><use href="#i-sigil"/></svg>';
+    return '<div class="portrait">' + inner +
+      '<div class="nameplate"><div class="role">Commander</div><div class="who">Hoederer</div></div></div>';
+  }
+
+  function commanderPanel(line, quiet) {
+    return '<section class="panel commander">' + portraitHtml() +
+      '<div class="speech' + (quiet ? " quiet" : "") + '">' + esc(line) + "</div></section>";
+  }
+
+  function ledgerPanel() {
+    var c = G.camp, d = c.day_ledger || {};
+    var ledger = c.ledger || [];
+    var byDay = {};
+    ledger.forEach(function (e) { byDay[e.day] = e.answered; });
+    var max = Math.max.apply(null, [1].concat(ledger.map(function (e) { return e.answered; })));
+    var bars = "";
+    for (var i = 13; i >= 0; i--) {
+      var day = c.today - i, n = byDay[day] || 0;
+      bars += '<i class="' + (i === 0 ? "today" : "") + '" style="height:' + Math.max(3, (100 * n) / max) + '%" title="' + n + ' answered"></i>';
+    }
+    return '<section class="panel ledger"><div class="panel-h"><div><div class="eyebrow">Your post</div><h2 class="panel-title">The ledger</h2></div>' +
+      '<div class="eyebrow">' + esc(c.deck) + "</div></div>" +
+      '<div class="body"><div class="ledger-grid">' +
+      metric("Answered today", fmt(d.answered)) +
+      metric("Readings right", pct(d.readings_right, d.answered)) +
+      metric("Time today", mins(d.time_ms)) +
+      metric("Supplies today", fmt(d.supplies_earned)) +
+      '</div><div class="spark">' + bars + '</div><div class="spark-caption">Cards answered, last 14 days</div></div></section>';
+  }
+  function metric(k, v) { return '<div class="metric"><div class="k">' + esc(k) + '</div><div class="v">' + v + "</div></div>"; }
+
+  function siegePanel() {
+    var s = G.camp.siege;
+    var total = s.initial || s.remaining || 1;
+    var kept = (100 * s.kept) / total, lost = (100 * s.lost) / total;
+    var split = '<div class="bar bar-split"><i class="kept" style="width:' + kept + '%"></i><i class="lost" style="width:' + lost + '%"></i></div>' +
+      '<div class="legend"><span><i style="background:var(--good)"></i>Kept ' + fmt(s.kept) + '</span><span><i style="background:var(--bad)"></i>Lost ' + fmt(s.lost) +
+      "</span><span>Unaccounted " + fmt(s.remaining) + "</span></div>";
+    var action, note = "";
+    if (!s.started) {
+      action = btn("Begin the Siege", "Enter", "primary", "siege-intro");
+    } else if (s.today >= s.cap) {
+      action = btn("Hold the line", "", "primary", "noop").replace("<button", "<button disabled");
+      note = '<div class="facts">Today\'s share is done. The rest waits for tomorrow.</div>';
+    } else {
+      action = btn("Hold the line", "Enter", "primary", "siege-start");
+    }
+    return '<section class="panel order"><div class="panel-h"><div><div class="eyebrow">Phase 1</div><h2 class="panel-title">The Siege</h2></div>' +
+      '<div class="eyebrow">' + (s.started ? "Day share " + fmt(s.today) + " / " + fmt(s.cap) : "Not begun") + "</div></div>" +
+      '<div class="body"><div class="big-number">' + fmt(s.remaining) + "<small>words unaccounted for</small></div>" +
+      (s.started ? split : '<div class="facts">Every overdue word gets one honest check. Known words are kept. Lost words go back to new and are retaken later, in order.</div>') +
+      (s.started && s.remaining ? '<div class="facts"><span>About <b>' + fmt(s.days_left) + "</b> more day" + (s.days_left === 1 ? "" : "s") + " at <b>" + fmt(s.cap) + "</b> a day</span></div>" : "") +
+      note + '<div class="row">' + action + "</div></div></section>";
+  }
+
+  function contractPanel() {
+    var k = G.camp.counts || { new: 0, learning: 0, review: 0 };
+    var total = k.new + k.learning + k.review;
+    return '<section class="panel order"><div class="panel-h"><div><div class="eyebrow">Phase 2 · The campaign</div><h2 class="panel-title">Today\'s contract</h2></div></div>' +
+      '<div class="body"><div class="big-number">' + fmt(total) + "<small>on the table</small></div>" +
+      '<div class="chips"><span class="chip new"><b>' + fmt(k.new) + '</b>New</span><span class="chip learn"><b>' + fmt(k.learning) +
+      '</b>Learning</span><span class="chip review"><b>' + fmt(k.review) + "</b>Review</span></div>" +
+      '<div class="row">' + (total ? btn("Take the contract", "Enter", "primary", "contract-start") : btn("Nothing due", "", "ghost", "noop")) + "</div></div></section>";
+  }
+
+  function renderCamp() {
+    G.screen = "camp"; G.mode = null; G.card = null; G.momentum = 0; setMomentum();
+    setLocus("The war table");
+    setProgress(null);
+    var c = G.camp;
+    var siege = c.phase === "siege";
+    var line = c.line || (siege && !c.siege.started ? "He has not looked up from the map yet." : "");
+    var quiet = !c.line;
+    $("#screen").innerHTML = '<div class="camp">' + commanderPanel(line, quiet) +
+      '<div class="camp-side">' + (siege ? siegePanel() : contractPanel()) + ledgerPanel() + "</div></div>";
+    setHotkeys([["Enter", siege ? (c.siege.started ? "Hold the line" : "Begin") : "Take the contract"], ["Esc", "Menu"], ["Ctrl+Shift+H", "Open camp from Anki"]]);
+  }
+
+  function campPrimary() {
+    var c = G.camp;
+    if (c.phase === "siege") {
+      if (!c.siege.started) openSiegeIntro();
+      else if (c.siege.today < c.siege.cap) startSession("siege");
+    } else {
+      var k = c.counts || {};
+      if ((k.new || 0) + (k.learning || 0) + (k.review || 0) > 0) startSession("contract");
+    }
+  }
+
+  // ---------- sessions ----------
+  function startSession(mode) {
+    G.mode = mode;
+    G.session = { answered: 0, right: 0, again: 0, good: 0, kept: 0, lost: 0, typos: 0, overrides: 0, timeMs: 0, bestMomentum: 0 };
+    G.history = [];
+    G.momentum = 0; setMomentum();
+    nextCard();
+  }
+
+  function nextCard() {
+    G.busy = true;
+    return Bridge.call(G.mode + ".next").then(function (res) {
+      G.busy = false;
+      if (res.done) { renderDebrief(res); return; }
+      G.card = res.card;
+      G.status = res.status || null;
+      G.counts = res.counts || null;
+      G.check = null;
+      G.phase = G.mode === "contract" && G.card.kind === "new" ? "dossier" : "prompt";
+      G.shownAt = performance.now();
+      renderEncounter();
+      if (G.phase === "dossier") autoplay();
+    }, function (err) { G.busy = false; toastError(err); reloadCamp(); });
+  }
+
+  function badgeFor(c) {
+    if (c.leech) return ["elite", "Elite"];
+    if (c.kind === "new") return ["recruit", "Recruit"];
+    if (c.kind === "learning" || c.kind === "relearning") return ["skirmisher", "Skirmisher"];
+    return ["soldier", "Soldier"];
+  }
+
+  function updateProgress() {
+    if (G.mode === "siege" && G.status) {
+      var done = G.status.today;
+      setProgress(done, G.status.cap, fmt(done) + " / " + fmt(G.status.cap) + " today");
+    } else if (G.counts) {
+      var left = G.counts.new + G.counts.learning + G.counts.review;
+      var answered = G.session ? G.session.answered : 0;
+      setProgress(answered, answered + left, fmt(answered) + " done · " + fmt(left) + " left");
+    }
+  }
+
+  function wordRuby(c) {
+    if (c.word_furigana) return c.word_furigana;
+    return "<ruby>" + esc(c.word) + "<rt>" + esc(c.readings[0] || "") + "</rt></ruby>";
+  }
+
+  function revealHtml(c) {
+    var audio = '<div class="audio-row">' +
+      (c.word_audio.length ? '<button class="audio-btn" data-action="play-word"><svg><use href="#i-sound"/></svg>Word ' + kbd("A") + "</button>" : "") +
+      (c.sentence_audio.length ? '<button class="audio-btn" data-action="play-sentence"><svg><use href="#i-sound"/></svg>Sentence ' + kbd("Shift+A") + "</button>" : "") +
+      "</div>";
+    return '<div class="reveal">' +
+      '<div class="meaning">' + c.meaning + "</div>" +
+      (c.caution ? '<div class="caution">' + esc(c.caution) + "</div>" : "") +
+      (c.sentence_furigana ? '<div class="sentence jp" lang="ja">' + c.sentence_furigana + "</div>" : "") +
+      (c.sentence_english ? '<div class="translation">' + c.sentence_english + "</div>" : "") +
+      audio + "</div>";
+  }
+
+  function plateHtml() {
+    var c = G.card, ph = G.phase, ck = G.check || {};
+    var promptLike = ph === "prompt" || ph === "typo";
+    var answered = ph === "reveal" || ph === "wrong" || ph === "final";
+    var head;
+    if (c.kana_only && ph !== "dossier") {
+      head = answered
+        ? '<div class="word jp small" lang="ja">' + esc(c.word) + "</div>" + (c.pos ? '<div class="pos">' + esc(c.pos) + "</div>" : "")
+        : '<div class="word kana-only-prompt">' + c.meaning + "</div>" +
+          (c.pos ? '<div class="pos">' + esc(c.pos) + "</div>" : "") +
+          (c.sentence_clozed ? '<div class="context" lang="ja">' + c.sentence_clozed + "</div>" : "");
+    } else {
+      head = (ph === "dossier" ? '<div class="dossier-tag">New recruit · dossier</div>' : "") +
+        '<div class="word jp' + (answered ? " small" : "") + '" lang="ja">' + (answered || ph === "dossier" ? wordRuby(c) : esc(c.word)) + "</div>" +
+        (c.pos ? '<div class="pos">' + esc(c.pos) + "</div>" : "") +
+        (promptLike && G.settings.context_on_prompt && c.sentence ? '<div class="context" lang="ja">' + c.sentence + "</div>" : "");
+    }
+    var input = "";
+    if (promptLike) {
+      input = '<div class="answer-wrap"><input id="answer" class="answer" lang="ja" autocomplete="off" spellcheck="false" ' +
+        (ph === "prompt" ? "" : "disabled ") + 'value="' + esc(ph === "prompt" ? "" : ck.typed || "") + '" placeholder="' +
+        (c.kana_only ? "the missing word, in kana" : "reading — type in romaji") + '"></div>' +
+        '<div class="hint" id="hint">' + (ph === "prompt" ? "Enter to answer · Shift+Enter if you don't know it" : "") + "</div>";
+    }
+    var typed = ck.typed ? '<span class="typed ' + (ph === "wrong" ? "bad" : "good") + '" lang="ja">' + esc(ck.typed) + "</span>" : "";
+    var verdict = "";
+    if (ph === "typo") verdict = '<div class="verdict warn">One slip from <span class="jp">' + esc(ck.closest) + "</span>. A typo?</div>";
+    if (ph === "wrong") verdict = '<div class="verdict bad">' + typed + (ck.typed ? "Not quite. " : "") + 'The reading is <span class="jp">' + esc(c.readings.join("・")) + "</span></div>";
+    if (ph === "reveal" || ph === "final") {
+      var note = ck.typo ? "Accepted as a typo" : ck.override ? "Accepted as another valid reading" : "Right" + (G.momentum >= 3 ? " · " + G.momentum + " in a row" : "");
+      verdict = '<div class="verdict ' + (ck.typo || ck.override ? "warn" : "good") + '">' + typed + esc(note) + "</div>";
+    }
+    var reveal = ph === "dossier" || answered ? revealHtml(c) : "";
+    return head + input + verdict + reveal;
+  }
+
+  function actionsHtml() {
+    var ph = G.phase, siege = G.mode === "siege";
+    switch (ph) {
+      case "dossier": return btn("I already know it", "T", "ghost", "test-now") + btn("Got it", "Enter", "primary", "learn");
+      case "prompt": return btn("Don't know", "Shift+Enter", "ghost", "dont-know") + btn("Answer", "Enter", "primary", "submit");
+      case "typo": return btn("Another valid reading", "V", "ghost", "override") + btn("No, I didn't know it", "Enter", "bad", "not-typo") + btn("Yes, a typo", "T", "primary", "typo");
+      case "wrong": return btn("My reading is also valid", "V", "ghost", "override") + btn(siege ? "Lost — continue" : "Continue", "Enter", "primary", "continue-wrong");
+      case "reveal": return btn("Didn't know the meaning", "1", "bad", "meaning-no") + btn(siege ? "Knew it — keep" : "Knew it", "Enter", "primary", "meaning-yes");
+      case "final": return btn("Continue", "Enter", "primary", "continue-right");
+    }
+    return "";
+  }
+
+  function renderEncounter() {
+    G.screen = "encounter";
+    var c = G.card, b = badgeFor(c);
+    setLocus(G.mode === "siege" ? "The Siege" : "Contract");
+    updateProgress();
+    var meta = [c.kind];
+    if (c.lapses) meta.push("lapses " + c.lapses);
+    if (c.kana_only) meta.push("kana word");
+    var right = G.mode === "siege" && G.status
+      ? fmt(G.status.remaining) + " unaccounted for"
+      : G.counts ? "New " + G.counts.new + " · Learning " + G.counts.learning + " · Review " + G.counts.review : "";
+    $("#screen").innerHTML = '<div class="encounter">' +
+      '<div class="enc-head"><span class="badge ' + b[0] + '">' + b[1] + "</span><span>" + esc(meta.join(" · ")) + "</span>" +
+      (c.flag === 1 ? '<span class="flagged">● flagged</span>' : "") + '<span class="spacer"></span><span>' + esc(right) + "</span></div>" +
+      '<section class="panel plate' + (c.leech ? " elite" : "") + '" id="plate">' + plateHtml() + "</section>" +
+      '<div class="actions">' + actionsHtml() + "</div>" +
+      '<div class="enc-foot"><span>' + (G.mode === "siege" ? "Kept " + G.session.kept + " · Lost " + G.session.lost : "Right " + G.session.right + " / " + G.session.answered) +
+      "</span><span>" + (G.history.length ? "Ctrl+Z undo · " : "") + "E edit · B bury · S suspend · F flag</span></div></div>";
+    setHotkeys([["Esc", "Pause"]]);
+    var input = $("#answer");
+    if (input && G.phase === "prompt") {
+      if (window.wanakana) wanakana.bind(input, { IMEMode: true });
+      input.focus();
+    }
+  }
+
+  function flash(cls) {
+    var p = $("#plate");
+    if (!p) return;
+    p.classList.remove("hit", "miss");
+    void p.offsetWidth;
+    p.classList.add(cls);
+  }
+
+  function hint(text) { var h = $("#hint"); if (h) h.textContent = text; }
+
+  // ---------- answering ----------
+  function submit() {
+    var input = $("#answer");
+    if (!input) return;
+    var res = Checker.check(input.value, G.card.readings, G.card.alt_readings);
+    if (res.verdict === "empty") { hint("Type the reading first · Shift+Enter if you don't know it"); return; }
+    if (res.verdict === "kanji") { hint("Type the reading in kana, not kanji"); return; }
+    G.check = res;
+    if (res.verdict === "right") {
+      G.momentum += 1; setMomentum();
+      G.phase = G.card.kana_only ? "final" : "reveal";
+      renderEncounter(); flash("hit"); sfx("hit", G.momentum); autoplay();
+    } else if (res.verdict === "typo") {
+      G.phase = "typo"; renderEncounter(); sfx("click");
+    } else {
+      markWrong();
+    }
+  }
+
+  function markWrong() {
+    G.momentum = 0; setMomentum();
+    G.phase = "wrong"; renderEncounter(); flash("miss"); sfx("miss"); autoplay();
+  }
+
+  function dontKnow() { G.check = { verdict: "wrong", typed: "" }; markWrong(); }
+
+  function acceptTypo() {
+    G.check.typo = true;
+    G.phase = G.card.kana_only ? "final" : "reveal";
+    renderEncounter(); flash("hit"); sfx("hit", G.momentum); autoplay();
+  }
+
+  function acceptOverride() {
+    if (!G.check || !G.check.typed) { toast("There is nothing typed to accept."); return; }
+    G.check.override = true;
+    G.phase = G.card.kana_only ? "final" : "reveal";
+    renderEncounter(); sfx("click");
+    toast("Accepted. <span class='jp'>" + esc(G.check.typed) + "</span> now counts as a reading for this word.");
+  }
+
+  function finish(rating, opts) {
+    if (G.busy || !G.card) return;
+    opts = opts || {};
+    var ck = G.check || {};
+    var readingRight = ck.verdict === "right" || !!ck.typo || !!ck.override;
+    var meta = {
+      reading_right: readingRight && !opts.dossier,
+      typo: !!ck.typo,
+      override: !!ck.override,
+      accept_reading: ck.override ? ck.typed : "",
+      nid: G.card.nid,
+      time_ms: Math.round(performance.now() - G.shownAt),
+      momentum: G.momentum,
+    };
+    var call = G.mode === "siege"
+      ? Bridge.call("siege.answer", { cid: G.card.cid, outcome: rating === "good" ? "keep" : "lost", meta: meta })
+      : Bridge.call("contract.answer", { cid: G.card.cid, rating: rating, meta: meta });
+    G.busy = true;
+    call.then(function (res) {
+      G.busy = false;
+      var s = G.session;
+      s.answered += 1; s.timeMs += meta.time_ms;
+      if (meta.reading_right) s.right += 1;
+      if (rating === "good") { s.good += 1; s.kept += G.mode === "siege" ? 1 : 0; } else { s.again += 1; s.lost += G.mode === "siege" ? 1 : 0; }
+      if (ck.typo) s.typos += 1;
+      if (ck.override) s.overrides += 1;
+      s.bestMomentum = Math.max(s.bestMomentum, G.momentum);
+      G.history.push({ rating: rating, reading_right: meta.reading_right, typo: !!ck.typo, override: !!ck.override, time: meta.time_ms });
+      G.supplies += 1; setSupplies();
+      if (res && res.line) toastLine(res.line);
+      nextCard();
+    }, function (err) { G.busy = false; toastError(err); });
+  }
+
+  // ---------- card tools ----------
+  function undo() {
+    if (G.busy || !G.history.length) { toast("Nothing to undo."); return; }
+    G.busy = true;
+    Bridge.call("undo").then(function () {
+      G.busy = false;
+      var h = G.history.pop(), s = G.session;
+      s.answered -= 1; s.timeMs -= h.time;
+      if (h.reading_right) s.right -= 1;
+      if (h.rating === "good") { s.good -= 1; if (G.mode === "siege") s.kept -= 1; } else { s.again -= 1; if (G.mode === "siege") s.lost -= 1; }
+      if (h.typo) s.typos -= 1;
+      if (h.override) s.overrides -= 1;
+      G.supplies = Math.max(0, G.supplies - 1); setSupplies();
+      toast("Undone. That card is back.");
+      nextCard();
+    }, function (err) { G.busy = false; toastError(err); });
+  }
+
+  function cardTool(cmd, message, advance) {
+    if (G.busy || !G.card) return;
+    G.busy = true;
+    Bridge.call(cmd, { cid: G.card.cid }).then(function (res) {
+      G.busy = false;
+      G.history = []; // Anki's undo now points at this action, not at an answer
+      if (cmd === "card.flag") { G.card.flag = res.flag; renderEncounter(); toast(res.flag ? "Flagged." : "Flag removed."); return; }
+      if (message) toast(message);
+      if (advance) nextCard();
+    }, function (err) { G.busy = false; toastError(err); });
+  }
+
+  function editCard() {
+    if (!G.card) return;
+    G.pendingRefresh = true;
+    Bridge.call("card.edit", { cid: G.card.cid }).catch(toastError);
+  }
+
+  function refreshCard() {
+    G.pendingRefresh = false;
+    if (G.screen !== "encounter" || !G.card) return;
+    Bridge.call("card.refresh").then(function (res) {
+      if (res && res.card) { G.card = res.card; renderEncounter(); }
+    }, toastError);
+  }
+
+  // ---------- debrief ----------
+  function renderDebrief(res) {
+    G.screen = "debrief";
+    var s = G.session || { answered: 0 };
+    if (s.answered) sfx("complete");
+    setProgress(null);
+    var siege = G.mode === "siege";
+    setLocus(siege ? (res.broken ? "The siege is broken" : "End of the day's share") : "Debrief");
+    var lines = res.lines || (res.line ? [res.line] : []);
+    var speech = lines.map(esc).join("<br><br>") || "…";
+    var st = res.status || {};
+    var grid = metric("Answered", fmt(s.answered)) +
+      metric("Readings right", pct(s.right, s.answered)) +
+      metric("Time", mins(s.timeMs)) +
+      (siege ? metric("Kept", fmt(s.kept)) + metric("Lost", fmt(s.lost)) + metric("Still unaccounted", fmt(st.remaining))
+             : metric("Good", fmt(s.good)) + metric("Again", fmt(s.again)) + metric("Best momentum", fmt(s.bestMomentum)));
+    var extra = "";
+    if (siege && !res.broken && st.remaining) extra = '<div class="facts">About <b>' + fmt(st.days_left) + "</b> more day" + (st.days_left === 1 ? "" : "s") + " at <b>" + fmt(st.cap) + "</b> a day.</div>";
+    if (!siege && res.later) extra = '<div class="facts"><b>' + fmt(res.later) + "</b> card" + (res.later === 1 ? "" : "s") + " come back later today. Open the camp again then.</div>";
+    if (s.typos || s.overrides) extra += '<div class="facts">Typos accepted: <b>' + s.typos + "</b> · Readings you added: <b>" + s.overrides + "</b></div>";
+    $("#screen").innerHTML = '<div class="debrief">' + commanderPanel(speech, false) +
+      '<section class="panel debrief-stats"><div class="eyebrow">' + (siege ? "The Siege" : "Contract") + '</div><h2 class="panel-title">' +
+      (siege ? (res.broken ? "The siege is broken" : "The wall holds") : "Contract closed") + "</h2>" +
+      '<div class="ledger-grid">' + grid + "</div>" + extra +
+      '<div class="row">' + btn("Back to camp", "Enter", "primary", "to-camp") + "</div></section></div>";
+    setHotkeys([["Enter", "Back to camp"], ["Esc", "Menu"]]);
+    G.card = null;
+  }
+
+  function fallBack() {
+    closeOverlay();
+    if (G.screen !== "encounter") return;
+    Bridge.call("fell_back").then(function (res) {
+      renderDebrief({ line: res.line, status: G.status, later: 0 });
+    }, toastError);
+  }
+
+  // ---------- overlays ----------
+  function openOverlay(html, onKey) {
+    var o = $("#overlay");
+    o.innerHTML = html;
+    o.hidden = false;
+    G.overlay = { onKey: onKey };
+  }
+  function closeOverlay() {
+    var o = $("#overlay");
+    o.hidden = true; o.innerHTML = "";
+    G.overlay = null;
+    var input = $("#answer");
+    if (input && !input.disabled) input.focus();
+  }
+
+  function openPause() {
+    var inSession = G.screen === "encounter";
+    openOverlay('<section class="panel dialog"><div class="eyebrow">Paused</div><h2>The camp waits</h2>' +
+      '<p>Your progress is saved after every answer.</p><div class="row">' +
+      btn("Resume", "Esc", "primary", "close-overlay") +
+      (inSession ? btn("Fall back for today", "", "", "fall-back") : "") +
+      btn("Settings", "", "", "open-settings") +
+      btn("Back to Anki", "", "ghost", "quit") + "</div></section>", function () {});
+  }
+
+  function toggle(key) {
+    return '<button class="toggle' + (G.settings[key] ? " on" : "") + '" data-action="toggle" data-key="' + key + '" aria-pressed="' + !!G.settings[key] + '"></button>';
+  }
+  function setting(label, desc, control) {
+    return '<div class="setting"><div><div class="label">' + esc(label) + '</div><div class="desc">' + esc(desc) + "</div></div><div>" + control + "</div></div>";
+  }
+
+  function openSettings() {
+    var s = G.settings, decks = (G.camp && G.camp.decks) || [];
+    var deckSel = '<select data-setting="deck">' + decks.map(function (d) {
+      return "<option" + (d === s.deck ? " selected" : "") + ">" + esc(d) + "</option>";
+    }).join("") + "</select>";
+    var cap = '<input type="range" min="100" max="250" step="10" value="' + s.siege_daily_cap + '" data-setting="siege_daily_cap"> <span class="range-val" id="capVal">' + s.siege_daily_cap + "</span>";
+    var vol = '<input type="range" min="0" max="1" step="0.05" value="' + s.sfx_volume + '" data-setting="sfx_volume">';
+    openOverlay('<section class="panel dialog"><div class="eyebrow">Settings</div><h2>Orders and comforts</h2>' +
+      setting("Deck", "The deck the camp works from.", deckSel) +
+      setting("Siege share per day", "Overdue words triaged per day (100 to 250).", cap) +
+      setting("Context sentence on the prompt", "Show the example sentence (no furigana) under the word.", toggle("context_on_prompt")) +
+      setting("Play word audio", "When the answer is shown.", toggle("autoplay_word_audio")) +
+      setting("Play sentence audio", "After the word audio.", toggle("autoplay_sentence_audio")) +
+      setting("Sound effects", "Volume of hits, misses and chimes.", vol) +
+      setting("Quick mode", "Skip animations on tired days.", toggle("quick_mode")) +
+      setting("Reduce motion", "No embers, no sway.", toggle("reduce_motion")) +
+      '<p style="font-size:15px;margin-top:16px">Portrait: put an image named <b>hoederer.png</b> (or .jpg / .webp) in the add-on\'s <b>user_files/portraits</b> folder, then reopen the camp.</p>' +
+      '<div class="row">' + btn("Open portraits folder", "", "", "open-portraits") + btn("Done", "Esc", "primary", "close-overlay") + "</div></section>", function () {});
+  }
+
+  function saveSetting(key, value) {
+    return Bridge.call("settings.set", { key: key, value: value }).then(function (res) {
+      G.settings = res.settings;
+      if (G.camp) G.camp.settings = res.settings;
+      applySettings();
+      if (key === "deck" || key === "siege_daily_cap") reloadCampQuiet();
+    }, toastError);
+  }
+
+  function reloadCampQuiet() {
+    Bridge.call("camp").then(function (data) { applyCamp(data); if (G.screen === "camp") renderCamp(); });
+  }
+
+  function onSettingChange(e) {
+    var key = e.target.dataset.setting;
+    if (!key) return;
+    var value = e.target.type === "range" ? Number(e.target.value) : e.target.value;
+    saveSetting(key, value);
+  }
+
+  function openSiegeIntro() {
+    var lines = (G.camp.siege_intro || []).slice();
+    var i = 0;
+    function draw() {
+      var dots = lines.map(function (_, j) { return '<i class="' + (j <= i ? "on" : "") + '"></i>'; }).join("");
+      openOverlay('<section class="panel scene"><div class="speaker">Hoederer</div><p class="scene-line">' + esc(lines[i]) + "</p>" +
+        '<div class="scene-foot"><div class="dots">' + dots + "</div><span>" + kbd("Enter") + " continue</span></div></section>", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); advance(); }
+      });
+      $("#overlay .scene").addEventListener("click", advance);
+    }
+    function advance() { i += 1; if (i < lines.length) draw(); else orders(); }
+    function orders() {
+      var s = G.camp.siege;
+      openOverlay('<section class="panel dialog"><div class="eyebrow">Orders</div><h2>How the Siege works</h2><ul>' +
+        "<li><b>A full Anki backup is made first.</b> Nothing starts until it is done.</li>" +
+        "<li>Type the reading of each overdue word. If you know it and its meaning, it is <b>kept</b>: graded Good, history intact.</li>" +
+        "<li>If you have lost it, it is <b>reset to new</b>, tagged <b>siege::lost</b>, and comes back in the campaign in its original order. Words still in learning just get Again.</li>" +
+        "<li>Up to <b>" + fmt(G.settings.siege_daily_cap) + "</b> a day (change it in Settings). No new cards until the siege is broken. Ctrl+Z undoes your last answer.</li>" +
+        "</ul><p>" + fmt(s.remaining) + " words are waiting.</p><div class=\"row\">" + btn("Not yet", "Esc", "ghost", "close-overlay") +
+        btn("Make the backup and begin", "Enter", "primary", "siege-begin") + "</div></section>", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); beginSiege(); }
+      });
+    }
+    if (lines.length) draw(); else orders();
+  }
+
+  function beginSiege() {
+    if (G.busy) return;
+    G.busy = true;
+    toast("Making a backup…", 8000);
+    Bridge.call("siege.begin").then(function (res) {
+      G.busy = false;
+      closeOverlay();
+      G.camp.siege = res.status;
+      toast("Backup made. The Siege begins.");
+      startSession("siege");
+    }, function (err) { G.busy = false; toastError(err); });
+  }
+
+  // ---------- input ----------
+  function onClick(e) {
+    var el = e.target.closest("[data-action]");
+    if (!el) return;
+    var a = el.dataset.action;
+    var map = {
+      "siege-intro": openSiegeIntro, "siege-start": function () { startSession("siege"); }, "contract-start": function () { startSession("contract"); },
+      "siege-begin": beginSiege, "close-overlay": closeOverlay, "open-settings": openSettings, "fall-back": fallBack,
+      "quit": function () { Bridge.call("quit"); }, "open-portraits": function () { Bridge.call("open_portraits").catch(toastError); },
+      "to-camp": reloadCamp, "submit": submit, "dont-know": dontKnow, "typo": acceptTypo, "not-typo": markWrong, "override": acceptOverride,
+      "continue-wrong": function () { finish("again"); }, "meaning-yes": function () { finish("good"); }, "meaning-no": function () { finish("again"); },
+      "continue-right": function () { finish("good"); }, "learn": function () { finish("again", { dossier: true }); },
+      "test-now": function () { G.phase = "prompt"; renderEncounter(); },
+      "play-word": function () { play(G.card && G.card.word_audio); }, "play-sentence": function () { play(G.card && G.card.sentence_audio); },
+      "toggle": function () { var k = el.dataset.key; saveSetting(k, !G.settings[k]).then(function () { el.classList.toggle("on", !!G.settings[k]); }); },
+      "noop": function () {},
+    };
+    if (map[a]) { e.preventDefault(); map[a](); }
+  }
+
+  function onKey(e) {
+    if (e.key === "Escape") {
+      e.preventDefault(); e.stopPropagation();
+      if (G.overlay) closeOverlay(); else openPause();
+      return;
+    }
+    if (G.overlay) { if (G.overlay.onKey) G.overlay.onKey(e); return; }
+    if (G.busy) return;
+    if (G.screen === "camp") { if (e.key === "Enter") { e.preventDefault(); campPrimary(); } return; }
+    if (G.screen === "debrief") { if (e.key === "Enter") { e.preventDefault(); reloadCamp(); } return; }
+    if (G.screen === "encounter" || G.card) encounterKey(e);
+  }
+
+  function encounterKey(e) {
+    G.screen = "encounter";
+    var k = e.key, lower = k.length === 1 ? k.toLowerCase() : k;
+    var input = $("#answer");
+    var typing = G.phase === "prompt";
+    if ((e.ctrlKey || e.metaKey) && lower === "z") {
+      if (!typing || !input || !input.value) { e.preventDefault(); undo(); }
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (typing) {
+      if (k === "Enter") { e.preventDefault(); if (e.shiftKey) dontKnow(); else submit(); }
+      return;
+    }
+    var handled = true;
+    switch (G.phase) {
+      case "dossier":
+        if (k === "Enter") finish("again", { dossier: true });
+        else if (lower === "t") { G.phase = "prompt"; renderEncounter(); }
+        else handled = false;
+        break;
+      case "typo":
+        if (lower === "t") acceptTypo();
+        else if (k === "Enter") markWrong();
+        else if (lower === "v") acceptOverride();
+        else handled = false;
+        break;
+      case "wrong":
+        if (k === "Enter") finish("again");
+        else if (lower === "v") acceptOverride();
+        else handled = false;
+        break;
+      case "reveal":
+        if (k === "Enter" || k === " " || k === "2") finish("good");
+        else if (k === "1") finish("again");
+        else handled = false;
+        break;
+      case "final":
+        if (k === "Enter" || k === " ") finish("good");
+        else handled = false;
+        break;
+      default:
+        handled = false;
+    }
+    if (!handled) {
+      handled = true;
+      if (lower === "a") play(e.shiftKey ? G.card.sentence_audio : G.card.word_audio);
+      else if (lower === "e") editCard();
+      else if (lower === "b") cardTool("card.bury", "Buried until tomorrow.", true);
+      else if (lower === "s") cardTool("card.suspend", "Suspended. Unsuspend it in Anki's browser.", true);
+      else if (lower === "f") cardTool("card.flag", "", false);
+      else handled = false;
+    }
+    if (handled) e.preventDefault();
+  }
+
+  window.Game = { boot: boot, _state: G };
+})();

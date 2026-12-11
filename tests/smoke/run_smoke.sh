@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Headless end-to-end check inside a real Anki (pip install anki==26.9.3 aqt==26.9.3).
+# Starts Anki offscreen with the add-on plus a driver add-on, plays a few Siege turns,
+# writes screenshots and results.json to tests/smoke/out.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
+BASE="$(mktemp -d)"; OUT="$HERE/out"; rm -rf "$OUT"; mkdir -p "$OUT" "$BASE/addons21"
+cp -r "$ROOT/addon" "$BASE/addons21/hoederer_camp"
+mkdir -p "$BASE/addons21/zz_smoke" && cp "$HERE/smoke_addon.py" "$BASE/addons21/zz_smoke/__init__.py"
+python3 - "$BASE" <<'PY'
+import sys
+from anki.collection import Collection  # noqa: F401  (import order)
+import anki.lang; anki.lang.set_lang("en_US")
+from aqt.profiles import ProfileManager
+pm = ProfileManager(ProfileManager.get_created_base_folder(sys.argv[1])); pm.setupMeta(); pm.setLang("en_US")
+PY
+export SMOKE_OUT="$OUT" SMOKE_FIXTURE="$ROOT/tests/fixtures/core2000_sample.txt" QT_QPA_PLATFORM=offscreen \
+  QTWEBENGINE_CHROMIUM_FLAGS="--no-sandbox --disable-gpu" QTWEBENGINE_DISABLE_SANDBOX=1 ANKI_NOHIGHDPI=1
+timeout 170 python3 -c "import sys, aqt; sys.argv=['anki','-b','$BASE','-l','en']; aqt.run()" > "$OUT/anki_stdout.txt" 2>&1 || true
+cat "$OUT/results.json"
+python3 - "$OUT/results.json" <<'PY'
+import json, sys
+r = json.load(open(sys.argv[1]))
+checks = {"camp rendered": bool(r.get("camp_number")), "kept one": r.get("kept") == 1, "lost one": r.get("lost") == 1,
+          "lost card tagged": r.get("tagged_lost") == 1, "backup made": r.get("backups", 0) >= 1,
+          "undo removed tag": r.get("tagged_after_undo") == 0, "no error toast": r.get("error_toast_seen") is False,
+          "window closed": r.get("closed") is True}
+for k, v in checks.items(): print(("PASS " if v else "FAIL ") + k)
+sys.exit(0 if all(checks.values()) else 1)
+PY

@@ -1,0 +1,74 @@
+{
+  "siege_intro": [
+    "You've been lying on that cot for weeks, listening to us talk.",
+    "Now we find out what stuck.",
+    "We're pinned here until the line holds. You'll hold your part of it: every word you still know, you keep. Every word you've lost, you say so.",
+    "Don't guess. Don't lie to me. Out here a lie about what you know gets someone killed."
+  ],
+  "siege_briefing": [
+    "Same as yesterday. Tell me what you still know.",
+    "Wall's still standing. Get to work.",
+    "{remaining} words still unaccounted for. Start.",
+    "Lost words aren't gone. We take that ground back later. Today you just tell me which.",
+    "Don't guess. If you don't know it, say so.",
+    "Your share today is {cap}. Go."
+  ],
+  "siege_debrief": [
+    "Enough for today. The wall holds.",
+    "That's your share. Eat something.",
+    "Now we know where the gaps are. That's worth more than pride.",
+    "Good. Same again tomorrow."
+  ],
+  "siege_debrief_mostly_kept": [
+    "More of it stuck than I expected.",
+    "You were listening, then."
+  ],
+  "siege_debrief_mostly_lost": [
+    "More lost than kept. Fine. Now we know.",
+    "Honest count. That's what I asked for."
+  ],
+  "siege_capped": [
+    "That's your share for today. Rest. The wall will still be here tomorrow.",
+    "Done for today. Pushing past this just gets you sloppy."
+  ],
+  "siege_broken": [
+    "That's the last of them.",
+    "The siege is broken. We move when the wounded can walk.",
+    "What you lost, we take back on the march. Don't make me regret carrying you out."
+  ],
+  "contract_briefing": [
+    "Contract's on the table. {review} to hold, {learning} still green, {new} new faces.",
+    "{total} on the table today. Start.",
+    "Work first. Talk later.",
+    "New recruits today: {new}. Learn their names."
+  ],
+  "contract_empty": [
+    "Nothing on the table. Go eat.",
+    "No work today. Don't get used to it."
+  ],
+  "contract_later": [
+    "The rest come back later today. Don't wander off."
+  ],
+  "contract_debrief": [
+    "Done. Supplies are logged.",
+    "Contract's closed. Get some sleep.",
+    "That'll do.",
+    "Fine work. Don't let it go to your head."
+  ],
+  "contract_debrief_rough": [
+    "Rough day. You still finished it. That counts.",
+    "Sloppy in places. Tomorrow, less."
+  ],
+  "fell_back": [
+    "Fell back. The rest will wait for you.",
+    "Pulling out early. Fine. They'll still be there."
+  ],
+  "returning": [
+    "You're back.",
+    "There you are. Work's waiting."
+  ],
+  "leech": [
+    "That word again. Fix the card or it'll keep beating you.",
+    "Same one keeps getting through. Look at how the card is written."
+  ]
+}
