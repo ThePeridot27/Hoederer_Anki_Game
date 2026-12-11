@@ -26,6 +26,9 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "quick_mode": False,
     "reduce_motion": False,
     "field_overrides": {},  # note type name -> {role: field}
+    "portrait_zoom": 1.0,
+    "portrait_focus_y": 15,
+    "portrait_backdrop": "dark",  # dark | parchment
 }
 
 DEFAULT_STATE: dict[str, Any] = {
@@ -34,6 +37,7 @@ DEFAULT_STATE: dict[str, Any] = {
     "settings": DEFAULT_SETTINGS,
     "phase": "unset",  # unset -> siege -> campaign
     "stage": 1,
+    "player": {"name": "Luke"},
     "supplies": 0,
     "last_day_played": None,
     "days": {},  # anki day number (str) -> day ledger
@@ -165,6 +169,12 @@ class GameState:
             value = max(100, min(250, int(value)))
         if key == "sfx_volume":
             value = max(0.0, min(1.0, float(value)))
+        if key == "portrait_zoom":
+            value = round(max(1.0, min(3.0, float(value))), 2)
+        if key == "portrait_focus_y":
+            value = max(0, min(100, int(float(value))))
+        if key == "portrait_backdrop" and value not in ("dark", "parchment"):
+            raise ValueError("Unknown backdrop")
         self.settings[key] = value
         self.save()
 

@@ -13,7 +13,8 @@
   var idx = 0;
   var S = {
     settings: { deck: "KANJI::Core 2000 kanji vocab", siege_daily_cap: 150, context_on_prompt: true, autoplay_word_audio: true,
-      autoplay_sentence_audio: false, sfx_volume: 0.0, quick_mode: false, reduce_motion: false, field_overrides: {} },
+      autoplay_sentence_audio: false, sfx_volume: 0.0, quick_mode: false, reduce_motion: false, field_overrides: {},
+      portrait_zoom: Number(params.get("zoom") || 1), portrait_focus_y: Number(params.get("focus") || 15), portrait_backdrop: params.get("backdrop") || "dark" },
     supplies: mode === "unstarted" ? 0 : 214,
     siege: { remaining: 1323, today: mode === "capped" ? 150 : 0, cap: 150, kept: 0, lost: 0, initial: null,
       started: mode !== "unstarted", backup_done: mode !== "unstarted", broken: false, days_left: 9 },
@@ -34,7 +35,7 @@
       totals: {}, supplies: S.supplies, siege: S.siege, siege_intro: D.lines.siege_intro,
       counts: { new: 20, learning: 6, review: 143 }, settings: S.settings,
       line: mode === "unstarted" ? "" : mode === "capped" ? pick("siege_capped") : mode === "campaign" ? "Contract's on the table. 143 to hold, 6 still green, 20 new faces." : "Wall's still standing. Get to work.",
-      portrait: null, ledger: ledger(),
+      portrait: params.get("portrait") ? "test_portrait.png" : null, ledger: ledger(),
     };
   }
   window.__mockBoot = function () { return Object.assign({ version: "preview" }, camp()); };

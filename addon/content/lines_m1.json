@@ -1,74 +1,76 @@
 {
   "siege_intro": [
-    "You've been lying on that cot for weeks, listening to us talk.",
-    "Now we find out what stuck.",
-    "We're pinned here until the line holds. You'll hold your part of it: every word you still know, you keep. Every word you've lost, you say so.",
-    "Don't guess. Don't lie to me. Out here a lie about what you know gets someone killed."
+    "You're awake. Good. The fever kept you under for weeks.",
+    "Nobody spoke the tongue to you while you lay there. The Hush doesn't waste a chance like that.",
+    "It's at the walls now. And it's been chewing on every word I taught you.",
+    "So we find out what you still hold. You see a word, you voice it. If you know what it means, it holds. If you don't, the Hush has it.",
+    "Don't fake it. A word you only pretend to hold breaks the first time it's tested, and out here that gets people killed.",
+    "What it took, we take back on the march. Today, just tell me the truth."
   ],
   "siege_briefing": [
-    "Same as yesterday. Tell me what you still know.",
-    "Wall's still standing. Get to work.",
-    "{remaining} words still unaccounted for. Start.",
-    "Lost words aren't gone. We take that ground back later. Today you just tell me which.",
-    "Don't guess. If you don't know it, say so.",
-    "Your share today is {cap}. Go."
+    "The Hush is still at the walls. Voice what you hold.",
+    "{remaining} words under siege. Start.",
+    "What it takes today, we retake on the march. Just don't lie about which.",
+    "Don't guess. A guessed word breaks.",
+    "Your share of the wall today is {cap} words. Go.",
+    "Wall's still standing. Keep it that way."
   ],
   "siege_debrief": [
     "Enough for today. The wall holds.",
-    "That's your share. Eat something.",
+    "That's your share. Eat something. The Hush doesn't get easier on an empty stomach.",
     "Now we know where the gaps are. That's worth more than pride.",
     "Good. Same again tomorrow."
   ],
   "siege_debrief_mostly_kept": [
-    "More of it stuck than I expected.",
-    "You were listening, then."
+    "More of it held than I expected.",
+    "You held on harder than you looked."
   ],
   "siege_debrief_mostly_lost": [
-    "More lost than kept. Fine. Now we know.",
+    "It took more than it left you. Fine. Now we know the ground.",
     "Honest count. That's what I asked for."
   ],
   "siege_capped": [
-    "That's your share for today. Rest. The wall will still be here tomorrow.",
-    "Done for today. Pushing past this just gets you sloppy."
+    "That's your share of the wall for today. Rest. The Hush will still be there tomorrow.",
+    "Done for today. A tired mouth slurs, and a slurred word doesn't hold."
   ],
   "siege_broken": [
-    "That's the last of them.",
-    "The siege is broken. We move when the wounded can walk.",
-    "What you lost, we take back on the march. Don't make me regret carrying you out."
+    "That's the last of them. The Hush is pulling back from the walls.",
+    "The siege is broken. What it took from you, we retake on the march.",
+    "Don't make me regret carrying you out."
   ],
   "contract_briefing": [
-    "Contract's on the table. {review} to hold, {learning} still green, {new} new faces.",
-    "{total} on the table today. Start.",
+    "The Hush is pressing {total} words today. {new} new ones to take. Start.",
+    "{review} held words to defend, {learning} still unsteady, {new} new. Work.",
     "Work first. Talk later.",
-    "New recruits today: {new}. Learn their names."
+    "{new} new words today. Make them yours before the Hush finds them."
   ],
   "contract_empty": [
-    "Nothing on the table. Go eat.",
-    "No work today. Don't get used to it."
+    "The Hush is quiet today. Don't trust it. Go eat.",
+    "Nothing pressing. Don't get used to it."
   ],
   "contract_later": [
-    "The rest come back later today. Don't wander off."
+    "Some of today's words will come under pressure again before nightfall. Stay close."
   ],
   "contract_debrief": [
-    "Done. Supplies are logged.",
-    "Contract's closed. Get some sleep.",
+    "Line held. Supplies are logged.",
+    "Done. Get some sleep.",
     "That'll do.",
     "Fine work. Don't let it go to your head."
   ],
   "contract_debrief_rough": [
-    "Rough day. You still finished it. That counts.",
-    "Sloppy in places. Tomorrow, less."
+    "Rough day. The line held anyway. That counts.",
+    "It took some ground today. We take it back tomorrow."
   ],
   "fell_back": [
-    "Fell back. The rest will wait for you.",
+    "Fell back. The rest wait for you.",
     "Pulling out early. Fine. They'll still be there."
   ],
   "returning": [
-    "You're back.",
-    "There you are. Work's waiting."
+    "You're back. Good. Work's waiting.",
+    "There you are. The words don't hold themselves."
   ],
   "leech": [
-    "That word again. Fix the card or it'll keep beating you.",
-    "Same one keeps getting through. Look at how the card is written."
+    "That word again. The Hush keeps finding the same gap. Change how you hold it.",
+    "Same word keeps getting taken. Something about how you learned it is wrong. Look at it again."
   ]
 }

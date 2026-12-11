@@ -247,3 +247,16 @@ def test_siege_daily_cap(world):
     res = engine.siege_next()
     assert res["done"] and not res["broken"]
     assert res["status"]["today"] == 5
+
+
+def test_portrait_settings_clamped(tmp_path):
+    state = GameState(str(tmp_path))
+    state.set_setting("portrait_zoom", 9)
+    state.set_setting("portrait_focus_y", -5)
+    state.set_setting("portrait_backdrop", "parchment")
+    assert state.settings["portrait_zoom"] == 3.0
+    assert state.settings["portrait_focus_y"] == 0
+    assert state.settings["portrait_backdrop"] == "parchment"
+    with pytest.raises(ValueError):
+        state.set_setting("portrait_backdrop", "neon")
+    assert state.data["player"]["name"] == "Luke"

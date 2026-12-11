@@ -73,6 +73,17 @@ def run():
             def step(next_):
                 win.web.grab().save(os.path.join(OUT, name)); next_()
             steps.append(step)
+        def until(cond, ms=20000):
+            """Poll a JS condition until it is true (or time runs out)."""
+            def step(next_, left=[ms]):
+                def check(val):
+                    if val or left[0] <= 0:
+                        if not val: results.setdefault("timeouts", []).append(cond)
+                        next_(); return
+                    left[0] -= 200
+                    QTimer.singleShot(200, lambda: win.web.evalWithCallback(cond, check))
+                win.web.evalWithCallback(cond, check)
+            steps.append(step)
         def py(fn):
             def step(next_):
                 try: fn()
@@ -83,24 +94,32 @@ def run():
         wait(4000); grab("a_camp.png")
         js("document.querySelector('.big-number') && document.querySelector('.big-number').textContent", "camp_number")
         js(key % ("Enter", "false", "false")); wait(500)
-        for _ in range(4): js(key % ("Enter", "false", "false")); wait(250)
+        for _ in range(12):  # advance the intro scene until the Orders dialog is showing
+            js("document.querySelector('[data-action=\\'siege-begin\\']') ? 0 : " + key % ("Enter", "false", "false")); wait(250)
+        until("!!document.querySelector('[data-action=\\'siege-begin\\']')")
         grab("b_orders.png")
-        js(key % ("Enter", "false", "false")); wait(3000)
+        js(key % ("Enter", "false", "false"))
+        until("!!(Game._state.card && document.getElementById('answer'))"); wait(400)
         grab("c_prompt.png")
         js("JSON.stringify({word: Game._state.card.word, readings: Game._state.card.readings, kana_only: Game._state.card.kana_only, screen: Game._state.screen})", "first_card")
         js("(function(){var i=document.getElementById('answer'); i.value=Game._state.card.readings[0]; })()")
         js(key % ("Enter", "false", "false")); wait(800); grab("d_reveal.png")
-        js(key % ("Enter", "false", "false")); wait(1200)   # keep
+        js("window.__first = Game._state.card.cid")
+        js(key % ("Enter", "false", "false"))   # keep
+        until("!!(Game._state.card && Game._state.card.cid !== window.__first && document.getElementById('answer'))"); wait(300)
         js("Game._state.card && Game._state.card.word", "second_word")
         js(key % ("Enter", "true", "false")); wait(600)     # don't know
         grab("e_wrong.png")
-        js(key % ("Enter", "false", "false")); wait(1200)   # lost
+        js("window.__second = Game._state.card.cid")
+        js(key % ("Enter", "false", "false"))   # lost
+        until("!!(Game._state.card && Game._state.card.cid !== window.__second)"); wait(300)
         def check_after():
             st = win.state.data["siege"]; results["kept"] = st["kept"]; results["lost"] = st["lost"]
             results["tagged_lost"] = len(mw.col.find_cards("tag:siege::lost"))
             results["backups"] = len(os.listdir(mw.pm.backupFolder()))
         py(check_after)
-        js(key % ("z", "false", "true")); wait(1500)        # undo
+        js(key % ("z", "false", "true"))        # undo
+        until("!!(Game._state.card && Game._state.card.cid === window.__second)"); wait(300)
         def check_undo():
             results["tagged_after_undo"] = len(mw.col.find_cards("tag:siege::lost"))
             results["lost_after_undo"] = win.state.data["siege"]["lost"]

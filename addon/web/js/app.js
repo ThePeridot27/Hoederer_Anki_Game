@@ -95,7 +95,14 @@
     window.addEventListener("focus", function () { if (G.pendingRefresh) refreshCard(); });
     $("#overlay").addEventListener("change", onSettingChange);
     $("#overlay").addEventListener("input", function (e) {
-      if (e.target.dataset.setting === "siege_daily_cap") $("#capVal").textContent = e.target.value;
+      var key = e.target.dataset.setting;
+      if (key === "siege_daily_cap") $("#capVal").textContent = e.target.value;
+      if (key === "portrait_zoom" || key === "portrait_focus_y") { // live preview while dragging
+        G.settings[key] = Number(e.target.value);
+        var frame = $(".portrait-frame"), img = $(".portrait-frame img");
+        if (frame) { frame.style.transform = "scale(" + (Number(G.settings.portrait_zoom) || 1) + ")"; frame.style.transformOrigin = "50% " + G.settings.portrait_focus_y + "%"; }
+        if (img) img.style.objectPosition = "50% " + G.settings.portrait_focus_y + "%";
+      }
     });
     renderCamp();
   }
@@ -113,10 +120,13 @@
 
   function portraitHtml() {
     var src = G.camp && G.camp.portrait;
+    var s = G.settings || {};
+    var zoom = Number(s.portrait_zoom) || 1, focus = s.portrait_focus_y == null ? 15 : Number(s.portrait_focus_y);
     var inner = src
-      ? '<img src="' + esc(src) + '" alt="">'
+      ? '<div class="portrait-frame" style="transform:scale(' + zoom + ');transform-origin:50% ' + focus + '%"><img src="' + esc(src) +
+        '" alt="" style="object-position:50% ' + focus + '%"></div>'
       : '<svg class="placeholder"><use href="#i-sigil"/></svg>';
-    return '<div class="portrait">' + inner +
+    return '<div class="portrait' + (src && s.portrait_backdrop === "parchment" ? " parchment" : "") + '">' + inner +
       '<div class="nameplate"><div class="role">Commander</div><div class="who">Hoederer</div></div></div>';
   }
 
@@ -139,11 +149,11 @@
     return '<section class="panel ledger"><div class="panel-h"><div><div class="eyebrow">Your post</div><h2 class="panel-title">The ledger</h2></div>' +
       '<div class="eyebrow">' + esc(c.deck) + "</div></div>" +
       '<div class="body"><div class="ledger-grid">' +
-      metric("Answered today", fmt(d.answered)) +
-      metric("Readings right", pct(d.readings_right, d.answered)) +
+      metric("Words fought today", fmt(d.answered)) +
+      metric("Voiced true", pct(d.readings_right, d.answered)) +
       metric("Time today", mins(d.time_ms)) +
       metric("Supplies today", fmt(d.supplies_earned)) +
-      '</div><div class="spark">' + bars + '</div><div class="spark-caption">Cards answered, last 14 days</div></div></section>';
+      '</div><div class="spark">' + bars + '</div><div class="spark-caption">Words fought, last 14 days</div></div></section>';
   }
   function metric(k, v) { return '<div class="metric"><div class="k">' + esc(k) + '</div><div class="v">' + v + "</div></div>"; }
 
@@ -152,21 +162,21 @@
     var total = s.initial || s.remaining || 1;
     var kept = (100 * s.kept) / total, lost = (100 * s.lost) / total;
     var split = '<div class="bar bar-split"><i class="kept" style="width:' + kept + '%"></i><i class="lost" style="width:' + lost + '%"></i></div>' +
-      '<div class="legend"><span><i style="background:var(--good)"></i>Kept ' + fmt(s.kept) + '</span><span><i style="background:var(--bad)"></i>Lost ' + fmt(s.lost) +
-      "</span><span>Unaccounted " + fmt(s.remaining) + "</span></div>";
+      '<div class="legend"><span><i style="background:var(--good)"></i>Held ' + fmt(s.kept) + '</span><span><i style="background:var(--bad)"></i>Taken ' + fmt(s.lost) +
+      "</span><span>Under siege " + fmt(s.remaining) + "</span></div>";
     var action, note = "";
     if (!s.started) {
       action = btn("Begin the Siege", "Enter", "primary", "siege-intro");
     } else if (s.today >= s.cap) {
       action = btn("Hold the line", "", "primary", "noop").replace("<button", "<button disabled");
-      note = '<div class="facts">Today\'s share is done. The rest waits for tomorrow.</div>';
+      note = '<div class="facts">Your share of the wall is done for today. The rest waits for tomorrow.</div>';
     } else {
       action = btn("Hold the line", "Enter", "primary", "siege-start");
     }
     return '<section class="panel order"><div class="panel-h"><div><div class="eyebrow">Phase 1</div><h2 class="panel-title">The Siege</h2></div>' +
       '<div class="eyebrow">' + (s.started ? "Day share " + fmt(s.today) + " / " + fmt(s.cap) : "Not begun") + "</div></div>" +
-      '<div class="body"><div class="big-number">' + fmt(s.remaining) + "<small>words unaccounted for</small></div>" +
-      (s.started ? split : '<div class="facts">Every overdue word gets one honest check. Known words are kept. Lost words go back to new and are retaken later, in order.</div>') +
+      '<div class="body"><div class="big-number">' + fmt(s.remaining) + "<small>words under siege</small></div>" +
+      (s.started ? split : '<div class="facts">The Hush is pressing every word you let go cold. Voice each one: what you still hold stays yours, and what it has taken you retake on the march.</div>') +
       (s.started && s.remaining ? '<div class="facts"><span>About <b>' + fmt(s.days_left) + "</b> more day" + (s.days_left === 1 ? "" : "s") + " at <b>" + fmt(s.cap) + "</b> a day</span></div>" : "") +
       note + '<div class="row">' + action + "</div></div></section>";
   }
@@ -175,9 +185,9 @@
     var k = G.camp.counts || { new: 0, learning: 0, review: 0 };
     var total = k.new + k.learning + k.review;
     return '<section class="panel order"><div class="panel-h"><div><div class="eyebrow">Phase 2 · The campaign</div><h2 class="panel-title">Today\'s contract</h2></div></div>' +
-      '<div class="body"><div class="big-number">' + fmt(total) + "<small>on the table</small></div>" +
+      '<div class="body"><div class="big-number">' + fmt(total) + "<small>words under pressure</small></div>" +
       '<div class="chips"><span class="chip new"><b>' + fmt(k.new) + '</b>New</span><span class="chip learn"><b>' + fmt(k.learning) +
-      '</b>Learning</span><span class="chip review"><b>' + fmt(k.review) + "</b>Review</span></div>" +
+      '</b>Unsteady</span><span class="chip review"><b>' + fmt(k.review) + "</b>Held</span></div>" +
       '<div class="row">' + (total ? btn("Take the contract", "Enter", "primary", "contract-start") : btn("Nothing due", "", "ghost", "noop")) + "</div></div></section>";
   }
 
@@ -231,10 +241,10 @@
   }
 
   function badgeFor(c) {
-    if (c.leech) return ["elite", "Elite"];
-    if (c.kind === "new") return ["recruit", "Recruit"];
-    if (c.kind === "learning" || c.kind === "relearning") return ["skirmisher", "Skirmisher"];
-    return ["soldier", "Soldier"];
+    if (c.leech) return ["elite", "Hunted"];
+    if (c.kind === "new") return ["recruit", "New word"];
+    if (c.kind === "learning" || c.kind === "relearning") return ["skirmisher", "Unsteady"];
+    return ["soldier", "Held"];
   }
 
   function updateProgress() {
@@ -278,7 +288,7 @@
           (c.pos ? '<div class="pos">' + esc(c.pos) + "</div>" : "") +
           (c.sentence_clozed ? '<div class="context" lang="ja">' + c.sentence_clozed + "</div>" : "");
     } else {
-      head = (ph === "dossier" ? '<div class="dossier-tag">New recruit · dossier</div>' : "") +
+      head = (ph === "dossier" ? '<div class="dossier-tag">A new word · take it into your keeping</div>' : "") +
         '<div class="word jp' + (answered ? " small" : "") + '" lang="ja">' + (answered || ph === "dossier" ? wordRuby(c) : esc(c.word)) + "</div>" +
         (c.pos ? '<div class="pos">' + esc(c.pos) + "</div>" : "") +
         (promptLike && G.settings.context_on_prompt && c.sentence ? '<div class="context" lang="ja">' + c.sentence + "</div>" : "");
@@ -292,10 +302,10 @@
     }
     var typed = ck.typed ? '<span class="typed ' + (ph === "wrong" ? "bad" : "good") + '" lang="ja">' + esc(ck.typed) + "</span>" : "";
     var verdict = "";
-    if (ph === "typo") verdict = '<div class="verdict warn">One slip from <span class="jp">' + esc(ck.closest) + "</span>. A typo?</div>";
-    if (ph === "wrong") verdict = '<div class="verdict bad">' + typed + (ck.typed ? "Not quite. " : "") + 'The reading is <span class="jp">' + esc(c.readings.join("・")) + "</span></div>";
+    if (ph === "typo") verdict = '<div class="verdict warn">One slip from <span class="jp">' + esc(ck.closest) + "</span>. A slip of the tongue?</div>";
+    if (ph === "wrong") verdict = '<div class="verdict bad">' + typed + "Taken. " + 'It is voiced <span class="jp">' + esc(c.readings.join("・")) + "</span></div>";
     if (ph === "reveal" || ph === "final") {
-      var note = ck.typo ? "Accepted as a typo" : ck.override ? "Accepted as another valid reading" : "Right" + (G.momentum >= 3 ? " · " + G.momentum + " in a row" : "");
+      var note = ck.typo ? "Held · a slip of the tongue" : ck.override ? "Held · another valid reading" : "Voiced true" + (G.momentum >= 3 ? " · " + G.momentum + " in a row" : "");
       verdict = '<div class="verdict ' + (ck.typo || ck.override ? "warn" : "good") + '">' + typed + esc(note) + "</div>";
     }
     var reveal = ph === "dossier" || answered ? revealHtml(c) : "";
@@ -305,12 +315,12 @@
   function actionsHtml() {
     var ph = G.phase, siege = G.mode === "siege";
     switch (ph) {
-      case "dossier": return btn("I already know it", "T", "ghost", "test-now") + btn("Got it", "Enter", "primary", "learn");
+      case "dossier": return btn("I already know it", "T", "ghost", "test-now") + btn("Take it", "Enter", "primary", "learn");
       case "prompt": return btn("Don't know", "Shift+Enter", "ghost", "dont-know") + btn("Answer", "Enter", "primary", "submit");
-      case "typo": return btn("Another valid reading", "V", "ghost", "override") + btn("No, I didn't know it", "Enter", "bad", "not-typo") + btn("Yes, a typo", "T", "primary", "typo");
-      case "wrong": return btn("My reading is also valid", "V", "ghost", "override") + btn(siege ? "Lost — continue" : "Continue", "Enter", "primary", "continue-wrong");
-      case "reveal": return btn("Didn't know the meaning", "1", "bad", "meaning-no") + btn(siege ? "Knew it — keep" : "Knew it", "Enter", "primary", "meaning-yes");
-      case "final": return btn("Continue", "Enter", "primary", "continue-right");
+      case "typo": return btn("Another valid reading", "V", "ghost", "override") + btn("No, I didn't know it", "Enter", "bad", "not-typo") + btn("Yes, a slip", "T", "primary", "typo");
+      case "wrong": return btn("My reading is also valid", "V", "ghost", "override") + btn("Taken — continue", "Enter", "primary", "continue-wrong");
+      case "reveal": return btn("Didn't know the meaning", "1", "bad", "meaning-no") + btn("I know what it means — hold", "Enter", "primary", "meaning-yes");
+      case "final": return btn("Held — continue", "Enter", "primary", "continue-right");
     }
     return "";
   }
@@ -320,18 +330,18 @@
     var c = G.card, b = badgeFor(c);
     setLocus(G.mode === "siege" ? "The Siege" : "Contract");
     updateProgress();
-    var meta = [c.kind];
-    if (c.lapses) meta.push("lapses " + c.lapses);
+    var meta = [];
+    if (c.lapses) meta.push("taken " + c.lapses + "×");
     if (c.kana_only) meta.push("kana word");
     var right = G.mode === "siege" && G.status
-      ? fmt(G.status.remaining) + " unaccounted for"
-      : G.counts ? "New " + G.counts.new + " · Learning " + G.counts.learning + " · Review " + G.counts.review : "";
+      ? fmt(G.status.remaining) + " under siege"
+      : G.counts ? "New " + G.counts.new + " · Unsteady " + G.counts.learning + " · Held " + G.counts.review : "";
     $("#screen").innerHTML = '<div class="encounter">' +
       '<div class="enc-head"><span class="badge ' + b[0] + '">' + b[1] + "</span><span>" + esc(meta.join(" · ")) + "</span>" +
       (c.flag === 1 ? '<span class="flagged">● flagged</span>' : "") + '<span class="spacer"></span><span>' + esc(right) + "</span></div>" +
       '<section class="panel plate' + (c.leech ? " elite" : "") + '" id="plate">' + plateHtml() + "</section>" +
       '<div class="actions">' + actionsHtml() + "</div>" +
-      '<div class="enc-foot"><span>' + (G.mode === "siege" ? "Kept " + G.session.kept + " · Lost " + G.session.lost : "Right " + G.session.right + " / " + G.session.answered) +
+      '<div class="enc-foot"><span>' + (G.mode === "siege" ? "Held " + G.session.kept + " · Taken " + G.session.lost : "Held " + G.session.good + " · Taken " + G.session.again) +
       "</span><span>" + (G.history.length ? "Ctrl+Z undo · " : "") + "E edit · B bury · S suspend · F flag</span></div></div>";
     setHotkeys([["Esc", "Pause"]]);
     var input = $("#answer");
@@ -481,17 +491,17 @@
     var speech = lines.map(esc).join("<br><br>") || "…";
     var st = res.status || {};
     var grid = metric("Answered", fmt(s.answered)) +
-      metric("Readings right", pct(s.right, s.answered)) +
+      metric("Voiced true", pct(s.right, s.answered)) +
       metric("Time", mins(s.timeMs)) +
-      (siege ? metric("Kept", fmt(s.kept)) + metric("Lost", fmt(s.lost)) + metric("Still unaccounted", fmt(st.remaining))
-             : metric("Good", fmt(s.good)) + metric("Again", fmt(s.again)) + metric("Best momentum", fmt(s.bestMomentum)));
+      (siege ? metric("Held", fmt(s.kept)) + metric("Taken", fmt(s.lost)) + metric("Still under siege", fmt(st.remaining))
+             : metric("Held", fmt(s.good)) + metric("Taken", fmt(s.again)) + metric("Best momentum", fmt(s.bestMomentum)));
     var extra = "";
     if (siege && !res.broken && st.remaining) extra = '<div class="facts">About <b>' + fmt(st.days_left) + "</b> more day" + (st.days_left === 1 ? "" : "s") + " at <b>" + fmt(st.cap) + "</b> a day.</div>";
-    if (!siege && res.later) extra = '<div class="facts"><b>' + fmt(res.later) + "</b> card" + (res.later === 1 ? "" : "s") + " come back later today. Open the camp again then.</div>";
-    if (s.typos || s.overrides) extra += '<div class="facts">Typos accepted: <b>' + s.typos + "</b> · Readings you added: <b>" + s.overrides + "</b></div>";
+    if (!siege && res.later) extra = '<div class="facts"><b>' + fmt(res.later) + "</b> unsteady word" + (res.later === 1 ? "" : "s") + " come under pressure again later today. Open the camp again then.</div>";
+    if (s.typos || s.overrides) extra += '<div class="facts">Slips accepted: <b>' + s.typos + "</b> · Readings you added: <b>" + s.overrides + "</b></div>";
     $("#screen").innerHTML = '<div class="debrief">' + commanderPanel(speech, false) +
       '<section class="panel debrief-stats"><div class="eyebrow">' + (siege ? "The Siege" : "Contract") + '</div><h2 class="panel-title">' +
-      (siege ? (res.broken ? "The siege is broken" : "The wall holds") : "Contract closed") + "</h2>" +
+      (siege ? (res.broken ? "The siege is broken" : "The wall holds") : "The line held") + "</h2>" +
       '<div class="ledger-grid">' + grid + "</div>" + extra +
       '<div class="row">' + btn("Back to camp", "Enter", "primary", "to-camp") + "</div></section></div>";
     setHotkeys([["Enter", "Back to camp"], ["Esc", "Menu"]]);
@@ -547,7 +557,7 @@
     var vol = '<input type="range" min="0" max="1" step="0.05" value="' + s.sfx_volume + '" data-setting="sfx_volume">';
     openOverlay('<section class="panel dialog"><div class="eyebrow">Settings</div><h2>Orders and comforts</h2>' +
       setting("Deck", "The deck the camp works from.", deckSel) +
-      setting("Siege share per day", "Overdue words triaged per day (100 to 250).", cap) +
+      setting("Siege share per day", "Words you face per day in the Siege (100 to 250).", cap) +
       setting("Context sentence on the prompt", "Show the example sentence (no furigana) under the word.", toggle("context_on_prompt")) +
       setting("Play word audio", "When the answer is shown.", toggle("autoplay_word_audio")) +
       setting("Play sentence audio", "After the word audio.", toggle("autoplay_sentence_audio")) +
@@ -555,6 +565,10 @@
       setting("Quick mode", "Skip animations on tired days.", toggle("quick_mode")) +
       setting("Reduce motion", "No embers, no sway.", toggle("reduce_motion")) +
       '<p style="font-size:15px;margin-top:16px">Portrait: put an image named <b>hoederer.png</b> (or .jpg / .webp) in the add-on\'s <b>user_files/portraits</b> folder, then reopen the camp.</p>' +
+      setting("Portrait zoom", "Enlarge the image inside its frame.", '<input type="range" min="1" max="3" step="0.05" value="' + (s.portrait_zoom || 1) + '" data-setting="portrait_zoom">') +
+      setting("Portrait focus", "Which part stays in view, top to bottom.", '<input type="range" min="0" max="100" step="1" value="' + (s.portrait_focus_y == null ? 15 : s.portrait_focus_y) + '" data-setting="portrait_focus_y">') +
+      setting("Portrait backdrop", "Parchment suits images with a white background.", '<select data-setting="portrait_backdrop"><option value="dark"' +
+        (s.portrait_backdrop !== "parchment" ? " selected" : "") + '>Dark</option><option value="parchment"' + (s.portrait_backdrop === "parchment" ? " selected" : "") + ">Parchment</option></select>") +
       '<div class="row">' + btn("Open portraits folder", "", "", "open-portraits") + btn("Done", "Esc", "primary", "close-overlay") + "</div></section>", function () {});
   }
 
@@ -564,6 +578,7 @@
       if (G.camp) G.camp.settings = res.settings;
       applySettings();
       if (key === "deck" || key === "siege_daily_cap") reloadCampQuiet();
+      else if (key.indexOf("portrait_") === 0 && G.screen === "camp") renderCamp();
     }, toastError);
   }
 
@@ -594,10 +609,10 @@
       var s = G.camp.siege;
       openOverlay('<section class="panel dialog"><div class="eyebrow">Orders</div><h2>How the Siege works</h2><ul>' +
         "<li><b>A full Anki backup is made first.</b> Nothing starts until it is done.</li>" +
-        "<li>Type the reading of each overdue word. If you know it and its meaning, it is <b>kept</b>: graded Good, history intact.</li>" +
-        "<li>If you have lost it, it is <b>reset to new</b>, tagged <b>siege::lost</b>, and comes back in the campaign in its original order. Words still in learning just get Again.</li>" +
+        "<li>Voice each word under siege: type its reading. If you also know its meaning, it <b>holds</b>: graded Good in Anki, history intact.</li>" +
+        "<li>If the Hush has it, it is <b>taken</b>: reset to new in Anki, tagged <b>siege::lost</b>, and retaken on the campaign in its original deck order. Words still in learning just get Again.</li>" +
         "<li>Up to <b>" + fmt(G.settings.siege_daily_cap) + "</b> a day (change it in Settings). No new cards until the siege is broken. Ctrl+Z undoes your last answer.</li>" +
-        "</ul><p>" + fmt(s.remaining) + " words are waiting.</p><div class=\"row\">" + btn("Not yet", "Esc", "ghost", "close-overlay") +
+        "</ul><p>" + fmt(s.remaining) + " words are under siege.</p><div class=\"row\">" + btn("Not yet", "Esc", "ghost", "close-overlay") +
         btn("Make the backup and begin", "Enter", "primary", "siege-begin") + "</div></section>", function (e) {
         if (e.key === "Enter") { e.preventDefault(); beginSiege(); }
       });

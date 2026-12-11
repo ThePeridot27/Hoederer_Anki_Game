@@ -21,7 +21,7 @@ from .state import GameState
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.1.0 (M1)"
+VERSION = "0.1.1 (M1)"
 
 
 def addon_dir_name() -> str:
