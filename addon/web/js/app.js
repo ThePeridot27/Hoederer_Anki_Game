@@ -3,6 +3,7 @@
   "use strict";
 
   // ---------- helpers ----------
+  var APP_VERSION = "0.4.1"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -86,14 +87,49 @@
   }
 
   // ---------- boot & camp ----------
+  // Errors in the page go to error.log (through Python) instead of failing silently.
+  var reported = 0;
+  function reportError(err, where) {
+    var msg = (err && (err.message || err.error)) || String(err);
+    try {
+      if (reported < 8) Bridge.call("log", { message: String(msg).slice(0, 500), stack: String((err && err.stack) || "").slice(0, 3000), where: where || "" }).catch(function () {});
+    } catch (e) { /* the bridge itself may be the problem */ }
+    reported++;
+    if (reported === 1 || where === "action") toast("Something went wrong. Details saved to error.log in the add-on's user_files folder.", 6000);
+  }
+  window.addEventListener("error", function (e) { reportError(e.error || e.message, "page"); });
+  window.addEventListener("unhandledrejection", function (e) {
+    var r = e.reason;
+    if (r && r.error && !r.stack) return; // game errors carry their own message and are shown where they happen
+    reportError(r, "promise");
+  });
+
+  // Anki only loads an add-on's Python code at start-up. If the files were replaced while Anki was
+  // running, the old code serves the new page: say so instead of half-working.
+  function showRestartNotice() {
+    openOverlay('<section class="panel dialog"><div class="eyebrow">Update not finished</div><h2>Restart Anki to finish the update</h2>' +
+      "<p>The game's files were updated while Anki was running, so Anki is still running the old version underneath. " +
+      "Close Anki completely (not just this window) and open it again. Your progress and your cards are safe.</p>" +
+      '<p class="muted small">Loaded: ' + esc(G.loadedVersion || "unknown") + " · Files: " + esc(APP_VERSION) + "</p>" +
+      '<div class="row">' + btn("Back to Anki", "", "primary", "quit") + btn("Continue anyway", "Esc", "ghost", "close-overlay") + "</div></section>", function () {});
+  }
+  function guarded(fn) {
+    return function () {
+      if (G.restart) { showRestartNotice(); return; }
+      try { fn.apply(null, arguments); } catch (err) { reportError(err, "action"); }
+    };
+  }
+
   function boot(data) {
+    G.loadedVersion = String(data.version || "");
+    G.restart = G.loadedVersion.split(" ")[0] !== APP_VERSION;
     applyCamp(data);
     if (window.Embers) Embers.start($("#embers"));
     applySettings();
     $("#btnSettings").addEventListener("click", function () { openSettings(); });
     $("#btnPause").addEventListener("click", function () { if (G.overlay) closeOverlay(); else openPause(); });
-    $("#btnJournal").addEventListener("click", function () { if (!G.storyPlaying && G.screen !== "encounter") openJournal(); });
-    $("#btnCustomize").addEventListener("click", function () { if (!G.storyPlaying && G.screen !== "encounter") openCustomize(); });
+    $("#btnJournal").addEventListener("click", guarded(function () { if (!G.storyPlaying && G.screen !== "encounter") openJournal(); }));
+    $("#btnCustomize").addEventListener("click", guarded(function () { if (!G.storyPlaying && G.screen !== "encounter") openCustomize(); }));
     document.addEventListener("keydown", onKey, true);
     document.addEventListener("click", onClick);
     window.addEventListener("focus", function () { if (G.pendingRefresh) refreshCard(); });
@@ -105,7 +141,8 @@
     });
     $("#overlay").addEventListener("pointerdown", czDragStart);
     $("#overlay").addEventListener("wheel", czWheel, { passive: false });
-    renderCamp();
+    renderCamp(G.restart);
+    if (G.restart) showRestartNotice();
   }
 
   function applyCamp(data) {
@@ -1125,13 +1162,16 @@
       "s-good": function () { finish("good"); }, "s-again": function () { finish("again"); },
       "play-prompt": function () { play(G.card && G.card.prompt_audio); }, "play-answer": function () { play(G.card && G.card.answer_audio); },
       "noop": function () {},
-      "journal": openJournal, "customize": openCustomize, "story-now": function () { G.storySnooze = false; closeOverlay(); maybeStory(true); },
+      "journal": guarded(openJournal), "customize": guarded(openCustomize), "story-now": function () { G.storySnooze = false; closeOverlay(); maybeStory(true); },
       "replay": function () { closeOverlay(); replayScene(el.dataset.id); },
       "cz-who": function () { G.cz.who = el.dataset.who; G.cz.slot = el.dataset.slot; openCustomize(); },
       "cz-slot": function () { G.cz.slot = el.dataset.slot; openCustomize(); },
       "cz-choose": czChoose, "cz-remove": czRemove, "cz-reset": czReset, "cz-name": czSaveName,
     };
-    if (map[a]) { e.preventDefault(); map[a](); }
+    if (map[a]) {
+      e.preventDefault();
+      try { map[a](); } catch (err) { reportError(err, "action"); }
+    }
   }
 
   function onKey(e) {

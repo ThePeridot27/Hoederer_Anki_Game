@@ -173,6 +173,13 @@ def run():
         js("document.querySelector('#btnCustomize').click()"); wait(600); grab("i_customize.png")
         js("!!document.querySelector('.cz-preview.live img')", "customize_preview")
         js(key % ("Escape", "false", "false")); wait(300)
+        js("Game._state.restart === false", "no_restart_notice")
+        js("Bridge.call('log', {message: 'smoke: page error logging works', where: 'smoke'}).then(function () { window.__logok = 1; })")
+        until("window.__logok === 1", 5000)
+        def check_log():
+            p = os.path.join(os.path.dirname(W.__file__), "..", "user_files", "error.log")
+            results["page_log_written"] = os.path.exists(p) and "page error logging works" in open(p, encoding="utf-8").read()
+        py(check_log)
         js("document.body.innerText.indexOf('Something went wrong') >= 0", "error_toast_seen")
         def close():
             win.close(); results["closed"] = W.GameWindow.instance is None

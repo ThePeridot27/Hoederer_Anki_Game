@@ -240,3 +240,13 @@ def test_known_words(tmp_path):
     finally:
         col.close()
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def test_page_and_python_versions_match():
+    """The page compares its version with the loaded Python code to detect a missing restart."""
+    import re as _re
+    with open(os.path.join(ROOT, "addon", "hoederer", "window.py"), encoding="utf-8") as f:
+        py = _re.search(r'VERSION = "([\d.]+)', f.read()).group(1)
+    with open(os.path.join(ROOT, "addon", "web", "js", "app.js"), encoding="utf-8") as f:
+        js = _re.search(r'APP_VERSION = "([\d.]+)"', f.read()).group(1)
+    assert py == js

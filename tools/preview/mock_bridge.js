@@ -68,7 +68,7 @@
       alt_answers: [], prompt_audio: [], answer_audio: [], deck: "Psychology::Motivation" },
   ];
   var sidx = 0, studiesDone = 0;
-  window.__mockBoot = function () { return Object.assign({ version: "preview" }, camp()); };
+  window.__mockBoot = function () { return Object.assign({ version: params.get("pyversion") || D.version || "preview" }, camp()); };
   window.__mockBridge = function (cmd, a) {
     switch (cmd) {
       case "camp": return camp();
@@ -104,6 +104,7 @@
       case "portrait.remove": delete PORTRAITS[a.slot]; return { portraits: PORTRAITS };
       case "portrait.frame": var fr = a.frame || { zoom: 1, x: 50, y: 15, backdrop: "dark" }; if (PORTRAITS[a.slot]) PORTRAITS[a.slot].frame = fr; return { frame: fr };
       case "player.set": PLAYER = { name: a.name, name_jp: a.name_jp }; return { player: PLAYER };
+      case "log": (window.__logged = window.__logged || []).push(a); return { ok: true };
       default: return { ok: true };
     }
   };

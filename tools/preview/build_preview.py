@@ -4,6 +4,7 @@
     open http://localhost:8765/tools/preview/index.html
 """
 import json
+import re
 import os
 import sys
 
@@ -47,7 +48,9 @@ def main():
         lines = json.load(f)
     story_path = os.path.join(ROOT, "addon", "story", "story.sealed")
     story = json.loads(read_sealed(story_path)) if os.path.exists(story_path) else None
-    data = {"cards": payloads(), "lines": lines, "story": story}
+    with open(os.path.join(ROOT, "addon", "hoederer", "window.py"), encoding="utf-8") as f:
+        version = re.search(r'VERSION = "([^"]+)"', f.read()).group(1)
+    data = {"cards": payloads(), "lines": lines, "story": story, "version": version}
     with open(os.path.join(ROOT, "tools", "preview", "mock_data.js"), "w", encoding="utf-8") as f:
         f.write("window.MOCK_DATA = " + json.dumps(data, ensure_ascii=False) + ";\n")
     css = "".join(f'<link rel="stylesheet" href="{web}css/{n}">' for n in ("fonts.css", "game.css"))

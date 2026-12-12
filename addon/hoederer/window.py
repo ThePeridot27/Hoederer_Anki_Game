@@ -23,7 +23,7 @@ from .story import StoryBook
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.4.0 (M0 + Act I)"
+VERSION = "0.4.1 (M0 + Act I)"
 
 
 def addon_dir_name() -> str:
@@ -111,8 +111,15 @@ class GameWindow(QDialog):
 
     def _log_error(self, message: str) -> None:
         with open(os.path.join(USER_FILES, "error.log"), "a", encoding="utf-8") as f:
-            f.write(f"\n--- {time.strftime('%Y-%m-%d %H:%M:%S')} {message[:300]}\n")
+            f.write(f"\n--- {time.strftime('%Y-%m-%d %H:%M:%S')} v{VERSION} {message[:300]}\n")
             f.write(traceback.format_exc())
+
+    def cmd_log(self, message: str = "", stack: str = "", where: str = "") -> dict[str, Any]:
+        """Errors from the page itself (JavaScript), so they end up in error.log too."""
+        with open(os.path.join(USER_FILES, "error.log"), "a", encoding="utf-8") as f:
+            f.write(f"\n--- {time.strftime('%Y-%m-%d %H:%M:%S')} v{VERSION} page error ({str(where)[:40]})\n")
+            f.write(str(message)[:500] + "\n" + str(stack)[:3000] + "\n")
+        return {"ok": True}
 
     def _boot_payload(self) -> dict[str, Any]:
         return {"version": VERSION, **self.cmd_camp()}

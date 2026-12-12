@@ -30,6 +30,8 @@ checks = {"camp rendered": bool(r.get("camp_number")), "kept one": r.get("kept")
           "japanese scene renders": r.get("jp_ruby") is True and r.get("replay_not_saved") is True,
           "portrait installed": r.get("portrait_img") is True and r.get("customize_preview") is True,
           "no timeouts": not r.get("timeouts"),
+          "versions match (no restart notice)": r.get("no_restart_notice") is True,
+          "page errors reach error.log": r.get("page_log_written") is True,
           "window closed": r.get("closed") is True}
 for k, v in checks.items(): print(("PASS " if v else "FAIL ") + k)
 sys.exit(0 if all(checks.values()) else 1)
