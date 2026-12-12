@@ -91,5 +91,41 @@
     return { verdict: "wrong", typed: n, closest: best };
   }
 
-  return { norm: norm, check: check, lev: lev, kataToHira: kataToHira };
+  // ---------- studies mode: short answers in Latin script ----------
+  var ARTICLES = /\b(a|an|the)\b/g;
+
+  /** Lowercase, accents and punctuation removed, articles dropped, spaces collapsed. */
+  function normText(input) {
+    var s = String(input || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    s = s.replace(/[^\p{L}\p{N}\s]/gu, " ").replace(ARTICLES, " ");
+    return s.replace(/\s+/g, " ").trim();
+  }
+
+  function typoAllowance(len) {
+    if (len < 3) return 0;
+    if (len <= 10) return 1;
+    if (len <= 20) return 2;
+    return 3;
+  }
+
+  /** verdict: "empty" | "right" | "typo" | "wrong" */
+  function checkText(input, answers, alts) {
+    var n = normText(input);
+    if (!n) return { verdict: "empty", typed: String(input || "").trim() };
+    var all = (answers || []).concat(alts || []);
+    var best = null, bestD = Infinity, bestLen = 0;
+    for (var i = 0; i < all.length; i++) {
+      var r = normText(all[i]);
+      if (!r) continue;
+      if (r === n || r.replace(/ /g, "") === n.replace(/ /g, "")) {
+        return { verdict: "right", typed: String(input).trim(), matched: all[i], alt: i >= (answers || []).length };
+      }
+      var d = lev(n, r);
+      if (d < bestD) { bestD = d; best = all[i]; bestLen = r.length; }
+    }
+    if (bestD <= typoAllowance(bestLen)) return { verdict: "typo", typed: String(input).trim(), closest: best };
+    return { verdict: "wrong", typed: String(input).trim(), closest: best };
+  }
+
+  return { norm: norm, check: check, lev: lev, kataToHira: kataToHira, normText: normText, checkText: checkText };
 });

@@ -31,14 +31,29 @@
     return {
       phase: phase, deck: S.settings.deck, decks: ["Default", "KANJI::Core 2000 kanji vocab", "KANJI::Reading vocab"], today: 600,
       day_ledger: mode === "unstarted" ? { answered: 0, readings_right: 0, time_ms: 0, supplies_earned: 0 }
-        : { answered: 150, readings_right: 71, time_ms: 1380000, supplies_earned: 160 },
+        : { answered: 172, readings_right: 71, time_ms: 1980000, supplies_earned: 160, studies_answered: 22 },
       totals: {}, supplies: S.supplies, siege: S.siege, siege_intro: D.lines.siege_intro,
       counts: { new: 20, learning: 6, review: 143 }, settings: S.settings,
       line: mode === "unstarted" ? "" : mode === "capped" ? pick("siege_capped") : mode === "campaign" ? "Your watch. 169 words today, 20 of them new. Start." : "Wall's still standing. Get to work.",
       portrait: params.get("portrait") ? "test_portrait.png" : null, ledger: ledger(),
       clarity: { value: 100, tier: Number(params.get("clarity") || 0), missed: 0 },
+      studies: params.get("studies") === "0" ? { deck: null, counts: null } : { deck: "Psychology", counts: { new: 5, learning: 2, review: 31 } },
     };
   }
+  var studyCards = [
+    { cid: 9001, nid: 9001, mode: "studies", kind: "review", leech: false, lapses: 0, flag: 0, card_type: "basic", check: "self",
+      prompt: "What is the fundamental attribution error?",
+      answer: "<ul><li>Overestimating <b>dispositional</b> (personality) causes</li><li>and underestimating situational causes</li></ul>when explaining <i>other people's</i> behaviour.",
+      extra: "Also called correspondence bias. Weaker in collectivist cultures.", answers: [], alt_answers: [], prompt_audio: [], answer_audio: [], deck: "Psychology::Social" },
+    { cid: 9002, nid: 9002, mode: "studies", kind: "review", leech: false, lapses: 1, flag: 0, card_type: "cloze", check: "typed",
+      prompt: '<span class="cloze-gap">[…]</span> pairs a neutral stimulus with an unconditioned stimulus until the neutral stimulus alone triggers the response.',
+      answer: '<span class="cloze-ans">Classical conditioning</span> pairs a neutral stimulus with an unconditioned stimulus until the neutral stimulus alone triggers the response.',
+      extra: "Pavlov", answers: ["Classical conditioning"], alt_answers: [], prompt_audio: [], answer_audio: [], deck: "Psychology::Learning" },
+    { cid: 9003, nid: 9003, mode: "studies", kind: "new", leech: false, lapses: 0, flag: 0, card_type: "basic", check: "typed",
+      prompt: "Who proposed the hierarchy of needs?", answer: "Abraham Maslow", extra: "", answers: ["Abraham Maslow", "Maslow"],
+      alt_answers: [], prompt_audio: [], answer_audio: [], deck: "Psychology::Motivation" },
+  ];
+  var sidx = 0, studiesDone = 0;
   window.__mockBoot = function () { return Object.assign({ version: "preview" }, camp()); };
   window.__mockBridge = function (cmd, a) {
     switch (cmd) {
@@ -57,6 +72,10 @@
         idx++; S.siege.today++; S.siege.remaining--; if (a.outcome === "keep") S.siege.kept++; else S.siege.lost++;
         return { leech: false, reset: a.outcome === "lost" };
       case "contract.answer": idx++; return { leech: false };
+      case "studies.next":
+        if (sidx >= studyCards.length) { var n = studiesDone; studiesDone = 0; return { done: true, counts: { new: 0, learning: 0, review: 0 }, later: 0, bonus: n ? n + 10 : 0, cards: n, line: n ? "Good. Put the books back where you found them." : "Nothing left on the shelf for today." }; }
+        return { done: false, card: studyCards[sidx], counts: { new: 5, learning: 2, review: 31 - sidx } };
+      case "studies.answer": sidx++; studiesDone++; return { leech: false };
       case "undo": idx = Math.max(0, idx - 1); return { undone: "Answer Card" };
       case "settings.set": S.settings[a.key] = a.value; return { settings: S.settings };
       case "fell_back": return { line: pick("fell_back") };

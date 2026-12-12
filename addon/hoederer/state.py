@@ -30,6 +30,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "portrait_focus_y": 15,
     "portrait_backdrop": "dark",  # dark | parchment
     "horror_effects": "full",  # full | reduced | off
+    "studies_deck": "",  # a non-Japanese deck (or parent deck) for the studies mode
+    "studies_commit": "type",  # type | think: how long answers are committed before the reveal
 }
 
 DEFAULT_STATE: dict[str, Any] = {
@@ -51,6 +53,8 @@ DEFAULT_STATE: dict[str, Any] = {
         "time_ms": 0,
         "contracts_completed": 0,
         "best_momentum": 0,
+        "studies_answered": 0,
+        "studies_sessions": 0,
     },
     "siege": {
         "started": False,
@@ -78,6 +82,8 @@ EMPTY_DAY: dict[str, Any] = {
     "best_momentum": 0,
     "supplies_earned": 0,
     "contract_completed": False,
+    "studies_answered": 0,
+    "studies_completed": False,
 }
 
 
@@ -179,6 +185,8 @@ class GameState:
             raise ValueError("Unknown backdrop")
         if key == "horror_effects" and value not in ("full", "reduced", "off"):
             raise ValueError("Unknown horror setting")
+        if key == "studies_commit" and value not in ("type", "think"):
+            raise ValueError("Unknown commit style")
         self.settings[key] = value
         self.save()
 
@@ -195,6 +203,7 @@ class GameState:
         time_ms: int,
         momentum: int,
         siege_outcome: str | None = None,
+        track: str = "language",
     ) -> dict:
         """Write one answer into the ledger; returns the delta so it can be undone."""
         day = self.day(day_number)
@@ -210,12 +219,14 @@ class GameState:
             "good": int(rating == "good"),
             "siege_kept": int(siege_outcome == "keep"),
             "siege_lost": int(siege_outcome == "lost"),
-            "supplies": 1,
+            "studies_answered": int(track == "studies"),
+            # language answers pay per card; studies pay once, when the session is finished
+            "supplies": 0 if track == "studies" else 1,
         }
-        for key in ("answered", "readings_right", "typos_accepted", "overrides", "time_ms", "again", "good", "siege_kept", "siege_lost"):
+        for key in ("answered", "readings_right", "typos_accepted", "overrides", "time_ms", "again", "good", "siege_kept", "siege_lost", "studies_answered"):
             day[key] += delta[key]
-        for key in ("answered", "readings_right", "typos_accepted", "overrides", "time_ms"):
-            totals[key] += delta[key]
+        for key in ("answered", "readings_right", "typos_accepted", "overrides", "time_ms", "studies_answered"):
+            totals[key] = totals.get(key, 0) + delta[key]
         day["supplies_earned"] += delta["supplies"]
         self.data["supplies"] += delta["supplies"]
         if siege_outcome:
@@ -236,10 +247,10 @@ class GameState:
         delta = self._undo_stack.pop()
         day = self.day(delta["day"])
         totals = self.data["totals"]
-        for key in ("answered", "readings_right", "typos_accepted", "overrides", "time_ms", "again", "good", "siege_kept", "siege_lost"):
-            day[key] = max(0, day[key] - delta[key])
-        for key in ("answered", "readings_right", "typos_accepted", "overrides", "time_ms"):
-            totals[key] = max(0, totals[key] - delta[key])
+        for key in ("answered", "readings_right", "typos_accepted", "overrides", "time_ms", "again", "good", "siege_kept", "siege_lost", "studies_answered"):
+            day[key] = max(0, day[key] - delta.get(key, 0))
+        for key in ("answered", "readings_right", "typos_accepted", "overrides", "time_ms", "studies_answered"):
+            totals[key] = max(0, totals.get(key, 0) - delta.get(key, 0))
         day["supplies_earned"] = max(0, day["supplies_earned"] - delta["supplies"])
         self.data["supplies"] = max(0, self.data["supplies"] - delta["supplies"])
         if delta["siege_kept"]:
@@ -273,7 +284,7 @@ class GameState:
         value = 100 - 15 * missed
         if last == today:
             day = self.day(today)
-            if share_done or day["contract_completed"]:
+            if share_done or day["contract_completed"] or day.get("studies_completed"):
                 value = max(value, 92)
             elif day["answered"] >= 20:
                 value = max(value, 75)

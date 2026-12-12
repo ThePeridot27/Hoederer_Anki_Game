@@ -44,6 +44,11 @@ def populate():
     ids = col.find_cards(f'"deck:{DECK}" is:review')
     col.db.execute(f"update cards set due = ? where id in ({','.join(map(str, ids))})", col.sched.today - 40)
     L("populated; overdue", len(ids))
+    psy = col.decks.id("Psychology::Social")
+    n = col.new_note(col.models.by_name("Basic")); n["Front"] = "Who proposed the hierarchy of needs?"; n["Back"] = "Abraham Maslow"; col.add_note(n, psy)
+    n = col.new_note(col.models.by_name("Basic")); n["Front"] = "What is the fundamental attribution error?"
+    n["Back"] = "Overestimating dispositional causes and underestimating situational causes of other people's behaviour"; col.add_note(n, psy)
+    n = col.new_note(col.models.by_name("Cloze")); n["Text"] = "{{c1::Classical conditioning}} pairs a neutral stimulus with an unconditioned one."; col.add_note(n, psy)
     results["overdue"] = len(ids)
 
 def finish(ok=True):
@@ -126,6 +131,15 @@ def run():
         py(check_undo)
         grab("f_after_undo.png")
         js(key % ("Escape", "false", "false")); wait(500); grab("g_pause.png")
+        js(key % ("Escape", "false", "false")); wait(300)
+        def set_studies():
+            win.state.settings["studies_deck"] = "Psychology"; win.state.save()
+        py(set_studies)
+        js("""window.__st = null; (async function(){ var r = await Bridge.call('studies.next'); var n = 0, checks = {};
+              while (!r.done && n < 40) { checks[r.card.check] = 1; await Bridge.call('studies.answer', {cid: r.card.cid, rating: 'good', meta: {}}); n++; r = await Bridge.call('studies.next'); }
+              window.__st = {answered: n, bonus: r.bonus, checks: Object.keys(checks).sort().join(',')}; })().catch(function(e){ window.__st = {error: (e && e.error) || String(e)}; });""")
+        until("!!window.__st")
+        js("JSON.stringify(window.__st)", "studies")
         js("document.body.innerText.indexOf('Something went wrong') >= 0", "error_toast_seen")
         def close():
             win.close(); results["closed"] = W.GameWindow.instance is None

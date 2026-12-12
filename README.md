@@ -20,6 +20,7 @@ Requires Anki 26.09 or newer. Tested against Anki 26.09.3 with a Core 2000 deck.
 - Typo prompt for one-character slips, "my reading is also valid" (logged), undo (Ctrl+Z), edit/bury/suspend/flag from inside the game, word and sentence audio.
 - The ledger (your stats), supplies, momentum, settings, synthesized sound effects, ember atmosphere.
 - Clarity: follows how regularly you study. Horror effects can be set to Full, Reduced or Off.
+- Studies (the medic's shelf): any non-Japanese deck, such as psychology. Short answers and cloze gaps are typed and checked; long answers are written or thought through first, then compared side by side with shared key terms highlighted, and self-graded. Studies pay supplies once, when the session is finished (cards + 10).
 
 ## Portrait
 

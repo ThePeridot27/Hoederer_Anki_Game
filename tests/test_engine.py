@@ -297,3 +297,82 @@ def test_horror_setting_validated(tmp_path):
     state.set_setting("horror_effects", "reduced")
     with pytest.raises(ValueError):
         state.set_setting("horror_effects", "max")
+
+
+# ---------------------------------------------------------------------------
+# studies mode
+
+PSY = "Psychology::Social"
+
+
+def add_studies_notes(col: Collection) -> dict:
+    did = col.decks.id(PSY)
+    basic = col.models.by_name("Basic")
+    reverse = col.models.by_name("Basic (and reversed card)")
+    cloze = col.models.by_name("Cloze")
+    ids = {}
+    n = col.new_note(basic)
+    n["Front"] = "Who proposed the hierarchy of needs?"
+    n["Back"] = "Abraham Maslow / Maslow"
+    col.add_note(n, did); ids["short"] = n.id
+    n = col.new_note(basic)
+    n["Front"] = "What is the fundamental attribution error?"
+    n["Back"] = "<ul><li>Overestimating <b>dispositional</b> causes</li><li>Underestimating situational causes</li></ul> of <i>other people's</i> behaviour"
+    col.add_note(n, did); ids["long"] = n.id
+    n = col.new_note(cloze)
+    n["Text"] = "{{c1::Classical conditioning}} pairs a neutral stimulus with an {{c2::unconditioned stimulus::stimulus type}}."
+    n["Back Extra"] = "Pavlov"
+    col.add_note(n, did); ids["cloze"] = n.id
+    n = col.new_note(reverse)
+    n["Front"] = "Cognitive dissonance"
+    n["Back"] = "Discomfort from holding conflicting beliefs or acting against them"
+    col.add_note(n, did); ids["reverse"] = n.id
+    return ids
+
+
+def payload_for(engine, col, nid, ord_=0):
+    cid = [c for c in col.find_cards(f"nid:{nid}") if col.get_card(c).ord == ord_][0]
+    return engine.studies_payload(col.get_card(cid))
+
+
+def test_studies_payloads(world):
+    col, state, engine, overdue = world
+    ids = add_studies_notes(col)
+    short = payload_for(engine, col, ids["short"])
+    assert short["check"] == "typed" and short["answers"] == ["Abraham Maslow", "Maslow"]
+    long_ = payload_for(engine, col, ids["long"])
+    assert long_["check"] == "self" and "<li>" in long_["answer"] and "<b>dispositional</b>" in long_["answer"]
+    c1 = payload_for(engine, col, ids["cloze"], 0)
+    assert c1["card_type"] == "cloze" and c1["check"] == "typed"
+    assert "cloze-gap" in c1["prompt"] and "Classical conditioning" not in c1["prompt"]
+    assert "unconditioned stimulus" in c1["prompt"]  # the other cloze stays visible
+    assert c1["answers"] == ["Classical conditioning"] and "Pavlov" in c1["extra"]
+    c2 = payload_for(engine, col, ids["cloze"], 1)
+    assert "[stimulus type]" in c2["prompt"] and c2["answers"] == ["unconditioned stimulus"]
+    rev = payload_for(engine, col, ids["reverse"], 1)
+    assert rev["prompt"].startswith("Discomfort") and rev["answer"] == "Cognitive dissonance" and rev["check"] == "typed"
+
+
+def test_studies_session_answers(world):
+    col, state, engine, overdue = world
+    add_studies_notes(col)
+    state.settings["studies_deck"] = "Psychology"  # parent deck includes the subdeck
+    assert engine.studies_counts()["new"] >= 4
+    res = engine.studies_next()
+    assert not res["done"] and res["card"]["mode"] == "studies"
+    cid = res["card"]["cid"]
+    engine.studies_answer(cid, "good")
+    assert col.get_card(cid).type != 0
+    engine.undo()
+    assert col.get_card(cid).type == 0
+    # the language deck selection is unaffected
+    assert engine.contract_next()["card"]["mode"] == "contract"
+
+
+def test_studies_ledger_and_clarity(tmp_path):
+    state = GameState(str(tmp_path))
+    state.record_answer(200, rating="good", reading_right=False, typo=False, override=False, time_ms=9000, momentum=0, track="studies")
+    day = state.day(200)
+    assert day["studies_answered"] == 1 and day["supplies_earned"] == 0 and state.data["supplies"] == 0
+    day["studies_completed"] = True
+    assert state.clarity(200)["value"] >= 92

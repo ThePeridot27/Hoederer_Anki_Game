@@ -77,5 +77,24 @@
   "leech": [
     "That word keeps fraying. Something's found a gap there. Change how you hold it.",
     "Same word keeps slipping. Look at how you learned it."
+  ],
+  "studies_briefing": [
+    "The medic's books. Read them. A man who knows how a mind comes apart notices sooner when his own starts to.",
+    "Study first. The medic says the ones who stop learning are the ones who stop noticing.",
+    "Books are on the shelf. Use them."
+  ],
+  "studies_debrief": [
+    "Good. Put the books back where you found them.",
+    "That's the shelf done. Keep at it. The medic's right about this much.",
+    "Done. Whatever you read in there, keep it close."
+  ],
+  "studies_empty": [
+    "Nothing left on the shelf for today."
+  ],
+  "studies_later": [
+    "Some of it comes back to you later today. Don't wander off."
+  ],
+  "studies_leech": [
+    "That one keeps beating you. Split it up. Smaller pieces stick."
   ]
 }

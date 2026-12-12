@@ -21,7 +21,7 @@ from .state import GameState
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.2.0 (M1)"
+VERSION = "0.3.0 (M1)"
 
 
 def addon_dir_name() -> str:
@@ -45,6 +45,7 @@ class GameWindow(QDialog):
         self.state = GameState(USER_FILES)
         self.engine = Engine(mw.col, self.state)
         self.lines = Lines(os.path.join(ADDON_ROOT, "content", "lines_m1.json"), self.state)
+        self._studies_session = 0  # cards answered in the current studies session
         if self.state.data["phase"] == "unset":
             self.state.data["phase"] = "siege" if self.engine.siege_pool() else "campaign"
             self.state.save()
@@ -152,11 +153,14 @@ class GameWindow(QDialog):
             "portrait": f"/_addons/{addon_dir_name()}/user_files/portraits/{portrait}" if portrait else None,
             "ledger": self.engine.ledger(14),
             "clarity": clarity,
+            "studies": {"deck": self.engine.studies_deck_name(), "counts": self.engine.studies_counts()},
         }
 
     def cmd_settings_set(self, key: str, value: Any) -> dict[str, Any]:
-        if key == "deck" and value not in self.engine.deck_names():
+        if key in ("deck", "studies_deck") and value and value not in self.engine.deck_names():
             raise GameError("No deck with that name.")
+        if key == "studies_deck" and value and value == self.engine.deck_name():
+            raise GameError("That is your language deck. Pick another deck for your studies.")
         self.state.set_setting(key, value)
         return {"settings": self.state.settings}
 
@@ -226,10 +230,48 @@ class GameWindow(QDialog):
             result["line"] = self.lines.pick("leech")
         return result
 
+    # commands: studies -------------------------------------------------------------
+
+    def cmd_studies_next(self) -> dict[str, Any]:
+        res = self.engine.studies_next()
+        if res["done"]:
+            today = self.engine.today()
+            day = self.state.day(today)
+            bonus = 0
+            if self._studies_session:
+                # paid once per finished session, weighted by how many cards it held
+                bonus = self._studies_session + 10
+                self.state.add_bonus(today, bonus)
+                day["studies_completed"] = True
+                self.state.data["totals"]["studies_sessions"] = self.state.data["totals"].get("studies_sessions", 0) + 1
+                self.state.save()
+            res["bonus"] = bonus
+            res["cards"] = self._studies_session
+            self._studies_session = 0
+            if res.get("later"):
+                res["line"] = self.lines.pick("studies_later")
+            elif bonus:
+                res["line"] = self.lines.pick("studies_debrief")
+            else:
+                res["line"] = self.lines.pick("studies_empty")
+            res["day_ledger"] = day
+        return res
+
+    def cmd_studies_answer(self, cid: int, rating: str, meta: dict) -> dict[str, Any]:
+        if rating not in ("again", "good"):
+            raise GameError("Only Again and Good are used.")
+        result = self.engine.studies_answer(int(cid), rating)
+        self._record(meta, rating=rating, track="studies")
+        self._studies_session += 1
+        if result.get("leech"):
+            result["line"] = self.lines.pick("studies_leech")
+        return result
+
     def cmd_fell_back(self) -> dict[str, Any]:
+        self._studies_session = 0  # an unfinished studies session earns no bonus
         return {"line": self.lines.pick("fell_back"), "day_ledger": self.state.day(self.engine.today())}
 
-    def _record(self, meta: dict, rating: str, siege_outcome: str | None = None) -> None:
+    def _record(self, meta: dict, rating: str, siege_outcome: str | None = None, track: str = "language") -> None:
         self.state.record_answer(
             self.engine.today(),
             rating=rating,
@@ -239,6 +281,7 @@ class GameWindow(QDialog):
             time_ms=int(meta.get("time_ms") or 0),
             momentum=int(meta.get("momentum") or 0),
             siege_outcome=siege_outcome,
+            track=track,
         )
         reading = (meta.get("accept_reading") or "").strip()
         if meta.get("override") and reading and meta.get("nid"):
@@ -248,7 +291,10 @@ class GameWindow(QDialog):
 
     def cmd_undo(self) -> dict[str, Any]:
         name = self.engine.undo()
+        last = self.state._undo_stack[-1] if self.state._undo_stack else None
         self.state.undo_last_answer()
+        if last and last.get("studies_answered"):
+            self._studies_session = max(0, self._studies_session - 1)
         return {"undone": name}
 
     def cmd_card_bury(self, cid: int) -> dict[str, Any]:

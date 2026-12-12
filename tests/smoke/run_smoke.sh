@@ -24,6 +24,7 @@ r = json.load(open(sys.argv[1]))
 checks = {"camp rendered": bool(r.get("camp_number")), "kept one": r.get("kept") == 1, "lost one": r.get("lost") == 1,
           "lost card tagged": r.get("tagged_lost") == 1, "backup made": r.get("backups", 0) >= 1,
           "undo removed tag": r.get("tagged_after_undo") == 0, "no error toast": r.get("error_toast_seen") is False,
+          "studies session paid": (lambda st: st.get("answered", 0) >= 4 and st.get("bonus") == st.get("answered", 0) + 10 and st.get("checks") == "self,typed")(json.loads(r.get("studies") or "{}")),
           "window closed": r.get("closed") is True}
 for k, v in checks.items(): print(("PASS " if v else "FAIL ") + k)
 sys.exit(0 if all(checks.values()) else 1)

@@ -83,3 +83,54 @@ def split_readings(value: str) -> list[str]:
         if part and part not in seen:
             seen.append(part)
     return seen
+
+
+# ---------------------------------------------------------------------------
+# Studies mode (non-Japanese decks)
+
+RICH_TAGS = {"b", "i", "u", "br", "strong", "em", "sup", "sub", "ul", "ol", "li", "p", "div", "span",
+             "img", "table", "thead", "tbody", "tr", "td", "th", "hr", "ruby", "rt", "blockquote", "code", "pre"}
+RICH_TAG_RE = re.compile(r"<\s*(/?)\s*([a-zA-Z0-9]+)([^>]*)>")
+IMG_SRC_RE = re.compile(r"""src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", re.I)
+SAFE_SRC_RE = re.compile(r"^(?:https?://[^\s\"'<>]+|[^:\s\"'<>]+)$")
+VOID_TAGS = {"br", "hr", "img"}
+
+
+def sanitize_rich(value: str) -> str:
+    """Like sanitize(), with lists, tables, paragraphs and images (src only) kept."""
+    value = SOUND_RE.sub("", value or "")
+    value = re.sub(r"<(script|style)[^>]*>.*?</\1\s*>", "", value, flags=re.S | re.I)
+
+    def repl(m: re.Match) -> str:
+        closing, tag, attrs = m.group(1), m.group(2).lower(), m.group(3)
+        if tag not in RICH_TAGS:
+            return ""
+        if tag == "img":
+            if closing:
+                return ""
+            src = IMG_SRC_RE.search(attrs or "")
+            url = next((g for g in (src.groups() if src else ()) if g), "")
+            if not url or not SAFE_SRC_RE.match(url) or url.lower().startswith(("javascript", "data")):
+                return ""
+            return f'<img src="{html.escape(url, quote=True)}">'
+        if tag in VOID_TAGS:
+            return f"<{tag}>"
+        return f"<{closing}{tag}>"
+
+    return RICH_TAG_RE.sub(repl, value).strip()
+
+
+def is_short_answer(value: str) -> bool:
+    """Short enough to type and check exactly: a term, a name, a number."""
+    clean = plain(value)
+    return bool(clean) and len(clean) <= 40 and len(clean.split()) <= 5
+
+
+def split_alternatives(value: str) -> list[str]:
+    """Accepted answers in a short answer field: split on '/' and ';' only."""
+    parts = [p.strip() for p in re.split(r"\s*[/;／；]\s*", plain(value))]
+    out: list[str] = []
+    for part in parts:
+        if part and part not in out:
+            out.append(part)
+    return out

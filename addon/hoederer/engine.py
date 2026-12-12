@@ -12,6 +12,7 @@ collection. The rules in the project bible apply here:
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from anki.collection import Collection, SearchNode  # import first: avoids a circular import
@@ -24,6 +25,10 @@ from . import text
 from .state import GameState
 
 SIEGE_TAG = "siege::lost"
+CLOZE_RE = re.compile(r"\{\{c(\d+)::(.*?)(?:::(.*?))?\}\}", re.S)
+TEMPLATE_REF_RE = re.compile(r"\{\{([^{}]+)\}\}")
+SPECIAL_FIELDS = {"FrontSide", "Tags", "Type", "Deck", "Subdeck", "Card", "CardFlag", "CardID"}
+MODEL_CLOZE = 1
 SIEGE_UNDO_NAME = "Siege: ground lost"
 CARD_KINDS = {0: "new", 1: "learning", 2: "review", 3: "relearning"}
 
@@ -75,8 +80,8 @@ class Engine:
     def deck_search(self) -> str:
         return self.col.build_search_string(SearchNode(deck=self.deck_name()))
 
-    def select_deck(self) -> None:
-        did = self.col.decks.id_for_name(self.deck_name())
+    def select_deck(self, name: str | None = None) -> None:
+        did = self.col.decks.id_for_name(name or self.deck_name())
         if did:
             self.col.decks.select(did)
 
@@ -149,6 +154,8 @@ class Engine:
         card = self.col.get_card(self._current["cid"])
         card.timer_started = self._current["card"].timer_started
         self._current["card"] = card
+        if self._current["mode"] == "studies":
+            return self.studies_payload(card)
         return self.card_payload(card, self._current["mode"])
 
     # contract (normal reviewing) -------------------------------------------------
@@ -282,6 +289,122 @@ class Engine:
         else:
             raise GameError(f"Unknown outcome {outcome!r}")
         return result
+
+    # studies (non-Japanese decks) ------------------------------------------------
+
+    def studies_deck_name(self) -> str | None:
+        name = self.state.settings.get("studies_deck") or ""
+        return name if name and self.col.decks.id_for_name(name) else None
+
+    def studies_counts(self) -> dict[str, int] | None:
+        name = self.studies_deck_name()
+        if not name:
+            return None
+        self.select_deck(name)
+        qc = self.col.sched.get_queued_cards(fetch_limit=0)
+        return {"new": qc.new_count, "learning": qc.learning_count, "review": qc.review_count}
+
+    def studies_next(self) -> dict[str, Any]:
+        name = self.studies_deck_name()
+        if not name:
+            raise GameError("Choose a deck for your studies in Settings first.")
+        self.select_deck(name)
+        qc = self.col.sched.get_queued_cards(fetch_limit=1)
+        counts = {"new": qc.new_count, "learning": qc.learning_count, "review": qc.review_count}
+        if not qc.cards:
+            self._current = None
+            search = self.col.build_search_string(SearchNode(deck=name))
+            later = len(self.col.find_cards(f"{search} is:learn -is:due"))
+            return {"done": True, "counts": counts, "later": later}
+        top = qc.cards[0]
+        card = Card(self.col, backend_card=top.card)
+        card.start_timer()
+        self._current = {"cid": card.id, "card": card, "states": top.states, "mode": "studies"}
+        return {"done": False, "counts": counts, "card": self.studies_payload(card)}
+
+    def studies_answer(self, cid: int, rating: str) -> dict[str, Any]:
+        cur = self._require_current(cid, "studies")
+        return self._grade(cur, rating)
+
+    @staticmethod
+    def template_fields(template: str) -> list[str]:
+        """Field names a card template shows, in order (filters and sections skipped)."""
+        out: list[str] = []
+        for ref in TEMPLATE_REF_RE.findall(template or ""):
+            ref = ref.strip()
+            if not ref or ref[0] in "#^/!":
+                continue
+            name = ref.split(":")[-1].strip()
+            if name and name not in SPECIAL_FIELDS and name not in out:
+                out.append(name)
+        return out
+
+    def studies_payload(self, card: Card) -> dict[str, Any]:
+        note = card.note()
+        nt = note.note_type()
+        names = [f["name"] for f in nt["flds"]]
+        fields = {n: note[n] for n in names}
+        sounds_q: list[str] = []
+        sounds_a: list[str] = []
+        if nt.get("type") == MODEL_CLOZE:
+            tmpl = nt["tmpls"][0]
+            q_fields = [f for f in self.template_fields(tmpl["qfmt"]) if f in fields]
+            text_field = next((f for f in q_fields if CLOZE_RE.search(fields[f])), names[0])
+            a_fields = [f for f in self.template_fields(tmpl["afmt"]) if f in fields and f not in q_fields]
+            number = card.ord + 1
+            source = text.sanitize_rich(fields[text_field])
+            answers = [m.group(2) for m in CLOZE_RE.finditer(source) if int(m.group(1)) == number]
+
+            def gap(m: re.Match) -> str:
+                if int(m.group(1)) != number:
+                    return m.group(2)
+                return f'<span class="cloze-gap">[{m.group(3) or "…"}]</span>'
+
+            def reveal(m: re.Match) -> str:
+                return f'<span class="cloze-ans">{m.group(2)}</span>' if int(m.group(1)) == number else m.group(2)
+
+            prompt = CLOZE_RE.sub(gap, source)
+            answer = CLOZE_RE.sub(reveal, source)
+            extra = "<br>".join(text.sanitize_rich(fields[f]) for f in a_fields if f != text_field and fields[f].strip())
+            sounds_q = text.sounds(fields[text_field])
+            sounds_a = [s for f in a_fields for s in text.sounds(fields[f])]
+            plain_answers = [text.plain(a) for a in answers]
+            kind_of_card = "cloze"
+        else:
+            templates = nt["tmpls"]
+            tmpl = templates[card.ord] if card.ord < len(templates) else templates[0]
+            q_fields = [f for f in self.template_fields(tmpl["qfmt"]) if f in fields] or names[:1]
+            a_fields = [f for f in self.template_fields(tmpl["afmt"]) if f in fields and f not in q_fields]
+            if not a_fields:
+                a_fields = [n for n in names if n not in q_fields][:1]
+            prompt = "<br>".join(text.sanitize_rich(fields[f]) for f in q_fields if fields[f].strip())
+            main = a_fields[0] if a_fields else ""
+            answer = text.sanitize_rich(fields.get(main, ""))
+            extra = "<br>".join(text.sanitize_rich(fields[f]) for f in a_fields[1:] if fields[f].strip())
+            sounds_q = [s for f in q_fields for s in text.sounds(fields[f])]
+            sounds_a = [s for f in a_fields for s in text.sounds(fields[f])]
+            plain_answers = [text.plain(fields.get(main, ""))]
+            kind_of_card = "basic"
+        short = len(plain_answers) == 1 and text.is_short_answer(plain_answers[0])
+        return {
+            "cid": card.id,
+            "nid": note.id,
+            "mode": "studies",
+            "kind": CARD_KINDS.get(card.type, "review"),
+            "leech": note.has_tag("leech"),
+            "lapses": card.lapses,
+            "flag": card.user_flag(),
+            "card_type": kind_of_card,
+            "check": "typed" if short else "self",
+            "prompt": prompt,
+            "answer": answer,
+            "extra": extra,
+            "answers": text.split_alternatives(plain_answers[0]) if short else [],
+            "alt_answers": self.state.alt_readings(card.id),
+            "prompt_audio": sounds_q,
+            "answer_audio": sounds_a,
+            "deck": self.col.decks.name(card.did),
+        }
 
     # shared ------------------------------------------------------------------
 
