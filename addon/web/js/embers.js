@@ -1,7 +1,7 @@
 /* Ambient embers rising behind the interface. Intensity follows momentum. */
 (function () {
   "use strict";
-  var canvas, g, w = 0, h = 0, parts = [], running = false, intensity = 0, reduce = false, last = 0;
+  var canvas, g, w = 0, h = 0, parts = [], running = false, intensity = 0, reduce = false, last = 0, mode = "embers", fresh = 0;
 
   function resize() {
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -11,6 +11,14 @@
   }
 
   function spawn(initial) {
+    if (mode === "snow") {
+      if (fresh > 0) { fresh--; initial = true; }
+      return {
+        x: Math.random() * w, y: initial ? Math.random() * h : -10,
+        r: 0.7 + Math.random() * 2.2, vy: -(18 + Math.random() * 46), vx: -10 + Math.random() * 14,
+        life: 0, max: 40, phase: Math.random() * Math.PI * 2, snow: true,
+      };
+    }
     return {
       x: Math.random() * w,
       y: initial ? Math.random() * h : h + 10,
@@ -23,7 +31,7 @@
     };
   }
 
-  function target() { return Math.round(34 + intensity * 4); }
+  function target() { return mode === "snow" ? 110 : Math.round(34 + intensity * 4); }
 
   function frame(ts) {
     if (!running) return;
@@ -35,8 +43,18 @@
       p.life += dt;
       p.y -= p.vy * dt;
       p.x += (p.vx + Math.sin(p.life * 1.7 + p.phase) * 8) * dt;
+      if (p.snow) {
+        if (p.y > h + 10 || p.life > p.max || mode !== "snow") {
+          if (parts.length > target() || mode !== "snow") parts.splice(i, 1); else parts[i] = spawn(false);
+          continue;
+        }
+        var sa = Math.min(1, p.life / 1.5) * 0.75;
+        g.fillStyle = "rgba(236,240,248," + sa + ")";
+        g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill();
+        continue;
+      }
       var fade = Math.min(1, p.life / 1.2) * Math.max(0, 1 - p.life / p.max);
-      if (p.y < -10 || p.life > p.max) {
+      if (p.y < -10 || p.life > p.max || mode === "snow") {
         if (parts.length > target()) parts.splice(i, 1); else parts[i] = spawn(false);
         continue;
       }
@@ -63,6 +81,7 @@
     },
     resume: function () { if (running || reduce || !g) return; running = true; last = 0; requestAnimationFrame(frame); },
     setIntensity: function (v) { intensity = Math.max(0, Math.min(20, v)); },
+    setMode: function (m) { var next = m === "snow" ? "snow" : "embers"; if (next === "snow" && mode !== "snow") fresh = 110; mode = next; },
     setReduced: function (on) {
       reduce = !!on;
       if (reduce) { running = false; if (g) g.clearRect(0, 0, w, h); } else Embers.resume();

@@ -10,6 +10,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "addon"))
 from hoederer import fields, text  # noqa: E402
+from hoederer.seal import read_sealed  # noqa: E402
 
 FIELDS = ["Optimized-Voc-Index", "Vocabulary-Kanji", "Vocabulary-Furigana", "Vocabulary-Kana", "Vocabulary-English",
           "Vocabulary-Audio", "Vocabulary-Pos", "Caution", "Expression", "Reading", "Sentence-Kana", "Sentence-English",
@@ -44,13 +45,15 @@ def main():
         body = f.read()
     with open(os.path.join(ROOT, "addon", "content", "lines_m1.json"), encoding="utf-8") as f:
         lines = json.load(f)
-    data = {"cards": payloads(), "lines": lines}
+    story_path = os.path.join(ROOT, "addon", "story", "story.sealed")
+    story = json.loads(read_sealed(story_path)) if os.path.exists(story_path) else None
+    data = {"cards": payloads(), "lines": lines, "story": story}
     with open(os.path.join(ROOT, "tools", "preview", "mock_data.js"), "w", encoding="utf-8") as f:
         f.write("window.MOCK_DATA = " + json.dumps(data, ensure_ascii=False) + ";\n")
     css = "".join(f'<link rel="stylesheet" href="{web}css/{n}">' for n in ("fonts.css", "game.css"))
     js = "".join(f'<script src="{p}"></script>' for p in (
-        "mock_data.js", "mock_bridge.js", web + "vendor/wanakana.min.js", web + "js/bridge.js", web + "js/checker.js",
-        web + "js/sfx.js", web + "js/embers.js", web + "js/unease.js", web + "js/app.js"))
+        "mock_data.js", "mock_bridge.js", web + "vendor/wanakana.min.js", web + "vendor/ink.js", web + "js/bridge.js", web + "js/checker.js",
+        web + "js/sfx.js", web + "js/embers.js", web + "js/unease.js", web + "js/scene.js", web + "js/app.js"))
     html = f"<!doctype html><html><head><meta charset='utf-8'><title>Preview</title>{css}</head><body>{body}{js}" \
            "<script>window.addEventListener('load',function(){Game.boot(window.__mockBoot())});</script></body></html>"
     with open(os.path.join(ROOT, "tools", "preview", "index.html"), "w", encoding="utf-8") as f:

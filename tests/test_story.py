@@ -1,0 +1,242 @@
+"""Story runtime, sealed files, portraits and the v0.4 save fields.
+
+These tests never print story text: they check structure, triggers and pacing.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "addon"))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+from anki.collection import Collection  # noqa: E402,F401  (first, avoids a circular import)
+
+from hoederer import portraits  # noqa: E402
+from hoederer.seal import SealError, seal, unseal  # noqa: E402
+from hoederer.state import GameState  # noqa: E402
+from hoederer.story import StoryBook, evaluate  # noqa: E402
+
+STORY = os.path.join(ROOT, "addon", "story", "story.sealed")
+PNG = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
+       b"\x00\x00\x00\rIDATx\x9cc\xf8\xff\xff?\x00\x05\xfe\x02\xfe\xa75\x81\x84\x00\x00\x00\x00IEND\xaeB`\x82")
+
+
+@pytest.fixture()
+def state(tmp_path):
+    return GameState(str(tmp_path / "user_files"))
+
+
+def siege(initial=1000, kept=0, lost=0, today=0, cap=150, started=True, broken=False):
+    return {"initial": initial, "kept": kept, "lost": lost, "today": today, "cap": cap, "started": started, "broken": broken}
+
+
+# --- sealing -----------------------------------------------------------------
+
+def test_seal_roundtrip_and_guard():
+    text = "line one\nライン　二\n" * 50
+    blob = seal(text)
+    assert blob.startswith("HOEDERER-SEALED-1")
+    assert "line one" not in blob and "ライン" not in blob
+    assert unseal(blob) == text
+    with pytest.raises(SealError):
+        unseal("plain text")
+    with pytest.raises(SealError):
+        unseal(blob.splitlines()[0] + "\n!!!!")
+
+
+def test_story_file_ships_act1():
+    book = StoryBook(STORY, GameState(tempfile.mkdtemp()))
+    assert book.available, book.error
+    ids = [s["id"] for s in book.scenes]
+    assert ids[0] == "prologue" and len(ids) == 9 and len(set(ids)) == 9
+    assert [s.get("stage") for s in book.scenes].count("2") == 1  # one scene moves Hoederer to stage 2
+    for scene in book.scenes:
+        assert scene["title"] and scene["trigger"] and scene["part"] in ("Prologue", "The Siege")
+    json.loads(book.story_json())  # the compiled Ink is valid JSON
+    assert book.woven_words()  # woven words are listed with their readings
+    assert "pname" in book.data["vars"] and "pname_jp" in book.data["vars"]
+
+
+def test_sealed_sources_lint_clean():
+    import build_story
+
+    deck = build_story.load_deck_words()
+    srcs = build_story.sources()
+    speakers = build_story.speakers_in([t for _, t in srcs])
+    assert "Hoederer" in speakers and "Luke" in speakers
+    for name, text in srcs:
+        errors, warnings = build_story.lint(name, text, deck, speakers)
+        assert errors == [], errors[:5]
+        assert warnings == [], warnings[:5]
+
+
+def test_linter_catches_problems():
+    import build_story
+
+    deck = build_story.load_deck_words()
+    bad = "\n".join([
+        "Hoederer: 水《みず》だ。",            # Japanese line without a translation
+        "Marthe: «食べる/たべた/eat»",         # woven reading differs from the deck
+        "Stranger: hello",                     # unknown speaker
+        "Hoederer: 水だ。⟨Water.⟩",            # kanji without furigana (warning)
+        "Hoederer: 「unbalanced ⟨x⟩",         # unbalanced brackets
+    ])
+    errors, warnings = build_story.lint("t", bad, deck, {"Hoederer", "Marthe"})
+    joined = " | ".join(errors)
+    assert "without a ⟨translation⟩" in joined
+    assert "woven reading differs" in joined
+    assert "unknown speaker" in joined
+    assert "unbalanced" in joined
+    assert any("furigana" in w for w in warnings)
+
+
+# --- triggers and pacing -------------------------------------------------------
+
+def test_evaluate():
+    ctx = {"siege_pct": 0.41, "siege_broken": 0, "siege_shares": 2}
+    assert evaluate("first", ctx)
+    assert evaluate("siege_pct >= 0.40", ctx)
+    assert not evaluate("siege_pct >= 0.52", ctx)
+    assert not evaluate("siege_broken", ctx)
+    assert evaluate("siege_shares >= 1 && siege_pct > 0.4", ctx)
+    assert not evaluate("nonsense((", ctx)
+    assert not evaluate("unknown_name", ctx)
+
+
+def test_due_order_pacing_and_breakout(state):
+    book = StoryBook(STORY, state)
+    ids = [s["id"] for s in sorted(book.scenes, key=lambda s: s["order"])]
+    day = 500
+    # a fresh game: only the prologue
+    assert book.due(day, siege(started=False)) == ["prologue"]
+    book.mark_seen("prologue", day, {}, ["hoederer", "ilse"])
+    # nothing until the first share is finished
+    assert book.due(day, siege(today=40)) == []
+    assert book.due(day, siege(today=150, kept=60, lost=90)) == [ids[1]]
+    book.mark_seen(ids[1], day, {}, [])
+    # 20% triaged, but one paced scene a day
+    assert book.due(day, siege(today=150, kept=100, lost=100)) == []
+    state.data["days"][str(day)] = {"siege_kept": 100, "siege_lost": 100}
+    assert book.due(day + 1, siege(today=0, kept=100, lost=100)) == [ids[2]]
+    # the Siege breaks while several scenes are still unseen: pacing lifts, order holds
+    book.mark_seen(ids[2], day + 1, {}, [])
+    broken = siege(today=10, kept=500, lost=500, broken=True)
+    order = []
+    for _ in range(10):
+        due = book.due(day + 1, broken)
+        if not due:
+            break
+        order.append(due[0])
+        book.mark_seen(due[0], day + 1, {}, [])
+    assert order == ids[3:]
+    assert state.data["stage"] == 2
+
+
+def test_mark_seen_keeps_choices_not_computed_vars(state):
+    book = StoryBook(STORY, state)
+    book.mark_seen("prologue", 7, {"answered_name": True, "pname": "X", "kept": 3, "door_word": "snow", "bad": {"x": 1}}, ["ilse", "ilse", ""])
+    prog = state.data["story"]
+    assert prog["vars"] == {"answered_name": True, "door_word": "snow"}
+    assert prog["met"] == ["ilse"]
+    assert prog["seen"] == {"prologue": 7}
+    payload = book.payload(7, siege(started=False))
+    assert payload["journal"][0]["id"] == "prologue" and payload["due"] == []
+
+
+def test_missing_story_file_is_harmless(state, tmp_path):
+    book = StoryBook(str(tmp_path / "nope.sealed"), state)
+    assert not book.available
+    assert book.due(1, siege()) == []
+    assert book.payload(1, siege())["available"] is False
+
+
+# --- portraits and save fields ---------------------------------------------------
+
+def test_portrait_install_replace_remove(tmp_path):
+    folder = str(tmp_path / "portraits")
+    src_png = tmp_path / "me.png"
+    src_png.write_bytes(PNG)
+    src_jpg = tmp_path / "me.jpeg"
+    src_jpg.write_bytes(b"\xff\xd8\xff\xe0" + b"0" * 64)
+    assert portraits.install(folder, "hoederer_stern", str(src_png)) == "hoederer_stern.png"
+    assert portraits.install(folder, "hoederer_stern", str(src_jpg)) == "hoederer_stern.jpg"
+    assert sorted(os.listdir(folder)) == ["hoederer_stern.jpg"]  # the png was replaced
+    listing = portraits.listing(folder, "/_addons/x/user_files/portraits", {"hoederer_stern": {"zoom": 2}})
+    assert listing["hoederer_stern"]["url"].startswith("/_addons/x/user_files/portraits/hoederer_stern.jpg?v=")
+    assert listing["hoederer_stern"]["frame"] == {"zoom": 2}
+    portraits.remove(folder, "hoederer_stern")
+    assert os.listdir(folder) == []
+    with pytest.raises(portraits.PortraitError):
+        portraits.install(folder, "not_a_slot", str(src_png))
+    bad = tmp_path / "notes.txt"
+    bad.write_text("x")
+    with pytest.raises(portraits.PortraitError):
+        portraits.install(folder, "ilse", str(bad))
+
+
+def test_portrait_frames_and_migration(tmp_path):
+    folder = tmp_path / "uf"
+    folder.mkdir()
+    old = {"settings": {"portrait_zoom": 1.6, "portrait_focus_y": 30, "portrait_backdrop": "parchment"}}
+    (folder / "save.json").write_text(json.dumps(old), encoding="utf-8")
+    st = GameState(str(folder))
+    assert st.portrait_frame("hoederer") == {"zoom": 1.6, "x": 50, "y": 30, "backdrop": "parchment"}
+    saved = st.set_portrait_frame("ilse", {"zoom": 9, "x": -4, "y": 140, "backdrop": "none"})
+    assert saved == {"zoom": 4.0, "x": 0.0, "y": 100.0, "backdrop": "none"}
+    with pytest.raises(ValueError):
+        st.set_portrait_frame("ilse", {"backdrop": "glitter"})
+    st.set_portrait_frame("ilse", None)
+    assert st.portrait_frame("ilse")["zoom"] == 1.0
+    with pytest.raises(ValueError):
+        st.set_setting("portraits", {})
+
+
+def test_player_name_and_reading_settings(state):
+    assert state.data["player"] == {"name": "Luke", "name_jp": "ルーク"}
+    assert state.set_player("  Luke   Ashby ", "ルーク") == {"name": "Luke Ashby", "name_jp": "ルーク"}
+    with pytest.raises(ValueError):
+        state.set_player("", "ルーク")
+    with pytest.raises(ValueError):
+        state.set_player("Luke", "ruuku")
+    state.set_setting("text_speed", "fast")
+    state.set_setting("text_size", "l")
+    state.set_setting("furigana_woven", "always")
+    for key, value in (("text_speed", "warp"), ("text_size", "xl"), ("furigana_woven", "never")):
+        with pytest.raises(ValueError):
+            state.set_setting(key, value)
+
+
+def test_known_words(tmp_path):
+    from test_engine import DECK, build_collection
+
+    from hoederer.engine import Engine
+
+    tmp = tempfile.mkdtemp()
+    col = build_collection(os.path.join(tmp, "collection.anki2"))
+    try:
+        st = GameState(str(tmp_path / "uf"))
+        st.settings["deck"] = DECK
+        engine = Engine(col, st)
+        ids = list(col.find_cards(f'"deck:{DECK}"'))
+        words = []
+        for i, cid in enumerate(ids[:4]):
+            card = col.get_card(cid)
+            word = card.note()["Vocabulary-Kanji"]
+            words.append(word)
+            # first two: review with a long interval; third: review with a short one; fourth: stays new
+            if i < 3:
+                col.db.execute("update cards set type = 2, queue = 2, ivl = ?, due = ? where id = ?", 10 if i < 2 else 1, col.sched.today + 5, cid)
+        known = engine.known_words(words + ["存在しない語"])
+        assert sorted(known) == sorted(words[:2])
+        assert engine.known_words([]) == []
+    finally:
+        col.close()
+        shutil.rmtree(tmp, ignore_errors=True)

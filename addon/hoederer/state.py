@@ -32,7 +32,13 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "horror_effects": "full",  # full | reduced | off
     "studies_deck": "",  # a non-Japanese deck (or parent deck) for the studies mode
     "studies_commit": "type",  # type | think: how long answers are committed before the reveal
+    "portraits": {},  # slot -> {"zoom", "x", "y", "backdrop"}: framing for each portrait image
+    "text_size": "m",  # s | m | l: story and speech text
+    "text_speed": "normal",  # slow | normal | fast | instant: how story lines appear
+    "furigana_woven": "hover",  # hover | always: furigana on known words woven into English lines
 }
+
+PORTRAIT_FRAME_DEFAULT = {"zoom": 1.0, "x": 50, "y": 15, "backdrop": "dark"}
 
 DEFAULT_STATE: dict[str, Any] = {
     "version": SCHEMA_VERSION,
@@ -40,7 +46,7 @@ DEFAULT_STATE: dict[str, Any] = {
     "settings": DEFAULT_SETTINGS,
     "phase": "unset",  # unset -> siege -> campaign
     "stage": 1,
-    "player": {"name": "Luke"},
+    "player": {"name": "Luke", "name_jp": "ルーク"},
     "supplies": 0,
     "last_day_played": None,
     "prev_day_played": None,  # the play day before last_day_played (for clarity)
@@ -64,6 +70,12 @@ DEFAULT_STATE: dict[str, Any] = {
         "lost": 0,
         "broken_day": None,
         "intro_seen": False,
+    },
+    "story": {
+        "seen": {},  # scene id -> anki day it was first played
+        "vars": {},  # the story's saved variables (choices and flags)
+        "met": [],  # characters met, for the Customize screen
+        "last_paced_day": None,
     },
     "alt_readings": {},  # note id (str) -> [extra accepted readings]
     "lines_recent": {},  # line key -> recently used indexes
@@ -90,7 +102,7 @@ EMPTY_DAY: dict[str, Any] = {
 def _merge(defaults: dict, loaded: dict) -> dict:
     out = copy.deepcopy(defaults)
     for key, value in loaded.items():
-        if key in out and isinstance(out[key], dict) and isinstance(value, dict) and key not in ("days", "alt_readings", "lines_recent", "field_overrides"):
+        if key in out and isinstance(out[key], dict) and isinstance(value, dict) and key not in ("days", "alt_readings", "lines_recent", "field_overrides", "portraits", "seen", "vars"):
             out[key] = _merge(out[key], value)
         else:
             out[key] = value
@@ -104,6 +116,7 @@ class GameState:
         self.backup_dir = os.path.join(folder, "save_backups")
         os.makedirs(self.folder, exist_ok=True)
         self.data = self._load()
+        self._migrate()
         self._undo_stack: list[dict] = []
 
     # persistence -----------------------------------------------------------
@@ -123,6 +136,19 @@ class GameState:
         data = copy.deepcopy(DEFAULT_STATE)
         data["created"] = int(time.time())
         return data
+
+    def _migrate(self) -> None:
+        """Older saves kept one portrait framing in flat settings; move it to the hoederer slot."""
+        st = self.data["settings"]
+        if "hoederer" not in st["portraits"] and (
+            st.get("portrait_zoom", 1.0) != 1.0 or st.get("portrait_focus_y", 15) != 15 or st.get("portrait_backdrop", "dark") != "dark"
+        ):
+            st["portraits"]["hoederer"] = {
+                "zoom": float(st.get("portrait_zoom", 1.0)),
+                "x": 50,
+                "y": int(st.get("portrait_focus_y", 15)),
+                "backdrop": st.get("portrait_backdrop", "dark"),
+            }
 
     def _newest_backup(self) -> dict | None:
         if not os.path.isdir(self.backup_dir):
@@ -187,6 +213,14 @@ class GameState:
             raise ValueError("Unknown horror setting")
         if key == "studies_commit" and value not in ("type", "think"):
             raise ValueError("Unknown commit style")
+        if key == "text_size" and value not in ("s", "m", "l"):
+            raise ValueError("Unknown text size")
+        if key == "text_speed" and value not in ("slow", "normal", "fast", "instant"):
+            raise ValueError("Unknown text speed")
+        if key == "furigana_woven" and value not in ("hover", "always"):
+            raise ValueError("Unknown furigana setting")
+        if key == "portraits":
+            raise ValueError("Use set_portrait_frame")
         self.settings[key] = value
         self.save()
 
@@ -293,6 +327,41 @@ class GameState:
         value = max(0, min(100, value))
         tier = 0 if value >= 80 else 1 if value >= 55 else 2 if value >= 35 else 3
         return {"value": value, "tier": tier, "missed": missed}
+
+    def portrait_frame(self, slot: str) -> dict:
+        frame = dict(PORTRAIT_FRAME_DEFAULT)
+        frame.update(self.settings["portraits"].get(slot, {}))
+        return frame
+
+    def set_portrait_frame(self, slot: str, frame: dict | None) -> dict:
+        if frame is None:
+            self.settings["portraits"].pop(slot, None)
+            self.save()
+            return self.portrait_frame(slot)
+        backdrop = frame.get("backdrop", "dark")
+        if backdrop not in ("dark", "parchment", "none"):
+            raise ValueError("Unknown backdrop")
+        clean = {
+            "zoom": round(max(1.0, min(4.0, float(frame.get("zoom", 1.0)))), 3),
+            "x": round(max(0.0, min(100.0, float(frame.get("x", 50)))), 2),
+            "y": round(max(0.0, min(100.0, float(frame.get("y", 15)))), 2),
+            "backdrop": backdrop,
+        }
+        self.settings["portraits"][slot] = clean
+        self.save()
+        return dict(clean)
+
+    def set_player(self, name: str, name_jp: str) -> dict:
+        name = " ".join(str(name or "").split())[:24]
+        name_jp = "".join(str(name_jp or "").split())[:12]
+        if not name:
+            raise ValueError("Your name can't be empty.")
+        if not name_jp or not all("\u3040" <= ch <= "\u30ff" for ch in name_jp):
+            raise ValueError("Write the name in the tongue in kana (katakana or hiragana).")
+        self.data["player"]["name"] = name
+        self.data["player"]["name_jp"] = name_jp
+        self.save()
+        return dict(self.data["player"])
 
     def add_alt_reading(self, note_id: int, reading: str) -> None:
         bucket = self.data["alt_readings"].setdefault(str(note_id), [])

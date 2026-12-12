@@ -12,7 +12,7 @@ Personal fan project. Not affiliated with Hypergryph or Arknights. No official a
 
 Requires Anki 26.09 or newer. Tested against Anki 26.09.3 with a Core 2000 deck.
 
-## What M1 contains
+## What the game contains
 
 - **The Siege** (backlog triage): every overdue card gets one typed check. Known words are graded Good. Lost words are reset to new with their original position restored and tagged `siege::lost`. A full Anki backup is made before the first triage. Daily share 100–250 (default 150).
 - **Contracts** (normal reviewing after the Siege): Anki's queue, typed readings, Again or Good only.
@@ -21,10 +21,16 @@ Requires Anki 26.09 or newer. Tested against Anki 26.09.3 with a Core 2000 deck.
 - The ledger (your stats), supplies, momentum, settings, synthesized sound effects, ember atmosphere.
 - Clarity: follows how regularly you study. Horror effects can be set to Full, Reduced or Off.
 - Studies (the medic's shelf): any non-Japanese deck, such as psychology. Short answers and cloze gaps are typed and checked; long answers are written or thought through first, then compared side by side with shared key terms highlighted, and self-graded. Studies pay supplies once, when the session is finished (cards + 10).
+- The story: the prologue and Part One play as visual-novel scenes at camp as the Siege progresses (at most one new scene a day until the Siege breaks). Japanese lines have furigana and a translation on **T**; known words appear in Japanese inside English lines; **L** opens the log; the Journal replays any scene you've seen.
+- Customize (the person icon in the top bar): portraits for Hoederer (neutral plus optional stern, soft, smiling and troubled expressions) and for each person you meet, chosen from any file on your computer and framed by dragging and scrolling; your name in both tongues; text size, text speed and furigana.
 
-## Portrait
+## Portraits
 
-Put an image named `hoederer.png` (or `.jpg` / `.webp`) in the add-on's `user_files/portraits` folder (Settings → Open portraits folder), then reopen the camp.
+Open **Customize** (person icon, top bar), pick a character and a slot, press **Choose image…**, then drag the picture to frame it and scroll to zoom. The game copies the image into its own `user_files/portraits` folder; your original stays where it is. No official art is bundled with the add-on.
+
+## Story files
+
+The story is sealed: `story/sealed/*.sealed` and `addon/story/story.sealed` are compressed and encoded so that opening one by accident spoils nothing. The game reads them for you. If you want to experience the story as a player, don't decode them.
 
 ## Development
 
@@ -34,6 +40,7 @@ python -m pytest tests -q              # engine against a real Anki collection
 node tests/checker.test.js             # reading checker
 bash tests/smoke/run_smoke.sh          # headless end-to-end run inside real Anki
 python tools/preview/build_preview.py  # browser preview with a mock bridge
+python tools/build_story.py            # lint + compile the sealed Ink story (needs node)
 python tools/build.py                  # dist/hoederer_camp.ankiaddon
 ```
 
@@ -42,4 +49,5 @@ The plan of record is the project bible (a Claude Doc). Decisions, milestones an
 ## Third-party
 
 - WanaKana (MIT) — `addon/web/vendor/`
+- inkjs (MIT), runtime in `addon/web/vendor/ink.js`, compiler in `tools/vendor/ink-full.js`; Ink is by inkle
 - Barlow Condensed, Cormorant Garamond (SIL OFL 1.1) — `addon/web/fonts/`

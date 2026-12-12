@@ -16,7 +16,7 @@ pm = ProfileManager(ProfileManager.get_created_base_folder(sys.argv[1])); pm.set
 PY
 export SMOKE_OUT="$OUT" SMOKE_FIXTURE="$ROOT/tests/fixtures/core2000_sample.txt" QT_QPA_PLATFORM=offscreen \
   QTWEBENGINE_CHROMIUM_FLAGS="--no-sandbox --disable-gpu" QTWEBENGINE_DISABLE_SANDBOX=1 ANKI_NOHIGHDPI=1
-timeout 170 python3 -c "import sys, aqt; sys.argv=['anki','-b','$BASE','-l','en']; aqt.run()" > "$OUT/anki_stdout.txt" 2>&1 || true
+timeout 220 python3 -c "import sys, aqt; sys.argv=['anki','-b','$BASE','-l','en']; aqt.run()" > "$OUT/anki_stdout.txt" 2>&1 || true
 cat "$OUT/results.json"
 python3 - "$OUT/results.json" <<'PY'
 import json, sys
@@ -25,6 +25,11 @@ checks = {"camp rendered": bool(r.get("camp_number")), "kept one": r.get("kept")
           "lost card tagged": r.get("tagged_lost") == 1, "backup made": r.get("backups", 0) >= 1,
           "undo removed tag": r.get("tagged_after_undo") == 0, "no error toast": r.get("error_toast_seen") is False,
           "studies session paid": (lambda st: st.get("answered", 0) >= 4 and st.get("bonus") == st.get("answered", 0) + 10 and st.get("checks") == "self,typed")(json.loads(r.get("studies") or "{}")),
+          "prologue played": "prologue" in (r.get("seen") or []) and r.get("scene_title", "").startswith("Prologue"),
+          "story choices saved": "answered_name" in (r.get("story_vars") or []) and "ilse" in (r.get("met") or []),
+          "japanese scene renders": r.get("jp_ruby") is True and r.get("replay_not_saved") is True,
+          "portrait installed": r.get("portrait_img") is True and r.get("customize_preview") is True,
+          "no timeouts": not r.get("timeouts"),
           "window closed": r.get("closed") is True}
 for k, v in checks.items(): print(("PASS " if v else "FAIL ") + k)
 sys.exit(0 if all(checks.values()) else 1)

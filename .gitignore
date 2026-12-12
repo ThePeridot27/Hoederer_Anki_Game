@@ -10,3 +10,4 @@ addon/user_files/error.log
 addon/user_files/portraits/*
 !addon/user_files/portraits/README.txt
 addon/meta.json
+.story_work/

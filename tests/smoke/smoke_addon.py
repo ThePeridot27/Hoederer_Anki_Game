@@ -96,12 +96,20 @@ def run():
                 next_()
             steps.append(step)
         key = "document.dispatchEvent(new KeyboardEvent('keydown', {key: '%s', shiftKey: %s, ctrlKey: %s, bubbles: true}));"
-        wait(4000); grab("a_camp.png")
+        js("""window.__drive = function (pick, stopSel) { return new Promise(function (res) { var n = 0; (function tick() {
+              if (!Scene.active() || n++ > 4000 || (stopSel && document.querySelector(stopSel))) { res(n); return; }
+              var k = document.querySelector('.sc-choice') ? (pick || '1') : 'Enter';
+              document.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true})); setTimeout(tick, 12); })(); }); };""")
+        until("!!(window.Scene && Scene.active())", 15000)   # the prologue plays by itself on first launch
+        wait(1200); grab("a_scene.png")
+        js("document.querySelector('.sc-title') && document.querySelector('.sc-title').textContent", "scene_title")
+        js("window.__d1 = null; __drive('1').then(function (n) { window.__d1 = n; });")
+        until("window.__d1 !== null && !!document.querySelector('[data-action=\\'siege-begin\\']')", 30000)
         js("document.querySelector('.big-number') && document.querySelector('.big-number').textContent", "camp_number")
-        js(key % ("Enter", "false", "false")); wait(500)
-        for _ in range(12):  # advance the intro scene until the Orders dialog is showing
-            js("document.querySelector('[data-action=\\'siege-begin\\']') ? 0 : " + key % ("Enter", "false", "false")); wait(250)
-        until("!!document.querySelector('[data-action=\\'siege-begin\\']')")
+        def check_prologue():
+            prog = win.state.data["story"]
+            results["seen"] = sorted(prog["seen"]); results["met"] = sorted(prog["met"]); results["story_vars"] = sorted(prog["vars"])
+        py(check_prologue)
         grab("b_orders.png")
         js(key % ("Enter", "false", "false"))
         until("!!(Game._state.card && document.getElementById('answer'))"); wait(400)
@@ -140,6 +148,31 @@ def run():
               window.__st = {answered: n, bonus: r.bonus, checks: Object.keys(checks).sort().join(',')}; })().catch(function(e){ window.__st = {error: (e && e.error) || String(e)}; });""")
         until("!!window.__st")
         js("JSON.stringify(window.__st)", "studies")
+        # a Siege scene replayed from the journal: Japanese lines render with furigana in Anki's own Chromium
+        js("window.__d2 = null; Game._playScene(Game._state.sceneIndex[1].id, true).then(function () { window.__d2 = 'done'; });")
+        until("!!(window.Scene && Scene.active())", 10000)
+        js("__drive('1', '.sc-text.jp ruby')")
+        until("!!document.querySelector('.sc-text.jp ruby')", 20000); wait(700)
+        js("!!document.querySelector('.sc-text.jp ruby')", "jp_ruby")
+        grab("h_scene_jp.png")
+        js("__drive('2')")
+        until("window.__d2 === 'done'", 30000)
+        def check_replay():
+            results["replay_not_saved"] = sorted(win.state.data["story"]["seen"]) == ["prologue"]
+        py(check_replay)
+        # Customize: install a portrait from a file path (the dialog itself can't be clicked headless)
+        def portrait():
+            import base64, tempfile
+            png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==")
+            path = os.path.join(tempfile.mkdtemp(), "face.png"); open(path, "wb").write(png)
+            win.cmd_portrait_choose("hoederer", path)
+            win.cmd_portrait_frame("hoederer", {"zoom": 1.4, "x": 40, "y": 20, "backdrop": "parchment"})
+        py(portrait)
+        js("Game._reload()"); wait(800)
+        js("!!document.querySelector('.portrait .pframe.bd-parchment img')", "portrait_img")
+        js("document.querySelector('#btnCustomize').click()"); wait(600); grab("i_customize.png")
+        js("!!document.querySelector('.cz-preview.live img')", "customize_preview")
+        js(key % ("Escape", "false", "false")); wait(300)
         js("document.body.innerText.indexOf('Something went wrong') >= 0", "error_toast_seen")
         def close():
             win.close(); results["closed"] = W.GameWindow.instance is None
@@ -152,4 +185,4 @@ def run():
         L(traceback.format_exc()); results["fatal"] = traceback.format_exc(); finish(False)
 
 gui_hooks.main_window_did_init.append(lambda: QTimer.singleShot(1500, run))
-QTimer.singleShot(90000, lambda: (L("timeout"), finish(False)))
+QTimer.singleShot(150000, lambda: (L("timeout"), finish(False)))

@@ -10,6 +10,12 @@
     <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 2c2 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 .5 2 1.5 3 3 3-1.5-3-1-6 0-8z" fill="currentColor"/></symbol>
     <symbol id="i-crate" viewBox="0 0 24 24"><path d="M3 8l9-4 9 4v9l-9 4-9-4z M3 8l9 4 9-4 M12 12v9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
     <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5zM20 5.5c0-.8-.7-1.5-1.5-1.5H13v15h5.5c.8 0 1.5.7 1.5 1.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 20c1.2-3.6 3.8-5.4 7-5.4s5.8 1.8 7 5.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M9.6 6.2C8.8 4.6 8.9 3.3 9.6 2.4M14.4 6.2c.8-1.6.7-2.9 0-3.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-bust" viewBox="0 0 200 250"><path d="M100 46c-22 0-37 17-37 40 0 19 10 35 23 41v11c-30 5-55 22-66 52l-8 60h176l-8-60c-11-30-36-47-66-52v-11c13-6 23-22 23-41 0-23-15-40-37-40z" fill="currentColor"/></symbol>
+    <symbol id="i-bust-horned" viewBox="0 0 200 250"><path d="M100 46c-22 0-37 17-37 40 0 19 10 35 23 41v11c-30 5-55 22-66 52l-8 60h176l-8-60c-11-30-36-47-66-52v-11c13-6 23-22 23-41 0-23-15-40-37-40z" fill="currentColor"/><path d="M74 58c-10-8-16-22-12-38 6 10 14 16 24 20M126 58c10-8 16-22 12-38-6 10-14 16-24 20" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"/></symbol>
+    <symbol id="bg-ridge" viewBox="0 0 1600 400" preserveAspectRatio="none"><path d="M0 260 L120 230 L260 245 L380 205 L520 228 L640 190 L760 215 L900 180 L1040 210 L1180 186 L1320 222 L1460 200 L1600 236 L1600 400 L0 400z" fill="currentColor"/><g class="fires" fill="#f08a3a"><circle cx="610" cy="200" r="2.2"/><circle cx="650" cy="196" r="1.8"/><circle cx="690" cy="203" r="2"/><circle cx="730" cy="208" r="1.6"/><circle cx="880" cy="186" r="2.1"/><circle cx="920" cy="190" r="1.7"/><circle cx="960" cy="194" r="2"/><circle cx="1000" cy="200" r="1.8"/><circle cx="1180" cy="192" r="2"/><circle cx="1220" cy="198" r="1.6"/></g></symbol>
+    <symbol id="bg-pines" viewBox="0 0 1600 400" preserveAspectRatio="none"><path d="M0 330 L40 250 L60 290 L90 210 L120 300 L150 240 L180 310 L230 200 L270 300 L300 260 L340 320 L380 230 L420 310 L470 220 L520 320 L560 270 L600 330 L1000 330 L1040 260 L1070 300 L1110 210 L1150 300 L1190 240 L1230 320 L1280 220 L1320 300 L1360 250 L1400 320 L1450 230 L1500 310 L1540 260 L1600 300 L1600 400 L0 400z" fill="currentColor"/></symbol>
   </defs>
 </svg>
 <div id="app" class="app">
@@ -37,6 +43,8 @@
         <div class="progress-fill" id="progressFill"></div>
         <span class="progress-label" id="progressLabel"></span>
       </div>
+      <button class="icon-btn" id="btnJournal" title="Journal"><svg><use href="#i-book"/></svg></button>
+      <button class="icon-btn" id="btnCustomize" title="Customize: portraits, names, reading"><svg><use href="#i-person"/></svg></button>
       <button class="icon-btn" id="btnSettings" title="Settings"><svg><use href="#i-gear"/></svg></button>
       <button class="icon-btn" id="btnPause" title="Pause (Esc)"><svg><use href="#i-pause"/></svg></button>
     </div>
@@ -47,6 +55,7 @@
   </svg>
   <main id="screen" class="screen" tabindex="-1"></main>
   <footer class="hotkeys" id="hotkeys"></footer>
+  <div id="scene" class="scene-layer" hidden></div>
   <div id="overlay" class="overlay" hidden></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </div>

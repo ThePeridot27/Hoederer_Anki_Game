@@ -11,6 +11,19 @@
     return copy;
   });
   var idx = 0;
+  var ST = D.story;
+  var seenParam = (params.get("seen") || "").split(",").filter(Boolean);
+  var SP = { seen: {}, vars: {}, met: (params.get("met") || "hoederer,ilse").split(","), due: params.get("due") || "" };
+  seenParam.forEach(function (id) { SP.seen[id] = 1; });
+  var PORTRAITS = {};
+  if (params.get("portrait")) PORTRAITS.hoederer = { url: "test_portrait.png", frame: { zoom: Number(params.get("zoom") || 1), x: 50, y: Number(params.get("focus") || 15), backdrop: params.get("backdrop") || "dark" } };
+  var PLAYER = { name: "Luke", name_jp: "ルーク" };
+  function storyPayload() {
+    if (!ST) return { available: false, due: [], journal: [], vars: {}, met: [] };
+    var due = SP.due ? [SP.due] : [];
+    return { available: true, due: due.filter(function (d) { return !SP.seen[d]; }), vars: SP.vars, met: SP.met,
+      journal: ST.scenes.filter(function (s) { return SP.seen[s.id]; }).map(function (s) { return { id: s.id, title: s.title, part: s.part }; }) };
+  }
   var S = {
     settings: { deck: "KANJI::Core 2000 kanji vocab", siege_daily_cap: 150, context_on_prompt: true, autoplay_word_audio: true,
       autoplay_sentence_audio: false, sfx_volume: 0.0, quick_mode: false, reduce_motion: false, field_overrides: {},
@@ -38,6 +51,7 @@
       portrait: params.get("portrait") ? "test_portrait.png" : null, ledger: ledger(),
       clarity: { value: 100, tier: Number(params.get("clarity") || 0), missed: 0 },
       studies: params.get("studies") === "0" ? { deck: null, counts: null } : { deck: "Psychology", counts: { new: 5, learning: 2, review: 31 } },
+      portraits: PORTRAITS, player: PLAYER, stage: 1, story: storyPayload(),
     };
   }
   var studyCards = [
@@ -81,6 +95,15 @@
       case "fell_back": return { line: pick("fell_back") };
       case "card.flag": return { flag: 1 };
       case "card.refresh": return { card: cards[idx] };
+      case "story.load": return { story: ST.story, scenes: ST.scenes, vars: ST.vars };
+      case "story.known": return { known: (params.get("known") || "水,本,言葉,食べる,寒い").split(",") };
+      case "story.done":
+        if (!a.replay) { SP.seen[a.id] = 1; Object.assign(SP.vars, a.vars || {}); (a.met || []).forEach(function (m) { if (SP.met.indexOf(m) < 0) SP.met.push(m); }); }
+        window.__lastStoryDone = a; return { story: storyPayload(), stage: 1 };
+      case "portrait.choose": PORTRAITS[a.slot] = { url: "test_portrait.png", frame: { zoom: 1, x: 50, y: 15, backdrop: "dark" } }; return { portraits: PORTRAITS };
+      case "portrait.remove": delete PORTRAITS[a.slot]; return { portraits: PORTRAITS };
+      case "portrait.frame": var fr = a.frame || { zoom: 1, x: 50, y: 15, backdrop: "dark" }; if (PORTRAITS[a.slot]) PORTRAITS[a.slot].frame = fr; return { frame: fr };
+      case "player.set": PLAYER = { name: a.name, name_jp: a.name_jp }; return { player: PLAYER };
       default: return { ok: true };
     }
   };

@@ -19,6 +19,7 @@
     camp: null, settings: {}, screen: "boot", mode: null, card: null, phase: null, check: null,
     momentum: 0, session: null, status: null, counts: null, overlay: null, busy: false,
     supplies: 0, history: [], shownAt: 0, pendingRefresh: false, audio: null,
+    storyLoaded: false, storyPlaying: false, storySnooze: false, cz: { who: "Hoederer", slot: "hoederer" },
   };
 
   // ---------- chrome ----------
@@ -54,6 +55,7 @@
     var s = G.settings || {};
     document.body.classList.toggle("quick", !!s.quick_mode);
     document.body.classList.toggle("reduce", !!s.reduce_motion);
+    ["s", "m", "l"].forEach(function (z) { document.body.classList.toggle("ts-" + z, (s.text_size || "m") === z); });
     if (window.Sfx) Sfx.setVolume(s.sfx_volume == null ? 0.5 : s.sfx_volume);
     if (window.Embers) Embers.setReduced(!!s.reduce_motion);
   }
@@ -90,6 +92,8 @@
     applySettings();
     $("#btnSettings").addEventListener("click", function () { openSettings(); });
     $("#btnPause").addEventListener("click", function () { if (G.overlay) closeOverlay(); else openPause(); });
+    $("#btnJournal").addEventListener("click", function () { if (!G.storyPlaying && G.screen !== "encounter") openJournal(); });
+    $("#btnCustomize").addEventListener("click", function () { if (!G.storyPlaying && G.screen !== "encounter") openCustomize(); });
     document.addEventListener("keydown", onKey, true);
     document.addEventListener("click", onClick);
     window.addEventListener("focus", function () { if (G.pendingRefresh) refreshCard(); });
@@ -97,13 +101,10 @@
     $("#overlay").addEventListener("input", function (e) {
       var key = e.target.dataset.setting;
       if (key === "siege_daily_cap") $("#capVal").textContent = e.target.value;
-      if (key === "portrait_zoom" || key === "portrait_focus_y") { // live preview while dragging
-        G.settings[key] = Number(e.target.value);
-        var frame = $(".portrait-frame"), img = $(".portrait-frame img");
-        if (frame) { frame.style.transform = "scale(" + (Number(G.settings.portrait_zoom) || 1) + ")"; frame.style.transformOrigin = "50% " + G.settings.portrait_focus_y + "%"; }
-        if (img) img.style.objectPosition = "50% " + G.settings.portrait_focus_y + "%";
-      }
+      if (e.target.dataset.cz === "zoom") czZoom(Number(e.target.value), false);
     });
+    $("#overlay").addEventListener("pointerdown", czDragStart);
+    $("#overlay").addEventListener("wheel", czWheel, { passive: false });
     renderCamp();
   }
 
@@ -119,20 +120,17 @@
   }
 
   function portraitHtml() {
-    var src = G.camp && G.camp.portrait;
-    var s = G.settings || {};
-    var zoom = Number(s.portrait_zoom) || 1, focus = s.portrait_focus_y == null ? 15 : Number(s.portrait_focus_y);
-    var inner = src
-      ? '<div class="portrait-frame" style="transform:scale(' + zoom + ');transform-origin:50% ' + focus + '%"><img src="' + esc(src) +
-        '" alt="" style="object-position:50% ' + focus + '%"></div>'
-      : '<svg class="placeholder"><use href="#i-sigil"/></svg>';
-    return '<div class="portrait' + (src && s.portrait_backdrop === "parchment" ? " parchment" : "") + '">' + inner +
+    var entry = G.camp && G.camp.portraits && G.camp.portraits.hoederer;
+    var inner = entry ? Portrait.frameHtml(entry, "portrait-frame") : '<svg class="placeholder"><use href="#i-sigil"/></svg>';
+    return '<div class="portrait">' + inner +
       '<div class="nameplate"><div class="role">Commander</div><div class="who">Hoederer</div></div></div>';
   }
 
   function commanderPanel(line, quiet) {
+    var due = storyDue();
     return '<section class="panel commander">' + portraitHtml() +
-      '<div class="speech' + (quiet ? " quiet" : "") + '">' + esc(line) + "</div></section>";
+      '<div class="speech' + (quiet ? " quiet" : "") + '">' + esc(line) + "</div>" +
+      (due ? '<div class="story-call">' + btn("Something is happening in camp", "J", "primary", "story-now") + "</div>" : "") + "</section>";
   }
 
   function ledgerPanel() {
@@ -214,7 +212,7 @@
     return st.deck && k ? k.new + k.learning + k.review : 0;
   }
 
-  function renderCamp() {
+  function renderCamp(skipStory) {
     G.screen = "camp"; G.mode = null; G.card = null; G.momentum = 0; setMomentum();
     setLocus("The war table");
     setProgress(null);
@@ -226,9 +224,11 @@
       '<div class="camp-side">' + (siege ? siegePanel() : contractPanel()) + studiesPanel() + ledgerPanel() + "</div></div>";
     var keys = [["Enter", siege ? (c.siege.started ? "Hold the line" : "Begin") : "Take the watch"]];
     if (studiesTotal()) keys.push(["2", "Open the books"]);
+    if (storyDue()) keys.push(["J", "Story"]);
     keys.push(["Esc", "Menu"], ["Ctrl+Shift+H", "Open camp from Anki"]);
     setHotkeys(keys);
     if (window.Unease) Unease.start(c.clarity ? c.clarity.tier : 0, G.settings.horror_effects || "full");
+    if (!skipStory) maybeStory();
   }
 
   function campPrimary() {
@@ -753,8 +753,10 @@
   }
   function closeOverlay() {
     var o = $("#overlay");
+    var wasCustomize = !!o.querySelector(".customize");
     o.hidden = true; o.innerHTML = "";
     G.overlay = null;
+    if (wasCustomize && G.screen === "camp") renderCamp(true);
     var input = $("#answer");
     if (input && !input.disabled) input.focus();
   }
@@ -765,6 +767,7 @@
       '<p>Your progress is saved after every answer.</p><div class="row">' +
       btn("Resume", "Esc", "primary", "close-overlay") +
       (inSession ? btn("Fall back for today", "", "", "fall-back") : "") +
+      (inSession ? "" : btn("Journal", "", "", "journal") + btn("Customize", "", "", "customize")) +
       btn("Settings", "", "", "open-settings") +
       btn("Back to Anki", "", "ghost", "quit") + "</div></section>", function () {});
   }
@@ -798,12 +801,8 @@
       setting("Reduce motion", "No embers, no sway.", toggle("reduce_motion")) +
       setting("Horror effects", "How far the camp can unsettle you when Luke's mind is slipping.", '<select data-setting="horror_effects">' +
         [["full", "Full"], ["reduced", "Reduced"], ["off", "Off"]].map(function (o) { return '<option value="' + o[0] + '"' + ((s.horror_effects || "full") === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>") +
-      '<p style="font-size:15px;margin-top:16px">Portrait: put an image named <b>hoederer.png</b> (or .jpg / .webp) in the add-on\'s <b>user_files/portraits</b> folder, then reopen the camp.</p>' +
-      setting("Portrait zoom", "Enlarge the image inside its frame.", '<input type="range" min="1" max="3" step="0.05" value="' + (s.portrait_zoom || 1) + '" data-setting="portrait_zoom">') +
-      setting("Portrait focus", "Which part stays in view, top to bottom.", '<input type="range" min="0" max="100" step="1" value="' + (s.portrait_focus_y == null ? 15 : s.portrait_focus_y) + '" data-setting="portrait_focus_y">') +
-      setting("Portrait backdrop", "Parchment suits images with a white background.", '<select data-setting="portrait_backdrop"><option value="dark"' +
-        (s.portrait_backdrop !== "parchment" ? " selected" : "") + '>Dark</option><option value="parchment"' + (s.portrait_backdrop === "parchment" ? " selected" : "") + ">Parchment</option></select>") +
-      '<div class="row">' + btn("Open portraits folder", "", "", "open-portraits") + btn("Done", "Esc", "primary", "close-overlay") + "</div></section>", function () {});
+      setting("Portraits, names and reading", "Faces for Hoederer and the cast, your name, text size and speed.", btn("Customize", "", "", "customize")) +
+      '<div class="row">' + btn("Done", "Esc", "primary", "close-overlay") + "</div></section>", function () {});
   }
 
   function saveSetting(key, value) {
@@ -812,7 +811,7 @@
       if (G.camp) G.camp.settings = res.settings;
       applySettings();
       if (key === "deck" || key === "siege_daily_cap" || key === "studies_deck") reloadCampQuiet();
-      else if ((key.indexOf("portrait_") === 0 || key === "horror_effects") && G.screen === "camp") renderCamp();
+      else if (key === "horror_effects" && G.screen === "camp") renderCamp(true);
     }, toastError);
   }
 
@@ -821,6 +820,8 @@
   }
 
   function onSettingChange(e) {
+    if (e.target.dataset.cz === "backdrop") { czSetFrame({ backdrop: e.target.value }, true); return; }
+    if (e.target.dataset.cz === "zoom") { czZoom(Number(e.target.value), true); return; }
     var key = e.target.dataset.setting;
     if (!key) return;
     var value = e.target.type === "range" ? Number(e.target.value) : e.target.value;
@@ -828,7 +829,15 @@
   }
 
   function openSiegeIntro() {
-    var lines = (G.camp.siege_intro || []).slice();
+    if (storyReady()) {
+      if (!storySeen("prologue")) { playScene("prologue").then(function (r) { if (r && !r.aborted) openSiegeIntroLines([]); }); return; }
+      openSiegeIntroLines([]);
+      return;
+    }
+    openSiegeIntroLines((G.camp.siege_intro || []).slice());
+  }
+
+  function openSiegeIntroLines(lines) {
     var i = 0;
     function draw() {
       var dots = lines.map(function (_, j) { return '<i class="' + (j <= i ? "on" : "") + '"></i>'; }).join("");
@@ -867,6 +876,234 @@
     }, function (err) { G.busy = false; toastError(err); });
   }
 
+  // ---------- story ----------
+  function storyReady() { return !!(G.camp && G.camp.story && G.camp.story.available && window.Scene && window.inkjs); }
+  function storyDue() { return storyReady() && (G.camp.story.due || []).length > 0; }
+  function storySeen(id) { return storyReady() && (G.camp.story.journal || []).some(function (j) { return j.id === id; }); }
+
+  function loadStory() {
+    if (G.storyLoaded && Scene.loaded()) return Promise.resolve();
+    return Bridge.call("story.load").then(function (res) {
+      Scene.load(res.story, res.vars || []);
+      G.sceneIndex = res.scenes || [];
+      G.storyLoaded = true;
+    });
+  }
+
+  function sceneTitle(id) {
+    var sc = (G.sceneIndex || []).filter(function (x) { return x.id === id; })[0];
+    return sc ? (sc.part ? sc.part + " · " : "") + sc.title : "";
+  }
+
+  function playScene(id, replay) {
+    G.storyPlaying = true;
+    if (window.Unease) Unease.stop();
+    return loadStory().then(function () { return Bridge.call("story.known"); }).then(function (k) {
+      var siege = G.camp.siege || {};
+      return Scene.play({
+        id: id, replay: !!replay, title: sceneTitle(id), vars: G.camp.story.vars, known: k.known,
+        portraits: G.camp.portraits, player: G.camp.player, settings: Object.assign({}, G.settings),
+        kept: siege.kept, lost: siege.lost,
+        onSetting: function (key, value) { saveSetting(key, value); },
+      });
+    }).then(function (res) {
+      if (res.aborted) { G.storyPlaying = false; return res; }
+      return Bridge.call("story.done", { id: id, vars: res.vars, met: res.met, replay: !!replay }).then(function (r) {
+        G.camp.story = r.story; G.camp.stage = r.stage; G.storyPlaying = false;
+        return res;
+      });
+    }).catch(function (err) { G.storyPlaying = false; toastError(err); return null; });
+  }
+
+  function maybeStory(force) {
+    if (!storyDue() || G.storyPlaying || G.overlay || G.screen !== "camp") return false;
+    if (G.storySnooze && !force) return false;
+    var id = G.camp.story.due[0];
+    playScene(id).then(function (r) {
+      if (!r) { renderCamp(true); return; }
+      if (r.aborted) { G.storySnooze = true; renderCamp(true); return; }
+      return Bridge.call("camp").then(function (data) {
+        applyCamp(data);
+        if (id === "prologue" && data.phase === "siege" && !data.siege.started) { renderCamp(true); openSiegeIntroLines([]); }
+        else renderCamp(); // plays the next due scene, if any
+      });
+    });
+    return true;
+  }
+
+  function replayScene(id) {
+    playScene(id, true).then(function () { renderCamp(true); });
+  }
+
+  function openJournal() {
+    if (!storyReady()) { toast("The story files are missing. Reinstall the add-on."); return; }
+    var j = G.camp.story.journal || [], parts = {}, order = [];
+    j.forEach(function (e) { if (!parts[e.part]) { parts[e.part] = []; order.push(e.part); } parts[e.part].push(e); });
+    var body = order.length ? order.map(function (part) {
+      return '<div class="jr-part"><div class="eyebrow">' + esc(part) + "</div>" + parts[part].map(function (e) {
+        return '<button class="jr-scene" data-action="replay" data-id="' + esc(e.id) + '"><span>' + esc(e.title) + "</span><i>Replay</i></button>";
+      }).join("") + "</div>";
+    }).join("") : '<p class="muted">Nothing yet. The story starts when you wake.</p>';
+    openOverlay('<section class="panel dialog journal"><div class="eyebrow">Journal</div><h2>What has happened</h2>' +
+      '<p class="muted">Replays show the scene again. Your original choices stay as they were.</p>' + body +
+      '<div class="row">' + btn("Done", "Esc", "primary", "close-overlay") + "</div></section>", function () {});
+  }
+
+  // ---------- customize ----------
+  var CZ = [
+    { who: "Hoederer", role: "Commander", always: true, slots: [["hoederer", "Neutral"], ["hoederer_stern", "Stern"], ["hoederer_soft", "Soft"], ["hoederer_smile", "Smiling"], ["hoederer_troubled", "Troubled"]] },
+    { who: "Luke", role: "You", always: true, slots: [["luke", "Portrait"]] },
+    { who: "Ilse", role: "Medic", meet: "ilse", slots: [["ilse", "Portrait"]] },
+    { who: "Hugo", role: "Recruit", meet: "hugo", slots: [["hugo", "Portrait"]] },
+    { who: "Marthe", role: "Cook", meet: "marthe", slots: [["marthe", "Portrait"]] },
+    { who: "Olga", role: "Quartermaster", meet: "olga", slots: [["olga", "Portrait"]] },
+    { who: "Erich", role: "Blade", meet: "erich", slots: [["erich", "Portrait"]] },
+    { who: "Wenzel", role: "The oldest", meet: "wenzel", slots: [["wenzel", "Portrait"]] },
+    { who: "Mirka", role: "Scout", meet: "mirka", slots: [["mirka", "Portrait"]] },
+    { who: "Mercer", role: "Envoy", meet: "mercer", slots: [["mercer", "Portrait"]] },
+  ];
+  var FRAME0 = { zoom: 1, x: 50, y: 15, backdrop: "dark" };
+
+  function czName(c) { return c.who === "Luke" ? ((G.camp.player && G.camp.player.name) || "Luke") : c.who; }
+  function czFrame(slot) {
+    var e = (G.camp.portraits || {})[slot];
+    return Object.assign({}, FRAME0, (e && e.frame) || {});
+  }
+  function czThumb(c) {
+    var e = (G.camp.portraits || {})[c.slots[0][0]];
+    return '<span class="cz-thumb">' + (e ? Portrait.frameHtml(e) : Portrait.silhouette(c.who)) + "</span>";
+  }
+
+  function openCustomize() {
+    var met = (G.camp.story && G.camp.story.met) || [];
+    var list = CZ.filter(function (c) { return c.always || met.indexOf(c.meet) >= 0; });
+    var cur = list.filter(function (c) { return c.who === G.cz.who; })[0] || list[0];
+    if (!cur.slots.some(function (x) { return x[0] === G.cz.slot; })) G.cz.slot = cur.slots[0][0];
+    G.cz.who = cur.who;
+    var ps = G.camp.portraits || {}, entry = ps[G.cz.slot], f = czFrame(G.cz.slot);
+    var hiddenCount = CZ.length - list.length;
+    var cast = list.map(function (c) {
+      return '<button class="cz-person' + (c === cur ? " on" : "") + '" data-action="cz-who" data-who="' + c.who + '" data-slot="' + c.slots[0][0] + '">' +
+        czThumb(c) + "<span><b>" + esc(czName(c)) + "</b><i>" + esc(c.role) + "</i></span></button>";
+    }).join("") + (hiddenCount ? '<div class="cz-more">More people appear here as you meet them.</div>' : "");
+    var slots = cur.slots.length > 1 ? '<div class="cz-slots">' + cur.slots.map(function (x) {
+      return '<button class="cz-slot' + (x[0] === G.cz.slot ? " on" : "") + (ps[x[0]] ? " has" : "") + '" data-action="cz-slot" data-slot="' + x[0] + '">' + esc(x[1]) + "</button>";
+    }).join("") + "</div>" : "";
+    var exprNote = cur.slots.length > 1 ? '<p class="muted small">Expressions are optional. Any you leave empty use Neutral.</p>' : "";
+    var preview = '<div class="cz-preview' + (entry ? " live" : "") + '" data-slot="' + G.cz.slot + '">' +
+      (entry ? Portrait.frameHtml(entry) : Portrait.silhouette(cur.who)) + "</div>";
+    var controls = '<div class="row">' + btn(entry ? "Replace image…" : "Choose image…", "", "primary", "cz-choose") +
+      (entry ? btn("Remove", "", "ghost", "cz-remove") : "") + "</div>" +
+      (entry ? setting("Zoom", "Scroll on the picture, or use this.", '<input type="range" min="1" max="4" step="0.02" value="' + f.zoom + '" data-cz="zoom">') +
+        setting("Backdrop", "Parchment suits images with a white background; None for cut-outs.", '<select data-cz="backdrop">' +
+          [["dark", "Dark"], ["parchment", "Parchment"], ["none", "None"]].map(function (o) { return '<option value="' + o[0] + '"' + (f.backdrop === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>") +
+        '<p class="muted small">Drag the picture to choose what stays in the frame.</p><div class="row">' + btn("Reset framing", "", "ghost", "cz-reset") + "</div>"
+        : '<p class="muted small">Pick any image on your computer. The game copies it into its own folder; your original stays where it is.</p>');
+    var p = G.camp.player || {}, s = G.settings;
+    var sel = function (key, opts, cur2) {
+      return '<select data-setting="' + key + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (cur2 === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>";
+    };
+    openOverlay('<section class="panel dialog customize"><div class="eyebrow">Customize</div><h2>Faces, names and reading</h2>' +
+      '<div class="cz"><nav class="cz-cast">' + cast + '</nav><div class="cz-main"><div class="cz-head"><b>' + esc(czName(cur)) + "</b> <i>" + esc(cur.role) + "</i></div>" + slots + exprNote +
+      '<div class="cz-edit">' + preview + '<div class="cz-controls">' + controls + "</div></div></div></div>" +
+      '<h3 class="cz-h">You</h3>' +
+      setting("Your name", "What the camp calls you in the common tongue.", '<input class="text-in" id="czName" maxlength="24" value="' + esc(p.name || "Luke") + '">') +
+      setting("Your name in the tongue", "In kana, for Japanese lines (ルーク for Luke).", '<input class="text-in jp" id="czNameJp" maxlength="12" value="' + esc(p.name_jp || "ルーク") + '">') +
+      '<div class="row">' + btn("Save name", "", "", "cz-name") + "</div>" +
+      '<h3 class="cz-h">Reading</h3>' +
+      setting("Text size", "Story scenes and Hoederer's lines.", sel("text_size", [["s", "Small"], ["m", "Medium"], ["l", "Large"]], s.text_size || "m")) +
+      setting("Text speed", "How quickly story lines appear.", sel("text_speed", [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"], ["instant", "Instant"]], s.text_speed || "normal")) +
+      setting("Furigana on woven words", "Known words woven into English lines.", sel("furigana_woven", [["hover", "On hover"], ["always", "Always"]], s.furigana_woven || "hover")) +
+      '<div class="row">' + btn("Open portraits folder", "", "ghost", "open-portraits") + btn("Done", "Esc", "primary", "close-overlay") + "</div></section>", function () {});
+  }
+
+  function czLive(f) {
+    var box = $(".cz-preview.live");
+    if (!box) return;
+    var z = $(".pzoom", box), img = $("img", box);
+    z.style.transform = "scale(" + f.zoom + ")"; z.style.transformOrigin = f.x + "% " + f.y + "%";
+    img.style.objectPosition = f.x + "% " + f.y + "%";
+  }
+  var czSaveTimer = null;
+  function czSetFrame(patch, immediate) {
+    var slot = G.cz.slot, f = Object.assign(czFrame(slot), patch);
+    var e = (G.camp.portraits || {})[slot];
+    if (!e) return;
+    e.frame = f;
+    czLive(f);
+    clearTimeout(czSaveTimer);
+    var save = function () {
+      Bridge.call("portrait.frame", { slot: slot, frame: f }).then(function (res) { e.frame = res.frame; }, toastError);
+    };
+    if (immediate) save(); else czSaveTimer = setTimeout(save, 350);
+  }
+  function czZoom(v, immediate) { czSetFrame({ zoom: Math.max(1, Math.min(4, v)) }, immediate); }
+
+  var czDrag = null;
+  function czDragStart(e) {
+    var box = e.target.closest && e.target.closest(".cz-preview.live");
+    if (!box) return;
+    e.preventDefault();
+    var r = box.getBoundingClientRect(), f = czFrame(G.cz.slot);
+    czDrag = { x0: e.clientX, y0: e.clientY, w: r.width, h: r.height, f: f };
+    box.setPointerCapture && box.setPointerCapture(e.pointerId);
+    box.classList.add("dragging");
+    var move = function (ev) {
+      if (!czDrag) return;
+      var k = 120 / czDrag.f.zoom;
+      var nx = Math.max(0, Math.min(100, czDrag.f.x - ((ev.clientX - czDrag.x0) / czDrag.w) * k));
+      var ny = Math.max(0, Math.min(100, czDrag.f.y - ((ev.clientY - czDrag.y0) / czDrag.h) * k));
+      czSetFrame({ x: Math.round(nx * 10) / 10, y: Math.round(ny * 10) / 10 });
+    };
+    var up = function () {
+      box.removeEventListener("pointermove", move); box.removeEventListener("pointerup", up); box.removeEventListener("pointercancel", up);
+      box.classList.remove("dragging");
+      czDrag = null;
+    };
+    box.addEventListener("pointermove", move); box.addEventListener("pointerup", up); box.addEventListener("pointercancel", up);
+  }
+  function czWheel(e) {
+    var box = e.target.closest && e.target.closest(".cz-preview.live");
+    if (!box) return;
+    e.preventDefault();
+    var f = czFrame(G.cz.slot);
+    var z = Math.round(Math.max(1, Math.min(4, f.zoom * (e.deltaY < 0 ? 1.06 : 1 / 1.06))) * 100) / 100;
+    czZoom(z);
+    var slider = $('#overlay [data-cz="zoom"]'); if (slider) slider.value = z;
+  }
+  function czChoose() {
+    toast("Choose an image…", 1500);
+    Bridge.call("portrait.choose", { slot: G.cz.slot }).then(function (res) {
+      G.camp.portraits = res.portraits;
+      if (!res.cancelled) toast("Portrait set. Drag it to frame it.");
+      openCustomize();
+      if (G.screen === "camp") renderCamp(true);
+    }, toastError);
+  }
+  function czRemove() {
+    Bridge.call("portrait.remove", { slot: G.cz.slot }).then(function (res) {
+      G.camp.portraits = res.portraits;
+      toast("Removed from the game. Your original file is untouched.");
+      openCustomize();
+      if (G.screen === "camp") renderCamp(true);
+    }, toastError);
+  }
+  function czReset() {
+    var e = (G.camp.portraits || {})[G.cz.slot];
+    Bridge.call("portrait.frame", { slot: G.cz.slot, frame: null }).then(function (res) {
+      if (e) e.frame = res.frame;
+      openCustomize();
+    }, toastError);
+  }
+  function czSaveName() {
+    var name = ($("#czName") || {}).value, jp = ($("#czNameJp") || {}).value;
+    Bridge.call("player.set", { name: name, name_jp: jp }).then(function (res) {
+      G.camp.player = res.player;
+      toast("Saved. The camp will call you " + esc(res.player.name) + ".");
+      openCustomize();
+    }, toastError);
+  }
+
   // ---------- input ----------
   function onClick(e) {
     var el = e.target.closest("[data-action]");
@@ -888,11 +1125,20 @@
       "s-good": function () { finish("good"); }, "s-again": function () { finish("again"); },
       "play-prompt": function () { play(G.card && G.card.prompt_audio); }, "play-answer": function () { play(G.card && G.card.answer_audio); },
       "noop": function () {},
+      "journal": openJournal, "customize": openCustomize, "story-now": function () { G.storySnooze = false; closeOverlay(); maybeStory(true); },
+      "replay": function () { closeOverlay(); replayScene(el.dataset.id); },
+      "cz-who": function () { G.cz.who = el.dataset.who; G.cz.slot = el.dataset.slot; openCustomize(); },
+      "cz-slot": function () { G.cz.slot = el.dataset.slot; openCustomize(); },
+      "cz-choose": czChoose, "cz-remove": czRemove, "cz-reset": czReset, "cz-name": czSaveName,
     };
     if (map[a]) { e.preventDefault(); map[a](); }
   }
 
   function onKey(e) {
+    if (window.Scene && Scene.active()) { Scene.onKey(e); return; }
+    if (G.storyPlaying) { e.preventDefault(); return; }
+    var tag = e.target && e.target.tagName;
+    if (G.overlay && (tag === "INPUT" || tag === "TEXTAREA") && e.target.type !== "range" && e.key !== "Escape") return; // let text fields type
     if (e.key === "Escape") {
       e.preventDefault(); e.stopPropagation();
       if (G.overlay) closeOverlay(); else openPause();
@@ -903,6 +1149,7 @@
     if (G.screen === "camp") {
       if (e.key === "Enter") { e.preventDefault(); campPrimary(); }
       else if (e.key === "2" && studiesTotal()) { e.preventDefault(); startSession("studies"); }
+      else if ((e.key === "j" || e.key === "J") && storyDue()) { e.preventDefault(); G.storySnooze = false; maybeStory(true); }
       return;
     }
     if (G.screen === "debrief") { if (e.key === "Enter") { e.preventDefault(); reloadCamp(); } return; }
@@ -966,5 +1213,5 @@
     if (handled) e.preventDefault();
   }
 
-  window.Game = { boot: boot, _state: G };
+  window.Game = { boot: boot, _state: G, _playScene: playScene, _reload: reloadCamp };
 })();

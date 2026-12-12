@@ -10,18 +10,20 @@ from typing import Any
 
 import aqt
 from aqt import mw as _mw
-from aqt.qt import QDialog, Qt, QVBoxLayout
+from aqt.qt import QDialog, QFileDialog, Qt, QVBoxLayout
 from aqt.utils import tooltip
 from aqt.webview import AnkiWebView
 
+from . import portraits
 from .engine import Engine, GameError
-from .lines import Lines, portrait_file
+from .lines import Lines
 from .state import GameState
+from .story import StoryBook
 
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.3.0 (M1)"
+VERSION = "0.4.0 (M0 + Act I)"
 
 
 def addon_dir_name() -> str:
@@ -45,6 +47,8 @@ class GameWindow(QDialog):
         self.state = GameState(USER_FILES)
         self.engine = Engine(mw.col, self.state)
         self.lines = Lines(os.path.join(ADDON_ROOT, "content", "lines_m1.json"), self.state)
+        self.story = StoryBook(os.path.join(ADDON_ROOT, "story", "story.sealed"), self.state)
+        self._last_dir = os.path.expanduser("~")
         self._studies_session = 0  # cards answered in the current studies session
         if self.state.data["phase"] == "unset":
             self.state.data["phase"] = "siege" if self.engine.siege_pool() else "campaign"
@@ -59,11 +63,13 @@ class GameWindow(QDialog):
             css=[base + "css/fonts.css", base + "css/game.css"],
             js=[
                 base + "vendor/wanakana.min.js",
+                base + "vendor/ink.js",
                 base + "js/bridge.js",
                 base + "js/checker.js",
                 base + "js/sfx.js",
                 base + "js/embers.js",
                 base + "js/unease.js",
+                base + "js/scene.js",
                 base + "js/app.js",
             ],
             context=self,
@@ -122,7 +128,6 @@ class GameWindow(QDialog):
         clarity = self.state.clarity(today, share_done=share_done)
         away = today - last - 1 if last is not None and last < today else 0
         returning_key = "returning_long" if away >= 3 else "returning" if away >= 1 else None
-        portrait = portrait_file(USER_FILES)
         if phase == "siege":
             if not siege["started"]:
                 line = ""
@@ -150,7 +155,10 @@ class GameWindow(QDialog):
             "counts": self.engine.contract_counts() if phase != "siege" else None,
             "settings": self.state.settings,
             "line": line,
-            "portrait": f"/_addons/{addon_dir_name()}/user_files/portraits/{portrait}" if portrait else None,
+            "portraits": self._portraits(),
+            "player": dict(self.state.data["player"]),
+            "stage": self.state.data.get("stage", 1),
+            "story": self.story.payload(today, siege),
             "ledger": self.engine.ledger(14),
             "clarity": clarity,
             "studies": {"deck": self.engine.studies_deck_name(), "counts": self.engine.studies_counts()},
@@ -163,6 +171,67 @@ class GameWindow(QDialog):
             raise GameError("That is your language deck. Pick another deck for your studies.")
         self.state.set_setting(key, value)
         return {"settings": self.state.settings}
+
+    # commands: story -------------------------------------------------------------
+
+    def cmd_story_load(self) -> dict[str, Any]:
+        if not self.story.available:
+            raise GameError("The story files are missing or damaged. Reinstall the add-on.")
+        return {"story": self.story.story_json(), "scenes": self.story.scenes, "vars": self.story.data.get("vars", [])}
+
+    def cmd_story_known(self) -> dict[str, Any]:
+        return {"known": self.engine.known_words(self.story.woven_words().keys())}
+
+    def cmd_story_done(self, id: str, vars: dict | None = None, met: list | None = None, replay: bool = False) -> dict[str, Any]:  # noqa: A002
+        if not replay:
+            self.story.mark_seen(str(id), self.engine.today(), vars or {}, met or [])
+        siege = self.engine.siege_status()
+        return {"story": self.story.payload(self.engine.today(), siege), "stage": self.state.data.get("stage", 1)}
+
+    # commands: customize ------------------------------------------------------------
+
+    def _portraits(self) -> dict[str, Any]:
+        folder = os.path.join(USER_FILES, "portraits")
+        frames = {slot: self.state.portrait_frame(slot) for slot in portraits.SLOTS}
+        return portraits.listing(folder, f"/_addons/{addon_dir_name()}/user_files/portraits", frames)
+
+    def cmd_portrait_choose(self, slot: str, path: str | None = None) -> dict[str, Any]:
+        try:
+            portraits.check_slot(slot)
+            if not path:
+                path, _ = QFileDialog.getOpenFileName(
+                    self, "Choose a portrait", self._last_dir, "Images (*.png *.jpg *.jpeg *.webp *.gif)"
+                )
+                if not path:
+                    return {"cancelled": True, "portraits": self._portraits()}
+                self._last_dir = os.path.dirname(path)
+            portraits.install(os.path.join(USER_FILES, "portraits"), slot, path)
+        except portraits.PortraitError as err:
+            raise GameError(str(err)) from err
+        self.state.set_portrait_frame(slot, None)  # a new image starts with default framing
+        return {"portraits": self._portraits()}
+
+    def cmd_portrait_remove(self, slot: str) -> dict[str, Any]:
+        try:
+            portraits.remove(os.path.join(USER_FILES, "portraits"), slot)
+        except portraits.PortraitError as err:
+            raise GameError(str(err)) from err
+        self.state.set_portrait_frame(slot, None)
+        return {"portraits": self._portraits()}
+
+    def cmd_portrait_frame(self, slot: str, frame: dict | None = None) -> dict[str, Any]:
+        try:
+            portraits.check_slot(slot)
+            saved = self.state.set_portrait_frame(slot, frame)
+        except (portraits.PortraitError, ValueError, TypeError) as err:
+            raise GameError(str(err)) from err
+        return {"frame": saved}
+
+    def cmd_player_set(self, name: str, name_jp: str) -> dict[str, Any]:
+        try:
+            return {"player": self.state.set_player(name, name_jp)}
+        except ValueError as err:
+            raise GameError(str(err)) from err
 
     # commands: Siege -------------------------------------------------------------
 

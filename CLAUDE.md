@@ -6,13 +6,15 @@ This is an Anki add-on game ("A Spared Life"). The plan of record is the **proje
 
 - Anki's scheduler decides when cards are due. The game only shows Anki's queue and passes back Again or Good. The only other schedule change is the Siege reset, after a backup.
 - Rewards come only from checked answers or from showing up, never from self-grades.
-- The player experiences the story as a player. Plot twists live only in the sealed story bible; never quote sealed material in chat, commit messages or this repo's docs. Story script files (later under `addon/story/`) are the player's to avoid opening.
+- The player experiences the story as a player. Plot twists live only in the sealed story bible; never quote sealed material in chat, commit messages or this repo's docs. Never send the player screenshots of story scenes.
+- Story sources are sealed (`story/sealed/*.sealed`: story bible, voice guide, Ink). Work on them with `python tools/seal.py open`, edit in `.story_work/` (git-ignored), then `python tools/seal.py close` and `python tools/build_story.py`. Read `story_bible.md` and `voice_guide.md` before writing any scene. The build's output never prints story text; keep it that way.
 - No official Arknights art, audio or text in the repo. The portrait slot loads whatever the player puts in `user_files/portraits`.
 - Every collection change goes through Anki's undo system.
 
 ## Before you hand anything over
 
 ```
+python tools/build_story.py             # dialogue linter + Ink compile; must report 0 errors, 0 warnings
 python -m pytest tests -q
 node tests/checker.test.js
 bash tests/smoke/run_smoke.sh      # real Anki, headless; must print only PASS lines
@@ -28,3 +30,4 @@ python tools/build.py
 - `stdHtml` accepts absolute `/_addons/<folder>/web/...` paths; media files resolve relative to the page base (the media server).
 - Arbitrary-card grading uses `col._backend.get_scheduling_states(card_id)`; queue grading uses the states from `get_queued_cards`.
 - Headless Anki shows a language picker on a fresh base folder; `tests/smoke/run_smoke.sh` pre-seeds prefs to avoid it.
+- Ink: `|` is special in plain text, so woven words use `«漢字/かな/gloss»`; furigana uses `漢字《かな》`; translations use `⟨…⟩`. Always write choices as `* [text]` so the text isn't echoed. A title card is a content line tagged `# title_card`.

@@ -1,0 +1,2007 @@
+1	それ	それ	that, that one
+2	一つ	ひとつ	one (thing)
+3	一	いち	one
+4	二	に	two
+5	二つ	ふたつ	two (things)
+6	三	さん	three
+7	三つ	みっつ	three (things)
+8	四つ	よっつ	four (things)
+9	四	し	four
+10	これ	これ	this, this one
+11	四	よん	four
+12	五つ	いつつ	five (things)
+13	五	ご	five
+14	六つ	むっつ	six (things)
+15	六	ろく	six
+16	七	なな	seven
+17	七つ	ななつ	seven (things)
+18	八	はち	eight
+19	八つ	やっつ	eight (things)
+20	なる	なる	become
+21	九	きゅう	nine
+22	九つ	ここのつ	nine (things)
+23	十	じゅう	ten
+24	百	ひゃく	hundred
+25	千	せん	thousand
+26	万	まん	ten thousand
+27	円	えん	circle
+28	円	えん	yen
+29	時	とき	time
+30	する	する	do, make
+31	時々	ときどき	sometimes
+32	日	にち	day
+33	六日	むいか	six days, 6th of the month
+34	三日	みっか	three days, 3rd of the month
+35	五日	いつか	five days, 5th of the month
+36	八日	ようか	eight days, 8th of the month
+37	二十日	はつか	20 days, 20th of the month
+38	二日	ふつか	two days, 2nd of the month
+39	九日	ここのか	nine days, 9th of the month
+40	ところ	ところ	place
+41	一日	ついたち	1st of the month
+42	十日	とおか	ten days, 10th of the month
+43	七日	なのか	seven days, 7th of the month
+44	四日	よっか	four days, 4th of the month
+45	月	つき	moon
+46	水	みず	water
+47	金	かね	money
+48	日曜日	にちようび	Sunday
+49	土曜日	どようび	Saturday
+50	やる	やる	do
+51	金曜日	きんようび	Friday
+52	月曜日	げつようび	Monday
+53	木曜日	もくようび	Thursday
+54	曜日	ようび	day of the week
+55	火曜日	かようび	Tuesday
+56	水曜日	すいようび	Wednesday
+57	週	しゅう	week
+58	年	とし	year, age
+59	分かる	わかる	understand
+60	そう	そう	in such manner, that way
+61	何	なに	what, which
+62	先	さき	ahead, first
+63	今年	ことし	this year
+64	今	いま	now
+65	今日	きょう	today
+66	今月	こんげつ	this month
+67	今週	こんしゅう	this week
+68	来る	くる	come
+69	来年	らいねん	next year
+70	もう	もう	already, yet
+71	行く	いく	go
+72	帰る	かえる	return, go back
+73	大きい	おおきい	big
+74	小さい	ちいさい	small
+75	少ない	すくない	few, little
+76	少し	すこし	a little, a little while (polite)
+77	多い	おおい	lots of
+78	多分	たぶん	probably, perhaps
+79	上げる	あげる	raise, improve
+80	よく	よく	often
+81	上る	のぼる	go up, climb up
+82	上	うえ	up, above
+83	下	した	under, below
+84	右	みぎ	right
+85	左	ひだり	left
+86	方	ほう	direction, side
+87	大人	おとな	adult
+88	人	ひと	person
+89	一人	ひとり	one, one person
+90	どう	どう	how, what
+91	入れる	いれる	put in
+92	入る	はいる	enter
+93	出る	でる	go out, leave
+94	できる	できる	can do, be good at
+95	出す	だす	take out, turn in
+96	本	ほん	book, volume
+97	休む	やすむ	take a day off, take a break
+98	体	からだ	body, health
+99	目	め	eye
+100	どこ	どこ	where
+101	口	くち	mouth
+102	耳	みみ	ear, hearing
+103	上手	じょうず	skilled,&nbsp;good
+104	手	て	hand
+105	足	あし	leg, foot
+106	空く	すく	become empty, become less crowded
+107	男	おとこ	man, male
+108	女	おんな	woman, girl
+109	子供	こども	child, kid
+110	あげる	あげる	give
+111	好き	すき	favorite, liked
+112	大好き	だいすき	love
+113	私	わたし	I
+114	友達	ともだち	friend, companion
+115	家	うち	house, home, my family
+116	気	き	spirit, temperament
+117	元気	げんき	healthy, energetic
+118	天気	てんき	weather
+119	晴れる	はれる	be sunny, clear up
+120	こう	こう	like this, this kind of
+121	昨日	きのう	yesterday
+122	開ける	あける	open, unlock
+123	開く	ひらく	open を/が
+124	閉じる	とじる	close (book, eyes, etc.)
+125	閉める	しめる	shut, close
+126	閉まる	しまる	be shut, be closed
+127	聞く	きく	hear, ask
+128	時間	じかん	time, hour
+129	高い	たかい	high, tall
+130	くれる	くれる	give (to me)
+131	安い	やすい	inexpensive, cheap
+132	低い	ひくい	low, short
+133	前	まえ	front, before
+134	後	あと	after
+135	後ろ	うしろ	back, behind
+136	午後	ごご	afternoon, p.m.
+137	午前	ごぜん	morning, a.m.
+138	朝	あさ	morning
+139	昼	ひる	daytime, midday, lunch
+140	かなり	かなり	fairly, rather
+141	晩	ばん	evening (usually from sunset to bedtime)
+142	今晩	こんばん	this evening, tonight
+143	夜	よる	night (from sunset to sunrise)
+144	食べる	たべる	eat
+145	飲む	のむ	drink
+146	ご飯	ごはん	cooked rice, meal
+147	買う	かう	buy
+148	見る	みる	see, look at
+149	見せる	みせる	show
+150	もっと	もっと	more
+151	見つける	みつける	find (something)
+152	見える	みえる	be visible
+153	見つかる	みつかる	be found, be caught
+154	言う	いう	say, tell
+155	話す	はなす	speak, tell
+156	読む	よむ	read
+157	漢字	かんじ	Chinese character
+158	書く	かく	write
+159	覚える	おぼえる	memorize, learn
+160	そこ	そこ	there
+161	会う	あう	meet
+162	仕事	しごと	work, job
+163	場合	ばあい	in case of....
+164	車	くるま	car, automobile
+165	電車	でんしゃ	train
+166	駅	えき	railway station
+167	道	みち	way, road, street
+168	他	ほか	other
+169	止める	やめる	stop, give up, abolish
+170	ここ	ここ	here
+171	歩く	あるく	walk, go on foot
+172	走る	はしる	run
+173	近く	ちかく	near, close to
+174	近い	ちかい	near, close
+175	近く	ちかく	vicinity, nearby
+176	遠い	とおい	far, distant
+177	長い	ながい	long
+178	短い	みじかい	short, brief
+179	広い	ひろい	wide, big
+180	もらう	もらう	receive
+181	全部	ぜんぶ	all, wholly
+182	国	くに	country
+183	白い	しろい	white, blank (for paper)
+184	赤い	あかい	red
+185	部屋	へや	room
+186	米	こめ	rice (grain)
+187	まだ	まだ	(not) yet, still
+188	ある	ある	exist, possess
+189	無い	ない	to not be
+190	とても	とても	very
+191	作る	つくる	make, create
+192	使う	つかう	use
+193	消す	けす	erase, turn off
+194	売る	うる	sell を
+195	店	みせ	shop, store
+196	春	はる	spring
+197	夏	なつ	summer
+198	秋	あき	autumn, fall
+199	冬	ふゆ	winter
+200	みんな	みんな	all, everybody
+201	暑い	あつい	hot (temperature of the air)
+202	熱い	あつい	hot (things, touch)
+203	寒い	さむい	cold (temperature of the air)
+204	暖かい	あたたかい	warm
+205	新しい	あたらしい	new
+206	古い	ふるい	old
+207	良い	いい	good
+208	悪い	わるい	bad
+209	思う	おもう	think
+210	いつも	いつも	always
+211	忘れる	わすれる	forget, leave behind
+212	考える	かんがえる	think, consider
+213	決める	きめる	decide, agree upon
+214	決まる	きまる	be decided
+215	知る	しる	&nbsp;(get to) know, realize
+216	一番	いちばん	most
+217	住む	すむ	live, reside
+218	名前	なまえ	name
+219	食べ物	たべもの	food
+220	いつ	いつ	when
+221	飲み物	のみもの	beverage, drink
+222	重い	おもい	heavy, serious (illness); depressed / uneasy; grave
+223	軽い	かるい	light, light weight
+224	送る	おくる	send
+225	取る	とる	take, get
+226	待つ	まつ	wait, wait for
+227	持つ	もつ	have, possess
+228	気持ち	きもち	feeling (about something, emotion)
+229	生きる	いきる	live (one's life)
+230	どちら	どちら	which
+231	先生	せんせい	teacher (respectful title)
+232	大学	だいがく	university, college
+233	学生	がくせい	student
+234	大学生	だいがくせい	university student
+235	学校	がっこう	school
+236	高校生	こうこうせい	high school student
+237	教える	おしえる	teach, tell
+238	勉強	べんきょう	study
+239	強い	つよい	strong
+240	どれ	どれ	what, which
+241	弱い	よわい	weak
+242	引く	ひく	pull, draw
+243	質問	しつもん	question
+244	難しい	むずかしい	difficult
+245	数	かず	(the) number
+246	勝つ	かつ	win
+247	負ける	まける	lose, be defeated
+248	本当に	ほんとうに	really, truly
+249	要る	いる	need, require
+250	ドア	ドア	door
+251	時計	とけい	clock, watch
+252	払う	はらう	pay
+253	切る	きる	cut
+254	変える	かえる	to change (st)
+255	乗る	のる	ride, take
+256	着る	きる	wear, put on
+257	立つ	たつ	stand, rise
+258	座る	すわる	sit, sit down
+259	次	つぎ	next
+260	喋る	しゃべる	chat, talk
+261	動く	うごく	move (が)
+262	働く	はたらく	to work
+263	早い	はやい	early
+264	速い	はやい	fast
+265	遅い	おそい	slow, late
+266	始める	はじめる	begin, start を
+267	始まる	はじまる	begin が
+268	終わる	おわる	finish, end
+269	終わり	おわり	end, conclusion
+270	テーブル	テーブル	table
+271	去年	きょねん	last year
+272	紙	かみ	paper
+273	楽しむ	たのしむ	enjoy
+274	楽しい	たのしい	fun, enjoyable
+275	歌う	うたう	sing
+276	欲しい	ほしい	want, desire
+277	色	いろ	color
+278	茶色	ちゃいろ	light brown
+279	すぐ	すぐ	at once, soon
+280	ゲーム	ゲーム	game
+281	書き直す	かきなおす	rewrite
+282	直る	なおる	be repaired, return to normal
+283	線	せん	line, route (trainなど)
+284	曲がる	まがる	turn
+285	同じ	おなじ	same, identical
+286	違う	ちがう	differ, be wrong
+287	図書館	としょかん	library
+288	泊まる	とまる	stay overnight
+289	遊ぶ	あそぶ	have a good time, play
+290	どうして	どうして	why
+291	服	ふく	clothes
+292	お父さん	おとうさん	father
+293	父	ちち	(speaker's)father
+294	お母さん	おかあさん	mother
+295	母	はは	(speaker's) mother
+296	親	おや	parent
+297	姉	あね	older sister
+298	お姉さん	おねえさん	older sister
+299	妹	いもうと	younger sister
+300	おなか	おなか	stomach
+301	兄	あに	older brother
+302	お兄さん	おにいさん	older brother
+303	弟	おとうと	younger brother
+304	娘	むすめ	daughter, girl
+305	息子	むすこ	son
+306	若い	わかい	young
+307	彼女	かのじょ	she, one's girlfriend
+308	彼	かれ	he, one's boyfriend
+309	結婚	けっこん	marriage
+310	ミーティング	ミーティング	meeting
+311	自転車	じてんしゃ	bicycle
+312	自分	じぶん	self, oneself
+313	ご主人	ごしゅじん	(your) husband
+314	答える	こたえる	answer, reply
+315	別	べつ	another, different
+316	病気	びょうき	illness
+317	死ぬ	しぬ	die
+318	痛い	いたい	painful
+319	酒	さけ	alcoholic drink, Japanese rice wine
+320	つける	つける	switch on
+321	一杯	いっぱい	full
+322	飛ぶ	とぶ	fly
+323	飛行機	ひこうき	airplane
+324	お願い	おねがい	request, wish
+325	続く	つづく	continue, follow が
+326	日記	にっき	diary
+327	首	くび	neck
+328	頭	あたま	head
+329	顔	かお	face
+330	あれ	あれ	that over there
+331	感じる	かんじる	feel, sense
+332	探す	さがす	search for, look for
+333	落ちる	おちる	fall, go down
+334	お手洗い	おてあらい	bathroom (polite)
+335	冷たい	つめたい	cold (things, touch)
+336	汚い	きたない	dirty
+337	太い	ふとい	thick, fat
+338	曇る	くもる	become cloudy
+339	神	かみ	god, spirit
+340	まずい	まずい	bad-tasting, bad
+341	建てる	たてる	build, erect
+342	置く	おく	put, leave
+343	辺	へん	vicinity, part
+344	黄色い	きいろい	yellow
+345	一緒に	いっしょに	together, at the same time
+346	緑	みどり	green, foliage
+347	易しい	やさしい	easy, simple
+348	留学生	りゅうがくせい	student studying abroad
+349	戻る	もどる	return, turn back
+350	そば	そば	side, vicinity
+351	起きる	おきる	get up, get out of bed
+352	起こる	おこる	happen
+353	起こす	おこす	wake up (someone)
+354	起きる	おきる	occur
+355	寝る	ねる	sleep, go to sleep
+356	細い	ほそい	thin, slender, narrow
+357	載せる	のせる	place, put on
+358	締める	しめる	tighten, fasten
+359	甘い	あまい	sweet
+360	こっち	こっち	here
+361	辛い	からい	spicy, salty
+362	優しい	やさしい	gentle, kind
+363	夫	おっと	husband
+364	妻	つま	wife
+365	誰	だれ	who, whom
+366	愛する	あいする	love, care for
+367	笑う	わらう	laugh, smile
+368	酸っぱい	すっぱい	sour
+369	言葉	ことば	word, language
+370	よう	よう	way, like, kind [the state of something]
+371	呼ぶ	よぶ	call, name
+372	胸	むね	chest
+373	腰	こし	hip, lower back
+374	背	せ	height, stature
+375	片仮名	かたかな	katakana
+376	平仮名	ひらがな	hiragana
+377	悲しい	かなしい	sad
+378	美しい	うつくしい	beautiful
+379	授業	じゅぎょう	class, lesson
+380	あそこ	あそこ	over there
+381	手伝う	てつだう	help, assist
+382	狭い	せまい	narrow, restricted
+383	触る	さわる	touch, feel
+384	嫌い	きらい	dislike
+385	浴びる	あびる	take a shower
+386	渇く	かわく	become thirsty
+387	髪の毛	かみのけ	hair
+388	肩	かた	shoulder
+389	鼻	はな	nose
+390	おいしい	おいしい	tasty
+391	腕	うで	arm
+392	掛ける	かける	hang, put on
+393	僕	ぼく	I (young male)
+394	だめ	だめ	no good
+395	大丈夫	だいじょうぶ	alright, okay
+396	風邪	かぜ	cold (illness)
+397	きれい	きれい	pretty
+398	嬉しい	うれしい	happy, glad
+399	なる (生る)	なる	produce fruit, grow (on a tree)
+400	ため	ため	sake, purpose
+401	より	より	more, further
+402	七	しち	seven
+403	九	く	nine
+404	億	おく	hundred million
+405	寺	てら	buddhist temple
+406	ドル	ドル	dollar
+407	日	ひ	sun, sunlight, day
+408	火	ひ	fire
+409	木	き	tree, wood
+410	金	きん	gold, sum of money, Friday
+411	システム	システム	system
+412	十分	じゅうぶん	enough, plenty
+413	分	ぶん	amount, part, share
+414	分ける	わける	divide into parts, sort, share
+415	分かれる	わかれる	be divided, disperse, branch off
+416	コンピュータ	コンピュータ	computer
+417	何か	なにか	something, some
+418	何	なん	what, which
+419	まず	まず	first (of all)
+420	先月	せんげつ	last month
+421	やる	やる	give (to animals, plants, etc.)
+422	先週	せんしゅう	last week
+423	今まで	いままで	until now, so far
+424	来月	らいげつ	next month
+425	来週	らいしゅう	next week
+426	ロボット	ロボット	robot
+427	行う	おこなう	do, carry out
+428	行き	いき	bound for
+429	行き	ゆき	going
+430	帰り	かえり	return trip, going home
+431	ほとんど	ほとんど	almost, hardly
+432	大きさ	おおきさ	size, dimensions
+433	大分	だいぶ	very, greatly
+434	中	なか	in, inside, middle
+435	少年	しょうねん	boy
+436	パソコン	パソコン	personal computer
+437	少しも	すこしも	(not) one bit
+438	少々	しょうしょう	a little, a few (formal)
+439	多く	おおく	many, much
+440	上がる	あがる	go up, rise
+441	もう	もう	another, again
+442	上がる	あがる	get nervous, get stage fright
+443	年上	としうえ	older, senior
+444	上り	のぼり	going up, ascent
+445	下げる	さげる	lower, turn down
+446	プログラム	プログラム	program
+447	下がる	さがる	come down, hang (down), fall
+448	下りる	おりる	go down, climb down
+449	下ろす	おろす	bring down, take down, withdraw (money)
+450	下り	くだり	downhill, going down
+451	よく	よく	well
+452	年下	としした	junior, younger person
+453	下る	くだる	go down, go downward
+454	一方	いっぽう	one way
+455	方	かた	person (polite)
+456	まま	まま	as is, still (in the current state)
+457	二人	ふたり	two persons
+458	大人しい	おとなしい	gentle, quiet, subdued
+459	人々	ひとびと	people (polite)
+460	一人で	ひとりで	by oneself
+461	テレビ	テレビ	television
+462	外人	がいじん	foreigner, alien (less polite)
+463	外	そと	outside, open air
+464	休日	きゅうじつ	holiday, day off
+465	休み	やすみ	rest, holiday, absence
+466	ソフト	ソフト	software, programme
+467	力	ちから	strength, power
+468	協力	きょうりょく	cooperation, collaboration
+469	人口	じんこう	population
+470	出口	でぐち	exit, exit ramp
+471	ただ	ただ	free
+472	入り口	いりぐち	entrance
+473	右手	みぎて	right hand
+474	左手	ひだりて	left hand
+475	下手	へた	not good at
+476	これら	これら	these
+477	足りる	たりる	be enough, be sufficient
+478	足す	たす	add, supplement(the same kind of thing)
+479	山	やま	mountain
+480	川	かわ	river, stream
+481	いずれ	いずれ	eventually, sometime
+482	空く	あく	become available or vacant
+483	空手	からて	karate, empty hand
+484	空	そら	sky, weather
+485	海外	かいがい	overseas, abroad
+486	あまり	あまり	(not) really, (not) very
+487	海	うみ	sea, ocean
+488	毎日	まいにち	every day
+489	毎年	まいとし	every year (less formal)
+490	毎年	まいねん	every year (more formal)
+491	なお	なお	still, in addition
+492	毎週	まいしゅう	every week
+493	毎月	まいつき	every month
+494	石	いし	stone, small rock
+495	田んぼ	たんぼ	rice field
+496	ほぼ	ほぼ	roughly, nearly
+497	花	はな	flower
+498	林	はやし	woods, grove
+499	森	もり	thick woods, forest
+500	子	こ	child, kid
+501	サービス	サービス	service, on the house
+502	女の子	おんなのこ	girl, baby girl
+503	男の子	おとこのこ	boy, baby boy
+504	私たち	わたしたち	we
+505	達する	たっする	attain, reach
+506	グループ	グループ	group
+507	家	いえ	house, home
+508	家内	かない	my wife
+509	客	きゃく	visitor, customer
+510	空気	くうき	air, atmosphere
+511	ホテル	ホテル	hotel
+512	気に入る	きにいる	like, be pleased with
+513	人気	にんき	popularity
+514	雨	あめ	rain
+515	雪	ゆき	snow, snowfall
+516	まとめる	まとめる	gather together, summarize
+517	青い	あおい	blue
+518	青	あお	blue, green, green light
+519	晴れ	はれ	fine weather, clear sky
+520	明らか	あきらか	clear, obvious
+521	やはり	やはり	as expected, also, still
+522	明るい	あかるい	bright, cheerful
+523	明日	あした	tomorrow
+524	暗い	くらい	dark, dreary, shadowy
+525	昨年	さくねん	last year (polite)
+526	はっきり	はっきり	clearly, distinctly
+527	一昨年	おととし	the year before last
+528	一昨日	おととい	day before yesterday
+529	東	ひがし	east, eastern
+530	西	にし	west, western
+531	つまり	つまり	in short, basically
+532	南	みなみ	south
+533	北	きた	north
+534	方向	ほうこう	direction, course
+535	向かう	むかう	face, head toward, confront
+536	ビル	ビル	building (ローマ字)
+537	向こう	むこう	the other side, the other party, opponent
+538	向く	むく	turn, face, look
+539	開く	あく	open が
+540	聞こえる	きこえる	be heard, be audible
+541	もちろん	もちろん	of course, needless to say
+542	年間	ねんかん	period of one year
+543	この間	このあいだ	the other day, recently
+544	間	あいだ	interval, space between
+545	人間	にんげん	human being, people
+546	かつて	かつて	once, formerly
+547	高さ	たかさ	height
+548	最大	さいだい	biggest, largest
+549	初めて	はじめて	first, for the first time
+550	最初	さいしょ	the beginning, first
+551	スポーツ	スポーツ	sport
+552	初め	はじめ	beginning, start
+553	今後	こんご	after this, in the future (formal)
+554	後[のち]	のち	after, afterwards (formal)
+555	最後	さいご	last, final
+556	なぜ	なぜ	why, for what reason
+557	明後日	あさって	day after tomorrow
+558	牛	うし	cattle, cow
+559	半分	はんぶん	half
+560	半年	はんとし	half a year
+561	そのまま	そのまま	like that, unchanged
+562	半月	はんつき	half a month
+563	半日	はんにち	half a day
+564	毎朝	まいあさ	every morning
+565	今朝	けさ	this morning
+566	もし	もし	if, in case of
+567	昼休み	ひるやすみ	noon recess, lunch break
+568	昼前	ひるまえ	in the morning, before noon
+569	昼間	ひるま	daytime, day
+570	毎晩	まいばん	every evening
+571	つもり	つもり	intention, plan
+572	今夜	こんや	tonight, this evening
+573	昨夜	ゆうべ	last night, last evening
+574	夜中	よなか	midnight, dead of night
+575	夕方	ゆうがた	evening
+576	やっと	やっと	at last, finally (exclamation)
+577	昼食	ちゅうしょく	lunch (formal)
+578	朝食	ちょうしょく	breakfast (formal)
+579	夕食	ゆうしょく	supper (polite)
+580	夕飯	ゆうはん	evening meal, supper (かたい)
+581	ニュース	ニュース	news
+582	見方	みかた	view, way of looking
+583	花見	はなみ	cherry blossom viewing
+584	言い方	いいかた	way of speaking, expression
+585	話	はなし	talk, story
+586	ずっと	ずっと	the whole time, from start to finish
+587	読み	よみ	reading, judgment, foresight
+588	読み方	よみかた	way to read, reading
+589	語る	かたる	tell (a story), talk about
+590	言語	げんご	language, speech
+591	ビデオ	ビデオ	video
+592	英語	えいご	English
+593	文字	もじ	character, letter
+594	ローマ字	ろーまじ	Roman alphabet
+595	字	じ	character, letter, handwriting
+596	マンション	マンション	(modern) apartment complex
+597	書き方	かきかた	how to write, way of writing
+598	覚める	さめる	awake, wake up (目が)
+599	覚ます	さます	awaken, wake up 目を
+600	大会	たいかい	mass meeting, tournament
+601	しばらく	しばらく	a short while, long time, for the time being
+602	会話	かいわ	conversation
+603	話し合う	はなしあう	discuss, talk about
+604	合う	あう	fit
+605	間に合う	まにあう	be in time, serve (my) purposeなくても〜 do without
+606	ガス	ガス	gas
+607	会社	かいしゃ	company, corporation
+608	社会	しゃかい	society
+609	社員	しゃいん	staff member, employee
+610	仕方	しかた	way, method
+611	うまい	うまい	good at (informal)
+612	食事	しょくじ	meal, dinner (formal)
+613	火事	かじ	fire (emergency)
+614	大事	だいじ	important (thing)
+615	事故	じこ	accident, incident
+616	サラリーマン	サラリーマン	office worker, salaried worker, company employee
+617	工事	こうじ	construction work
+618	工場	こうじょう	factory, plant
+619	電話	でんわ	telephone, phone call
+620	電気	でんき	electricity, electric light
+621	バス	バス	bus
+622	車	くるま	car
+623	駅員	えきいん	station attendant
+624	通り	とおり	boulevard, street
+625	通る	とおる	pass, take (a road), go through
+626	クラス	クラス	class (ローマ字)
+627	通う	かよう	go (a place) often, go to and from
+628	交通事故	こうつうじこ	traffic accident
+629	水道	すいどう	tap water, water supply
+630	車道	しゃどう	road, roadway (for vehicles)
+631	トラック	トラック	truck, lorry
+632	道路	どうろ	road, street
+633	土地	とち	land
+634	地図	ちず	map, atlas
+635	他	た	others, other things
+636	パーティー	パーティー	party
+637	止める	とめる	stop (sth), turn off
+638	止まる	とまる	come to a stop, cease
+639	止む	やむ	cease, stop,&nbsp;let up
+640	歩道	ほどう	sidewalk, footpath
+641	うまい	うまい	delicious, tasty (informal)
+642	渡す	わたす	hand over, carry across
+643	渡る	わたる	cross, ford, go across
+644	年度	ねんど	fiscal year, school year
+645	今度	こんど	this time, next time
+646	ガラス	ガラス	glass (the material)
+647	何度	なんど	how many degrees, how many times
+648	最近	さいきん	lately, recent
+649	遠く	とおく	great distance
+650	社長	しゃちょう	president (of a company)
+651	コース	コース	course, class, route
+652	会長	かいちょう	chairman, president
+653	長さ	ながさ	length
+654	長男	ちょうなん	eldest son
+655	長女	ちょうじょ	eldest daughter
+656	アパート	アパート	apartment, flat
+657	広がる	ひろがる	spread out, reach が
+658	広さ	ひろさ	area, extent
+659	全体	ぜんたい	whole, total
+660	全く	まったく	entirely, truly, indeed
+661	レコード	レコード	record
+662	安全	あんぜん	safety, security
+663	一部	いちぶ	part
+664	部分	ぶぶん	part, section
+665	国内	こくない	domestic, internal
+666	どんどん	どんどん	knock (sound)
+667	全国	ぜんこく	the whole country
+668	外国	がいこく	foreign country
+669	国会	こっかい	National Diet, parliament
+670	帰国	きこく	return to one's country
+671	カメラ	カメラ	camera
+672	外国人	がいこくじん	foreigner (polite)
+673	外国語	がいこくご	foreign language
+674	世界	せかい	world
+675	白	しろ	white
+676	テープ	テープ	tape, cassette
+677	黒い	くろい	black
+678	黒	くろ	black
+679	赤ちゃん	あかちゃん	baby
+680	赤	あか	red
+681	ビール	ビール	beer, lager
+682	銀行	ぎんこう	bank
+683	銀	ぎん	silver
+684	地下鉄	ちかてつ	subway
+685	牛肉	ぎゅうにく	beef
+686	ページ	ページ	page
+687	肉	にく	meat, flesh
+688	魚	さかな	fish
+689	分野	ぶんや	field, sphere
+690	野菜	やさい	vegetable
+691	グラフ	グラフ	graph, chart
+692	本屋	ほんや	bookstore, bookseller
+693	八百屋	やおや	vegetable store, greengrocer
+694	そば屋	そばや	soba restaurant
+695	たばこ屋	たばこや	cigarette shop, tobacco store
+696	ポスト	ポスト	mailbox
+697	茶	ちゃ	tea (plain form)
+698	お茶	おちゃ	tea (polite)
+699	茶わん	ちゃわん	rice bowl, tea cup
+700	味	あじ	taste, flavor
+701	テスト	テスト	test
+702	未来	みらい	future
+703	週末	しゅうまつ	weekend
+704	料理	りょうり	cooking;handling, management
+705	無理	むり	unreasonable, impossible, forced
+706	あちこち	あちこち	all over, here and there
+707	なくす	なくす	lose, get rid of
+708	無くなる	なくなる	disappear, run short, get lost
+709	作文	さくぶん	composition, essay
+710	用いる	もちいる	use, make use of
+711	ゴルフ	ゴルフ	golf
+712	用事	ようじ	things to do, errand, business
+713	交通費	こうつうひ	traveling expense, transportation cost
+714	消える	きえる	be extinguished, disappear
+715	消しゴム	けしごむ	(rubber) eraser
+716	ラジオ	ラジオ	radio
+717	売れる	うれる	be sold, be in demand
+718	売り場	うりば	sales floor, department
+719	店員	てんいん	clerk, salesperson
+720	売店	ばいてん	kiosk, store
+721	タクシー	タクシー	taxi, cab
+722	商品	しょうひん	goods, commodities
+723	作品	さくひん	work of art, piece
+724	販売	はんばい	sale, selling
+725	二階	にかい	second floor, upstairs
+726	ゆっくり	ゆっくり	slowly
+727	段階	だんかい	stage, step
+728	階段	かいだん	steps, flight of stairs
+729	段々	だんだん	gradually, one after another
+730	値段	ねだん	price
+731	レストラン	レストラン	restaurant
+732	価格	かかく	price, cost (formal)
+733	合格	ごうかく	passing an examination, eligibility
+734	夏休み	なつやすみ	summer vacation
+735	冬休み	ふゆやすみ	winter vacation
+736	カード	カード	card, credit card
+737	四季	しき	the four seasons
+738	暑さ	あつさ	heat, summer heat
+739	熱	ねつ	fever, heat
+740	寒さ	さむさ	coldness, cold
+741	アルバイト	アルバイト	casual job, student job, part-time job
+742	暖める	あたためる	warm up (something), heat up を
+743	暖まる	あたたまる	 get warm が
+744	温度	おんど	temperature
+745	気温	きおん	atmospheric temperature
+746	コピー	コピー	copy, photocopy
+747	台	だい	stand, platform
+748	風	かぜ	wind
+749	台風	たいふう	typhoon
+750	事情	じじょう	circumstances, conditions
+751	ぶつかる	ぶつかる	hit, bump into に
+752	情報	じょうほう	information
+753	報告	ほうこく	report
+754	新聞	しんぶん	newspaper
+755	新年	しんねん	New Year
+756	フィルム	フィルム	film (外来語)
+757	良い	よい	good
+758	中心	ちゅうしん	center, middle, core
+759	安心	あんしん	peace of mind, relief
+760	思い出す	おもいだす	recollect, recall
+761	デパート	デパート	department store, department
+762	思い出	おもいで	recollections, memory
+763	考え	かんがえ	thought, view, idea
+764	解決	かいけつ	solution, settlement
+765	知らせる	しらせる	let know, inform
+766	ベッド	ベッド	bed
+767	能力	のうりょく	ability, capacity
+768	可能	かのう	possible, potential
+769	可	か	permitted, OK
+770	郵便	ゆうびん	mail
+771	コート	コート	coat, jacket
+772	不便	ふべん	inconvenient
+773	郵便屋さん	ゆうびんやさん	mailman
+774	郵便局	ゆうびんきょく	post office
+775	交番	こうばん	police box
+776	ノート	ノート	notebook, laptop
+777	番地	ばんち	house number, address
+778	番号	ばんごう	number
+779	場所	ばしょ	place, space
+780	近所	きんじょ	neighborhood
+781	ワイン	ワイン	wine
+782	台所	だいどころ	kitchen
+783	住所	じゅうしょ	address, one's dwelling
+784	便所	べんじょ	bathroom, lavatory
+785	有名	ゆうめい	famous
+786	おかしい	おかしい	strange, peculiar, suspicious
+787	名字	みょうじ	surname, family name
+788	氏名	しめい	full name
+789	各国	かっこく	every country
+790	町	まち	town, city quarter
+791	トイレ	トイレ	toilet
+792	都市	とし	city, urban community
+793	都合	つごう	circumstances
+794	朝ご飯	あさごはん	breakfast
+795	買い物	かいもの	shopping, purchase
+796	キャンプ	キャンプ	camping, camp
+797	荷物	にもつ	baggage, package
+798	品物	しなもの	article, thing
+799	見物	けんぶつ	sightseeing, looking around
+800	物	もの	thing, object
+801	プラスチック	プラスチック	plastic
+802	忘れ物	わすれもの	something left behind, lost item
+803	重さ	おもさ	weight
+804	配る	くばる	hand out, distribute
+805	配達	はいたつ	delivery
+806	カラー	カラー	color, collar
+807	心配	しんぱい	anxiety, worry, assistance
+808	見送る	みおくる	see (someone) off
+809	見送り	みおくり	seeing someone off
+810	受ける	うける	receive, accept
+811	ピアノ	ピアノ	piano
+812	受け取る	うけとる	get (st from so), receivetake (as in take as an insult)
+813	取れる	とれる	come off, be removed
+814	書き取る	かきとる	write down, note down
+815	届く	とどく	reach, be delivered
+816	スキー	スキー	ski, skiing
+817	届ける	とどける	deliver, notify
+818	持つ	もつ	last long, keep well
+819	金持ち	かねもち	wealthy person
+820	持って行く	もっていく	take (somewhere)
+821	なかなか	なかなか	not easily, not readily, by no means
+822	持って来る	もってくる	bring (something)
+823	打つ	うつ	hit, strike
+824	投げる	なげる	throw, give up
+825	生まれる	うまれる	be born, come into existence
+826	プール	プール	pool
+827	生む	うむ	give birth
+828	女性	じょせい	female, woman (formal)
+829	生産	せいさん	production
+830	お土産	おみやげ	souvenir
+831	ホーム	ホーム	(train) platform
+832	生活	せいかつ	life, living
+833	生徒	せいと	pupil, student
+834	中学	ちゅうがく	middle school (abbrev.)
+835	入学	にゅうがく	admission to a school, starting school
+836	エレベーター	エレベーター	elevator
+837	中学生	ちゅうがくせい	middle school sudent
+838	小学生	しょうがくせい	elementary school student
+839	見学	けんがく	field trip
+840	通学	つうがく	going to school
+841	メモ	メモ	memo
+842	高校	こうこう	high school
+843	小学校	しょうがっこう	elementary school
+844	中学校	ちゅうがっこう	middle school
+845	校長	こうちょう	principal
+846	パン	パン	bread
+847	休校	きゅうこう	temporary school closure
+848	教会	きょうかい	church
+849	教育	きょういく	education
+850	育てる	そだてる	raise, bring up
+851	びっくりする	びっくりする	be surprised
+852	育つ	そだつ	grow, be raised
+853	制度	せいど	system, organization
+854	強さ	つよさ	strength, power
+855	取引	とりひき	transaction, dealings
+856	ズボン	ズボン	trousers, pants
+857	引き出し	ひきだし	drawer, withdrawal
+858	押さえる	おさえる	hold down, hold back
+859	押し入れ	おしいれ	closet
+860	練習	れんしゅう	practice, training
+861	おもちゃ	おもちゃ	toy, plaything
+862	習う	ならう	learn, practice
+863	慣れる	なれる	grow accustomed to
+864	習慣	しゅうかん	custom, habit
+865	研究	けんきゅう	research, study
+866	グラム	グラム	gram
+867	試験	しけん	exam, test
+868	問題	もんだい	problem, question
+869	簡単	かんたん	simple, easy
+870	複雑	ふくざつ	complicated, intricate
+871	コーヒー	コーヒー	coffee
+872	数字	すうじ	figure, numeral
+873	数学	すうがく	mathematics
+874	数える	かぞえる	to count
+875	今回	こんかい	this time
+876	テント	テント	tent
+877	回る	まわる	turn round, go round, detour
+878	回す	まわす	turn, rotate
+879	個人	こじん	individual, personal
+880	担当	たんとう	in charge (of something)
+881	ボート	ボート	row boat, boat
+882	当たる	あたる	hit, strike
+883	当時	とうじ	at that time
+884	本当	ほんとう	truth, reality, genuine
+885	当然	とうぜん	naturally, of course
+886	ボール	ボール	ball
+887	全然	ぜんぜん	(not) at all, totally (not)
+888	方法	ほうほう	way, method, procedure
+889	法律	ほうりつ	law
+890	規則	きそく	rule, regulation
+891	オートバイ	オートバイ	motorbike, motorcycle
+892	経験	けいけん	experience
+893	経つ	たつ	pass, elapse
+894	経済	けいざい	economy, economics
+895	経営	けいえい	management, operation (specifically for running a company)
+896	ひどい	ひどい	terrible, cruel
+897	株	かぶ	stocks, shares
+898	企業	きぎょう	SPECIFIC company / bussiness corporation
+899	作業	さぎょう	work, operation
+900	産業	さんぎょう	industry
+901	あなた	あなた	you
+902	工業	こうぎょう	manufacturing industry
+903	商業	しょうぎょう	business, commerce
+904	利用	りよう	utilization, usage
+905	便利	べんり	convenience, handiness
+906	スイッチ	スイッチ	switch
+907	技術	ぎじゅつ	skill, technology
+908	手術	しゅじゅつ	surgical operation
+909	製造	せいぞう	production, manufacture
+910	必ず	かならず	without fail, certainly
+911	プレゼント	プレゼント	present, gift
+912	必要	ひつよう	need, necessity
+913	重要	じゅうよう	important, essential
+914	要求	ようきゅう	requirement, demand
+915	目覚まし時計	めざましどけい	alarm clock
+916	いつでも	いつでも	at any time, always
+917	計算	けいさん	calculation
+918	引き算	ひきざん	subtraction
+919	足し算	たしざん	addition
+920	交差点	こうさてん	intersection, crossing
+921	テニス	テニス	tennis
+922	割る	わる	divide (st), crack, split
+923	割れる	われる	(st) cracks, splits, breaks (が)
+924	割り算	わりざん	division
+925	残る	のこる	remain, be left over
+926	こちら	こちら	here, this way
+927	残す	のこす	leave, reserve, leave undone
+928	返す	かえす	return, repay
+929	返事	へんじ	answer, reply
+930	借りる	かりる	borrow
+931	ボタン	ボタン	button
+932	貸す	かす	lend, rent
+933	貸し出す	かしだす	lend out(used for businesses/banks)
+934	申し込む	もうしこむ	apply for, make a proposal
+935	期待	きたい	expectation, anticipation
+936	おかしい	おかしい	funny, amusing, comical
+937	期間	きかん	period (of time)
+938	時期	じき	time, period, season
+939	限る	かぎる	be limited to
+940	急ぐ	いそぐ	hurry, hasten
+941	コート	コート	(tennis) court
+942	急に	きゅうに	suddenly, unexpectedly
+943	急	きゅう	urgent, sudden, steep
+944	急行	きゅうこう	express train, going in a hurry
+945	切れる	きれる	run out, expire
+946	ドラマ	ドラマ	drama, theater, soap opera
+947	切手	きって	postage stamp
+948	売り切れる	うりきれる	be sold out, go out of stock
+949	売り切れ	うりきれ	sold out
+950	大切	たいせつ	important, valuable
+951	ビザ	ビザ	visa
+952	切符	きっぷ	ticket
+953	入場券	にゅうじょうけん	entrance ticket
+954	家賃	やちん	rent (money)
+955	時代	じだい	age, era, antiquity
+956	ポケット	ポケット	pocket
+957	代わる	かわる	take (st/sb's) place, substitute for
+958	代える	かえる	replace (O1を) with (O2に), substitute
+959	指	ゆび	finger, toe
+960	決定	けってい	decision
+961	そろそろ	そろそろ	soon, slowly, gingerly
+962	一定	いってい	constant, fixed
+963	定期券	ていきけん	commuter pass
+964	予定	よてい	schedule, plan
+965	天気予報	てんきよほう	weather forecast
+966	ぶどう	ぶどう	grapes
+967	予習	よしゅう	preparation for class
+968	予約	よやく	reservation, subscription, appointment
+969	約束	やくそく	promise, vow
+970	変わる	かわる	change が
+971	めったに	めったに	rarely
+972	大変	たいへん	awful, serious
+973	変	へん	strange, weird, funny
+974	変化	へんか	change
+975	強化	きょうか	strengthening
+976	クリスマス	クリスマス	Christmas
+977	文化	ぶんか	culture
+978	増える	ふえる	increase, accrue が
+979	増やす	ふやす	increase (something), add を
+980	減る	へる	decrease, diminish が
+981	ネクタイ	ネクタイ	tie, necktie
+982	減らす	へらす	decrease (something), reduce を
+983	乗り物	のりもの	vehicle, means of transportation
+984	降りる	おりる	get off, land
+985	降ろす	おろす	unload, lower
+986	バイオリン	バイオリン	violin
+987	降る	ふる	fall, come down, rain
+988	着く	つく	arrive, touch, take one's place
+989	着物	きもの	kimono, clothes
+990	下着	したぎ	underwear
+991	パスポート	パスポート	passport
+992	上着	うわぎ	outerwear
+993	着せる	きせる	dress (sb), put clothes on (sb)
+994	脱ぐ	ぬぐ	remove clothes, take off
+995	立場	たちば	standpoint, position
+996	バッグ	バッグ	bag
+997	目立つ	めだつ	stand out, be conspicuous
+998	立てる	たてる	stand (sth) up, set (sth) up, establish
+999	役に立つ	やくにたつ	be useful, be helpful
+1000	出席	しゅっせき	attendance, presence
+1001	ゴム	ゴム	rubber, elastic
+1002	席	せき	seat, one's place
+1003	欠席	けっせき	absence, non-attendance
+1004	次男	じなん	second son
+1005	次女	じじょ	second daughter
+1006	ギター	ギター	guitar
+1007	運ぶ	はこぶ	carry, transport
+1008	運転	うんてん	drive
+1009	運転手	うんてんしゅ	driver
+1010	転ぶ	ころぶ	tumble down, fall over
+1011	セーター	セーター	sweater, pullover
+1012	移る	うつる	move, shift が
+1013	移す	うつす	move (something), shift, transfer
+1014	動き	うごき	movement, motion
+1015	運動	うんどう	exercise, movement
+1016	やっぱり	やっぱり	just as I thought, after all
+1017	活動	かつどう	activity
+1018	動物	どうぶつ	animal
+1019	動かす	うごかす	move (something), operate
+1020	不動産屋	ふどうさんや	real estate agent, realtor
+1021	カーテン	カーテン	curtain
+1022	早く	はやく	early, soon
+1023	早口	はやくち	fast talking
+1024	速さ	はやさ	speed
+1025	速達	そくたつ	express mail
+1026	シャツ	シャツ	shirt
+1027	遅れる	おくれる	be late
+1028	開始	かいし	beginning
+1029	始めに	はじめに	in the beginning
+1030	現在	げんざい	the present, present time
+1031	ナイフ	ナイフ	knife
+1032	実現	じつげん	realization, fulfillment
+1033	実施	じっし	being in effect, implementation
+1034	事実	じじつ	fact, truth
+1035	実行	じっこう	(putting into) practice, execution
+1036	バイク	バイク	motorcycle
+1037	実験	じっけん	experiment
+1038	通過	つうか	passing, passage
+1039	過ぎる	すぎる	pass by, exceed
+1040	昼過ぎ	ひるすぎ	just past noon
+1041	いつか	いつか	some time, some day
+1042	過去	かこ	the past
+1043	開発	かいはつ	development
+1044	発生	はっせい	occurrence, happening
+1045	発言	はつげん	statement, remark
+1046	オレンジ	オレンジ	orange
+1047	発見	はっけん	discovery, revelation
+1048	出発	しゅっぱつ	departure, starting
+1049	発車	はっしゃ	depart, leave (for vehicles)
+1050	発表	はっぴょう	announcement
+1051	きつい	きつい	tight, difficult
+1052	表現	ひょうげん	expression (of views, feelings, etc.)
+1053	代表	だいひょう	representative
+1054	表	おもて	front side, face, outside
+1055	表	ひょう	list, table
+1056	さっき	さっき	some time ago, only a moment ago
+1057	手紙	てがみ	letter
+1058	絵	え	picture, painting, drawing
+1059	雑誌	ざっし	magazine, journal
+1060	音	おと	sound, noise
+1061	テキスト	テキスト	textbook, text file
+1062	音	おと	sound
+1063	音楽	おんがく	music
+1064	薬	くすり	drug, remedy, chemical
+1065	歌	うた	song
+1066	ビニール袋	ビニールぶくろ	plastic bag
+1067	歌手	かしゅ	singer
+1068	欲しがる	ほしがる	want&nbsp;(describing sb else)
+1069	計画	けいかく	plan, project
+1070	映画	えいが	movie
+1071	りんご	りんご	apple
+1072	面白い	おもしろい	interesting, amusing
+1073	写る	うつる	to appear in a photo, (picture) to come out well
+1074	写す	うつす	copy, photograph
+1075	写真	しゃしん	photograph
+1076	アルバム	アルバム	album
+1077	真っ赤	まっか	deep red
+1078	真面目	まじめ	serious, sober, earnest
+1079	真ん中	まんなか	center, middle
+1080	真っ白	まっしろ	pure-white
+1081	スカート	スカート	skirt
+1082	真っ暗	まっくら	pitch-dark
+1083	真っ黒	まっくろ	deep-black, jet-black
+1084	真っ青	まっさお	deep-blue, pale (skin)
+1085	色々	いろいろ	various
+1086	ペン	ペン	pen
+1087	人形	にんぎょう	doll
+1088	形	かたち	shape, form
+1089	大型	おおがた	large, large scale
+1090	種類	しゅるい	kind, variety, species
+1091	おしゃべり	おしゃべり	chatter, talkative
+1092	直す	なおす	repair, cure, alter
+1093	真っ直ぐ	まっすぐ	dead straight, honestly
+1094	直接	ちょくせつ	directly
+1095	角	かど	corner, edge, angle
+1096	きっと	きっと	surely, certainly
+1097	三角	さんかく	triangle
+1098	四角	しかく	square, quadrilateral
+1099	四角い	しかくい	square, four-sided
+1100	四つ角	よつかど	street corner, intersection
+1101	メニュー	メニュー	menu, bill of fare
+1102	曲	きょく	song, melody, tune
+1103	曲げる	まげる	bend, curve
+1104	曲がり角	まがりかど	street corner
+1105	同様	どうよう	similar, same
+1106	アイスクリーム	アイスクリーム	ice cream
+1107	間違い	まちがい	mistake, error
+1108	間違える	まちがえる	make a mistake (in something), confuse (を)
+1109	間違う	まちがう	be mistaken, be incorrect
+1110	似ている	にている	look like, resemble
+1111	おしゃれ	おしゃれ	dressing up, trendy
+1112	以上	いじょう	more than,&nbsp;not less than
+1113	旅行	りょこう	travel, trip
+1114	大使館	たいしかん	embassy
+1115	旅館	りょかん	Japanese inn
+1116	ジュース	ジュース	juice, soft drink
+1117	映画館	えいがかん	movie theater
+1118	宿題	しゅくだい	homework
+1119	泊める	とめる	lodge, give shelter
+1120	遊び	あそび	play, amusement
+1121	ゼロ	ゼロ	zero
+1122	洋服	ようふく	clothes&nbsp; (specifically WESTERN clothes)
+1123	教室	きょうしつ	classroom, class
+1124	図書室	としょしつ	library room
+1125	窓	まど	window, windowpane
+1126	ピンク	ピンク	pink
+1127	親しい	したしい	intimate, close
+1128	親切	しんせつ	kind, friendly
+1129	不親切	ふしんせつ	unkind, inattentive
+1130	家族	かぞく	family, household
+1131	グラス	グラス	glass
+1132	万歳	ばんざい	Banzai! Hurrah! Long live...!
+1133	二十歳	はたち	20 years old
+1134	姉さん	ねえさん	older sister, girl, miss
+1135	兄さん	にいさん	older brother
+1136	ダンス	ダンス	dance, dancing
+1137	兄弟	きょうだい	siblings
+1138	業者	ぎょうしゃ	business man
+1139	若者	わかもの	young person, youth
+1140	彼ら	かれら	they
+1141	おじ	おじ	uncle
+1142	結合	けつごう	combination, joining
+1143	結果	けっか	result, outcome
+1144	果物	くだもの	fruit
+1145	課題	かだい	task, problem
+1146	サッカー	サッカー	soccer, football
+1147	課	か	section, division, lesson
+1148	効果	こうか	effect, result
+1149	自動車	じどうしゃ	automobile
+1150	自然	しぜん	nature
+1151	スープ	スープ	soup, broth
+1152	自然	しぜん	natural, naturally
+1153	自習	じしゅう	self-study, self-teaching
+1154	理由	りゆう	reason, cause
+1155	自由	じゆう	freedom, free
+1156	バナナ	バナナ	banana
+1157	信じる	しんじる	believe, trust, have faith in
+1158	信号	しんごう	signal, traffic light
+1159	頼む	たのむ	ask, request
+1160	市民	しみん	citizens, townsmen
+1161	うるさい	うるさい	noisy, annoying, pesky
+1162	住民	じゅうみん	residents, inhabitants
+1163	主人	しゅじん	husband,&nbsp;the head of the house
+1164	議員	ぎいん	legislator
+1165	会議	かいぎ	conference, meeting
+1166	パトカー	パトカー	police car, patrol car
+1167	対する	たいする	in response to, face
+1168	対立	たいりつ	opposition, antagonism
+1169	反対	はんたい	oppose, the opposite
+1170	答え	こたえ	answer, solution
+1171	ハンバーガー	ハンバーガー	hamburger
+1172	特に	とくに	specially, particularly
+1173	特急	とっきゅう	limited express (train)
+1174	特別	とくべつ	special, extraordinary
+1175	別々	べつべつ	separately
+1176	エスカレーター	エスカレーター	escalator
+1177	別れる	わかれる	separate, part from
+1178	一般	いっぱん	general, common
+1179	目的	もくてき	objective, purpose
+1180	普通	ふつう	normal, regular
+1181	タオル	タオル	towel
+1182	並ぶ	ならぶ	line up, be parallel
+1183	並べる	ならべる	line (st) up, display, set up
+1184	平和	へいわ	peace, harmony
+1185	高等学校	こうとうがっこう	senior high school
+1186	パチンコ	パチンコ	pachinko (vertical pinball)
+1187	病院	びょういん	hospital
+1188	入院	にゅういん	be hospitalized
+1189	大学院	だいがくいん	graduate school
+1190	医者	いしゃ	doctor
+1191	みかん	みかん	tangerine, mandarin orange
+1192	お医者さん	おいしゃさん	doctor
+1193	歯医者	はいしゃ	dentist
+1194	歯	は	tooth, cog
+1195	歯ブラシ	はぶらし	toothbrush
+1196	ケーキ	ケーキ	cake
+1197	科学	かがく	science
+1198	教科書	きょうかしょ	textbook, schoolbook
+1199	理科	りか	science
+1200	亡くなる	なくなる	die, pass away
+1201	コップ	コップ	cup, glass
+1202	忙しい	いそがしい	busy, occupied
+1203	疲れる	つかれる	get tired, become fatigued
+1204	禁煙	きんえん	no smoking, giving up smoking
+1205	酔っ払い	よっぱらい	drunk person
+1206	ナイロン	ナイロン	nylon
+1207	酔っ払う	よっぱらう	get drunk
+1208	危ない	あぶない	dangerous, uncertain
+1209	危険	きけん	danger, dangerous
+1210	存在	そんざい	existence, being
+1211	スーツ	スーツ	suit
+1212	注目	ちゅうもく	attention, notice
+1213	注文	ちゅうもん	order, request
+1214	意味	いみ	meaning, significance
+1215	意見	いけん	opinion
+1216	チケット	チケット	ticket
+1217	注意	ちゅうい	attention, care, watch out
+1218	用意	ようい	prepare, ready oneself
+1219	確か	たしか	for sure, for certain
+1220	確認	かくにん	confirmation
+1221	チョコレート	チョコレート	chocolate
+1222	機能	きのう	function, feature
+1223	ジェット機	ジェットき	jet (plane)
+1224	機械	きかい	machine
+1225	材料	ざいりょう	ingredients, material
+1226	チャンネル	チャンネル	channel
+1227	具体的	ぐたいてき	specific, concrete
+1228	基づく	もとづく	be based on
+1229	基本	きほん	basis, foundation
+1230	基準	きじゅん	standard, criteria
+1231	つまらない	つまらない	boring, dull
+1232	備える	そなえる	prepare for (disaster), equip (st) with
+1233	準備	じゅんび	prepare for, ready for
+1234	設計	せっけい	design, plan
+1235	施設	しせつ	facilities, institution
+1236	マッチ	マッチ	match, matchbox
+1237	設ける	もうける	set up, establish, prepare
+1238	説明	せつめい	explanation, description
+1239	小説	しょうせつ	novel, story
+1240	公開	こうかい	opening (to the public)
+1241	いとこ	いとこ	cousin
+1242	公園	こうえん	park, public garden
+1243	動物園	どうぶつえん	zoo
+1244	祭り	まつり	festival
+1245	国際	こくさい	international
+1246	ストーブ	ストーブ	paraffin heater, stove
+1247	実際	じっさい	reality, truth, the actual situation
+1248	飛行場	ひこうじょう	airport, airfield
+1249	航空便	こうくうびん	airmail
+1250	船便	ふなびん	surface mail&nbsp;(ship)
+1251	ガソリンスタンド	ガソリンスタンド	gas station
+1252	船	ふね	ship, boat, vessel
+1253	空港	くうこう	airport
+1254	港	みなと	port, harbor
+1255	島	しま	island, isle
+1256	デート	デート	date
+1257	完成	かんせい	completion, finish
+1258	平成	へいせい	Heisei era
+1259	成功	せいこう	success
+1260	原因	げんいん	cause, origin
+1261	ふすま	ふすま	sliding door, fusuma
+1262	資金	しきん	funds, a fund
+1263	投資	とうし	investment
+1264	願う	ねがう	wish, ask a favor, apply for
+1265	正確	せいかく	accurate, precise
+1266	レモン	レモン	lemon
+1267	正しい	ただしい	correct, righteous, lawful
+1268	正月	しょうがつ	New Year
+1269	正直	しょうじき	honest, upright
+1270	異なる	ことなる	differ
+1271	チーズ	チーズ	cheese
+1272	通常	つうじょう	common, ordinary
+1273	非常に	ひじょうに	very, extremely
+1274	調べる	しらべる	search (for), examine
+1275	強調	きょうちょう	emphasis, stress
+1276	ドライブ	ドライブ	drive
+1277	季節	きせつ	season
+1278	調査	ちょうさ	investigation, examination
+1279	提供	ていきょう	offer, provide
+1280	提案	ていあん	proposition, proposal
+1281	ラケット	ラケット	racket
+1282	案内	あんない	guide, inform
+1283	示す	しめす	show, indicate
+1284	連れて行く	つれていく	take (a person) along
+1285	連れて来る	つれてくる	bring (a person)
+1286	スチュワーデス	スチュワーデス	flight attendant
+1287	続ける	つづける	continue (sth), keep up を
+1288	相手	あいて	opponent, partner
+1289	会談	かいだん	conference, talk
+1290	相談	そうだん	consultation, advice
+1291	テープレコーダー	テープレコーダー	tape recorder, cassette recorder
+1292	記者	きしゃ	journalist, reporter
+1293	記録	きろく	record, documentation
+1294	録音	ろくおん	audio recording
+1295	登る	のぼる	climb, mount, go up
+1296	ひげ	ひげ	moustache, beard
+1297	関する	かんする	concern, relate to
+1298	関連	かんれん	connection, relation
+1299	関係	かんけい	relation, relationship
+1300	状況	じょうきょう	situation, conditions&nbsp;
+1301	ぐっすり	ぐっすり	soundly (asleep)
+1302	状態	じょうたい	state, appearance (of a thing)
+1303	治る	なおる	get better,&nbsp;be cured
+1304	政治	せいじ	politics
+1305	治す	なおす	cure, heal
+1306	ソース	ソース	sauce, Worcestershire sauce
+1307	政府	せいふ	government, administration
+1308	党	とう	political party
+1309	対策	たいさく	measure, countermeasure
+1310	政策	せいさく	policy, political measures
+1311	タイプライター	タイプライター	typewriter
+1312	選ぶ	えらぶ	choose, elect
+1313	選手	せんしゅ	player (in a game); team member
+1314	選挙	せんきょ	election
+1315	候補	こうほ	candidate, candidacy
+1316	トマト	トマト	tomato
+1317	首相	しゅしょう	prime minister
+1318	首都	しゅと	capital
+1319	改革	かいかく	reform
+1320	革	かわ	leather
+1321	バター	バター	butter
+1322	命令	めいれい	command, order
+1323	番組	ばんぐみ	program (TV, radio)
+1324	組み立てる	くみたてる	put together, assemble, construct
+1325	組織	そしき	organization, structure, tissue
+1326	バレーボール	バレーボール	volleyball
+1327	進める	すすめる	advance, promote, speed (st) up
+1328	進む	すすむ	advance, move forward
+1329	進学	しんがく	entering the next level of school
+1330	拡大	かくだい	magnification, enlargement
+1331	おかず	おかず	side dish
+1332	責任	せきにん	responsibility, liability
+1333	辞める	やめる	resign, retire
+1334	辞書	じしょ	dictionary
+1335	通勤	つうきん	commute&nbsp; (ONLY FOR WORK)
+1336	カレンダー	カレンダー	calendar
+1337	勤める	つとめる	to work for (~に)
+1338	事務所	じむしょ	office, one's place of business
+1339	事務室	じむしつ	office
+1340	従来	じゅうらい	former, old
+1341	ハンドバッグ	ハンドバッグ	handbag
+1342	成績	せいせき	grade (school), results, record
+1343	集める	あつめる	collect, gather
+1344	集まる	あつまる	gather, be collected
+1345	採用	さいよう	employment
+1346	ベル	ベル	bell
+1347	給料	きゅうりょう	salary, pay
+1348	卒業	そつぎょう	graduation
+1349	就職	しゅうしょく	finding employment
+1350	退院	たいいん	discharge from a hospital
+1351	インク	インク	ink
+1352	契約	けいやく	contract, agreement
+1353	交渉	こうしょう	negotiation, bargaining
+1354	事件	じけん	event, incident, case
+1355	条件	じょうけん	condition, terms
+1356	クーラー	クーラー	air conditioning, cooler
+1357	参加	さんか	participation, taking part in
+1358	増加	ぞうか	increase, gain
+1359	加える	くわえる	add (one thing to another)(can be the same or a different kind of thing)
+1360	加工	かこう	processing, manufacturing(turning st into st else)
+1361	ミルク	ミルク	milk, baby milk
+1362	比べる	くらべる	compare, contrast
+1363	批判	ひはん	criticism, comment
+1364	評価	ひょうか	evaluation, rating
+1365	対象	たいしょう	target, subject
+1366	サラダ	サラダ	salad
+1367	故障	こしょう	malfunction, fault, breakdown
+1368	修理	しゅうり	repair, mending
+1369	乗り換える	のりかえる	change, transfer (trainなど)
+1370	乗り換え	のりかえ	change (trainなど), transfer
+1371	おじさん	おじさん	uncle
+1372	換える	かえる	swap, convert
+1373	着替える	きがえる	change clothes
+1374	被る	かぶる	put on (a hat)
+1375	破る	やぶる	tear (st), break (through) （~を）
+1376	ベルト	ベルト	belt
+1377	破れる	やぶれる	(st) rips, gets torn
+1378	壊す	こわす	break, destroy, smash
+1379	壊れる	こわれる	break, break down, get out of order
+1380	救急車	きゅうきゅうしゃ	ambulance
+1381	ラーメン	ラーメン	ramen (Chinese noodles)
+1382	助ける	たすける	help, save
+1383	立派	りっぱ	fine, excellent
+1384	警察	けいさつ	police
+1385	管理	かんり	management, administration
+1386	ライター	ライター	lighter
+1387	盗む	ぬすむ	steal, rob
+1388	殺す	ころす	kill, smother
+1389	逮捕	たいほ	arrest, capture
+1390	逃げる	にげる	escape, run away
+1391	ワイシャツ	ワイシャツ	(business) shirt, (white) shirt
+1392	戦争	せんそう	war, battle
+1393	競争	きょうそう	competition
+1394	混む	こむ	be crowded, be congested
+1395	大統領	だいとうりょう	president (of a country)
+1396	シャワー	シャワー	shower
+1397	捨てる	すてる	throw away, abandon
+1398	拾う	ひろう	pick up, find
+1399	池	いけ	pond
+1400	電池	でんち	electric cell, battery
+1401	うどん	うどん	noodles, Japanese wheat noodles
+1402	深い	ふかい	deep, profound, intimate
+1403	深さ	ふかさ	depth, profundity
+1404	浅い	あさい	shallow, superficial
+1405	落とす	おとす	drop, omit
+1406	ごみ	ごみ	rubbish, trash
+1407	泳ぐ	およぐ	swim
+1408	水泳	すいえい	swimming
+1409	流れる	ながれる	flow, drift away
+1410	流行る	はやる	be in fashion, be popular
+1411	スーパーマーケット	スーパーマーケット	supermarket
+1412	洗う	あらう	wash
+1413	洗面所	せんめんじょ	washroom, bathroom
+1414	油	あぶら	oil
+1415	沈む	しずむ	sink, set
+1416	ハンカチ	ハンカチ	handkerchief
+1417	久しぶり	ひさしぶり	after a long time
+1418	氷	こおり	ice
+1419	冷える	ひえる	get cold, get chilly
+1420	冷やす	ひやす	cool (sth), chill (を)
+1421	ビデオテープ	ビデオテープ	videotape
+1422	冷める	さめる	cool down (from hot to room temp), subside
+1423	凍る	こおる	freeze
+1424	冷蔵庫	れいぞうこ	refrigerator
+1425	涼しい	すずしい	cool, refreshing
+1426	ぶらぶら	ぶらぶら	wander aimlessly, hang about
+1427	汚す	よごす	make dirty, soil
+1428	汚れ	よごれ	dirt, filth
+1429	汚れる	よごれる	become dirty, become defiled
+1430	景色	けしき	scene, landscape
+1431	アナウンサー	アナウンサー	news reader, announcer
+1432	影響	えいきょう	influence, effect
+1433	光る	ひかる	shine, emit light
+1434	太る	ふとる	grow fat, fatten
+1435	太陽	たいよう	sun
+1436	スプーン	スプーン	spoon
+1437	星	ほし	star, planet, spot
+1438	地球	ちきゅう	the Earth
+1439	野球	やきゅう	baseball
+1440	雲	くも	cloud
+1441	ブラウス	ブラウス	blouse
+1442	曇り	くもり	cloudiness, cloudy weather
+1443	地震	じしん	earthquake
+1444	震える	ふるえる	tremble, quiver, shake
+1445	振る	ふる	wave, shake, swing
+1446	リボン	リボン	ribbon
+1447	揺れる	ゆれる	shake, sway, rock
+1448	神社	じんじゃ	Shinto shrine
+1449	秘密	ひみつ	secret, privacy
+1450	厳しい	きびしい	strict, severe, intense
+1451	いかが	いかが	how, what (polite)
+1452	年寄り	としより	old person, a senior
+1453	歴史	れきし	history
+1454	世紀	せいき	century
+1455	建設	けんせつ	construction, establishment
+1456	ステレオ	ステレオ	stereo
+1457	建物	たてもの	building, structure
+1458	建つ	たつ	be built, be erected
+1459	構成	こうせい	organization, makeup
+1460	構造	こうぞう	structure, the construction
+1461	フォーク	フォーク	fork
+1462	橋	はし	bridge
+1463	柱	はしら	pillar, column
+1464	位置	いち	position, location
+1465	離婚	りこん	divorce
+1466	おば	おば	aunt
+1467	停車	ていしゃ	a stop (train), stopping
+1468	バス停	ばすてい	bus stop
+1469	周辺	しゅうへん	surrounding area, outskirts
+1470	隣	となり	neighboring house, next seat
+1471	きらきら	きらきら	shining, sparkling
+1472	黄色	きいろ	yellow
+1473	横	よこ	side, width across
+1474	横書き	よこがき	horizontal writing
+1475	判断	はんだん	judgment, decision
+1476	どうぞ	どうぞ	please, by all means, here you are
+1477	断る	ことわる	refuse, turn down
+1478	横断歩道	おうだんほどう	crosswalk
+1479	大幅	おおはば	drastically, substantially
+1480	訪れる	おとずれる	visit, go to see
+1481	ネックレス	ネックレス	necklace
+1482	訪ねる	たずねる	visit (place or person), drop in
+1483	冷房	れいぼう	air conditioning
+1484	暖房	だんぼう	heating
+1485	文房具	ぶんぼうぐ	stationery, writing materials
+1486	パジャマ	パジャマ	pajamas
+1487	諸国	しょこく	various countries
+1488	緑色	みどりいろ	green
+1489	貿易	ぼうえき	(foreign) trade, import/export business
+1490	輸入	ゆにゅう	import
+1491	ボールペン	ボールペン	ballpoint pen
+1492	輸出	ゆしゅつ	export
+1493	指輪	ゆびわ	ring
+1494	往復	おうふく	&nbsp;round trip, going and returning
+1495	復習	ふくしゅう	review
+1496	すいか	すいか	watermelon
+1497	繰り返す	くりかえす	repeat を
+1498	留学	りゅうがく	studying abroad
+1499	停留所	ていりゅうじょ	stop, station
+1500	書留	かきとめ	registered mail
+1501	そちら	そちら	there, that way (polite)
+1502	守る	まもる	protect, observe
+1503	留守	るす	not at home
+1504	住宅	じゅうたく	housing, residence
+1505	自宅	じたく	one's house, one's home
+1506	そば	そば	buckwheat noodles, soba
+1507	お宅	おたく	your home (敬語)
+1508	早起き	はやおき	early rising
+1509	昼寝	ひるね	nap
+1510	静か	しずか	quiet, tranquil
+1511	どっち	どっち	which one (casual)
+1512	暇	ひま	free time, spare time
+1513	趣味	しゅみ	hobby, interest
+1514	両方	りょうほう	both
+1515	両替	りょうがえ	exchanging currency, break (a 1万 note)
+1516	バスケットボール	バスケットボール	basketball
+1517	両親	りょうしん	parents
+1518	片道	かたみち	one-way
+1519	内側	うちがわ	inside, interior
+1520	向こう側	むこうがわ	other side
+1521	サンドイッチ	サンドイッチ	sandwich
+1522	外側	そとがわ	exterior, outside
+1523	左側	ひだりがわ	left side
+1524	右側	みぎがわ	right side
+1525	裏	うら	rear, reverse (side), inside
+1526	にこにこ	にこにこ	smile
+1527	裏返す	うらがえす	turn over, turn inside out
+1528	週刊誌	しゅうかんし	weekly magazine
+1529	朝刊	ちょうかん	morning edition
+1530	夕刊	ゆうかん	evening edition
+1531	ウール	ウール	wool
+1532	詳しい	くわしい	detailed, complete
+1533	細かい	こまかい	minute, elaborate
+1534	細か	こまか	minute, elaborate
+1535	積もる	つもる	accumulate (snow, dustなど)
+1536	コーラ	コーラ	cola, coke
+1537	訳	やく	translation
+1538	訳す	やくす	translate
+1539	検討	けんとう	consideration, examination
+1540	塗る	ぬる	spread on, paint
+1541	トイレットペーパー	トイレットペーパー	toilet paper
+1542	付く	つく	stick to, be attached to, accompany
+1543	付ける	つける	attach, apply (st to st), add
+1544	受け付ける	うけつける	accept, receive
+1545	片付ける	かたづける	put in order, clear (st) away, put (st) back
+1546	どなた	どなた	who (polite)
+1547	受付	うけつけ	receptionist, front desk
+1548	近付く	ちかづく	approach, get acquainted
+1549	片付く	かたづく	be in order, be settled
+1550	気を付ける	きをつける	take care of, pay attention to
+1551	ハイキング	ハイキング	hiking
+1552	貼る	はる	stick, paste
+1553	記念日	きねんび	memorial day, anniversary
+1554	残念	ざんねん	regretful, disappointing
+1555	例えば	たとえば	for example
+1556	ハム	ハム	ham
+1557	例文	れいぶん	example sentence
+1558	例	れい	example, precedent
+1559	余る	あまる	remain over, be too much(remain because of excess)
+1560	除く	のぞく	exclude, get rid of
+1561	ボーイフレンド	ボーイフレンド	boyfriend
+1562	削る	けずる	grind down, trim, scale back
+1563	遅刻	ちこく	tardiness, lateness
+1564	緩い	ゆるい	slack, loose
+1565	苦しい	くるしい	painful, difficult
+1566	アイロン	アイロン	iron
+1567	苦い	にがい	bitter, sour
+1568	苦手	にがて	weak point, (sb) hard to deal with
+1569	困る	こまる	be in trouble, have difficulty
+1570	貧乏	びんぼう	poor, poverty
+1571	カレーライス	カレーライス	curry rice
+1572	不幸	ふこう	unhappiness, misfortune, a death
+1573	幸せ	しあわせ	happiness, good fortune
+1574	塩	しお	salt
+1575	塩辛い	しおからい	salty
+1576	キャッシュカード	キャッシュカード	ATM card
+1577	砂糖	さとう	sugar
+1578	規模	きぼ	scale (big, smallなど), scope
+1579	農業	のうぎょう	agriculture
+1580	濃い	こい	thick, concentrated, dark-colored
+1581	イヤリング	イヤリング	earrings
+1582	薄い	うすい	thin, weak, pale
+1583	厚い	あつい	thick, bulky
+1584	厚さ	あつさ	thickness
+1585	迫る	せまる	approach, draw near,&nbsp;press (sb for st)
+1586	ガールフレンド	ガールフレンド	girlfriend
+1587	伸びる	のびる	get longer, grow, stretch
+1588	引っ越す	ひっこす	move (houses)
+1589	越える	こえる	go over, go across, go beyond
+1590	引っ越し	ひっこし	moving (houses)
+1591	カセットテープ	カセットテープ	cassette tape
+1592	追い越す	おいこす	pass, outdo
+1593	上昇	じょうしょう	a rise, an increase
+1594	改札口	かいさつぐち	ticket barrier
+1595	失礼	しつれい	impoliteness, bad manners, I beg your parden/Goodbye
+1596	かゆい	かゆい	itchy
+1597	お礼	おれい	thanks, reward, return present
+1598	謝る	あやまる	apologize
+1599	注射	ちゅうしゃ	shot, injection
+1600	程度	ていど	degree, extent
+1601	ぐらぐら	ぐらぐら	wobble
+1602	誘う	さそう	invite, ask out
+1603	導入	どうにゅう	introduction, bringing in
+1604	努力	どりょく	effort,&nbsp;endeavor
+1605	怒る	おこる	get angry, scold
+1606	ジャム	ジャム	jam
+1607	独身	どくしん	single, unmarried
+1608	占める	しめる	occupy, hold
+1609	処理	しょり	processing,&nbsp;management(unlike 加工, a new thing is not created)
+1610	紹介	しょうかい	introduction, presentation
+1611	スリッパ	スリッパ	slippers
+1612	招く	まねく	invite, beckon
+1613	招待	しょうたい	invitation
+1614	夫婦	ふうふ	husband and wife, married couple
+1615	奥	おく	inner part, the back, inner chamber
+1616	トランプ	トランプ	(a pack of) cards, (playing) cards
+1617	奥さん	おくさん	(sb's) wife,&nbsp;married lady
+1618	皆さん	みなさん	everybody (丁寧語)
+1619	皆様	みなさま	everyone (敬語)
+1620	誰か	だれか	someone
+1621	よろしい	よろしい	all right (いいの改まった言い方)
+1622	国籍	こくせき	citizenship, nationality
+1623	愛	あい	love
+1624	可愛い	かわいい	cute, charming, sweet
+1625	恋人	こいびと	boyfriend/girlfriend, lover
+1626	ラッシュアワー	ラッシュアワー	rush hour
+1627	誕生日	たんじょうび	birthday
+1628	祝日	しゅくじつ	holiday, festival day
+1629	お祝い	おいわい	celebrate
+1630	夢	ゆめ	dream
+1631	カップ	カップ	cup, cup (measurement)
+1632	泣く	なく	cry, weep
+1633	涙	なみだ	tear
+1634	喜ぶ	よろこぶ	be happy, be delighted
+1635	恥ずかしい	はずかしい	embarrassed, ashamed, embarrassing
+1636	スケート	スケート	skate, skates
+1637	弁当	べんとう	box lunch, picnic lunch
+1638	看護師	かんごし	nurse
+1639	患者	かんじゃ	patient
+1640	述べる	のべる	express (opinion), state, mention
+1641	たくさん	たくさん	in large quantity, plenty
+1642	訴える	うったえる	sue
+1643	迷う	まよう	hesitate, get lost, be unable to decide
+1644	迷惑	めいわく	trouble, annoyance
+1645	地域	ちいき	region, area
+1646	ピクニック	ピクニック	picnic
+1647	政権	せいけん	political power, government, administration
+1648	贈る	おくる	offer, give (presentとか)
+1649	贈り物	おくりもの	present, gift (和語)
+1650	与える	あたえる	&nbsp;present (st), give (damage/shock), give (to lower status) (かたい)
+1651	あちら	あちら	way over there
+1652	貯金	ちょきん	savings, deposit
+1653	預ける	あずける	deposit, entrust
+1654	預かる	あずかる	keep (st) for (sb); take care of (st)
+1655	得意	とくい	one's forte, pride, frequent customer
+1656	どきどき	どきどき	feel excited, feel nervous
+1657	燃える	もえる	burn が
+1658	焼ける	やける	burn, be grilled, be baked が
+1659	すき焼き	すきやき	sukiyaki
+1660	焼く	やく	burn (st), grill, bake を
+1661	まあまあ	まあまあ	OK, not bad, average
+1662	乾く	かわく	(st) drys, gets dry (が)
+1663	乾杯	かんぱい	a toast
+1664	乾かす	かわかす	dry (st) を
+1665	新幹線	しんかんせん	Shinkansen, Bullet Train
+1666	マフラー	マフラー	scarf, muffler
+1667	素晴らしい	すばらしい	splendid, excellent
+1668	海岸	かいがん	coast, seashore
+1669	家庭	かてい	home, family
+1670	庭	にわ	garden, court
+1671	アクセサリー	アクセサリー	accessories, jewelry
+1672	桜	さくら	cherry tree, cherry blossom
+1673	咲く	さく	bloom, blossom
+1674	吹く	ふく	blow, play on a wind instrument
+1675	散歩	さんぽ	walk, stroll
+1676	あくび	あくび	yawn
+1677	植える	うえる	plant (a plant), embed
+1678	屋根	やね	roof
+1679	黒板	こくばん	blackboard
+1680	掲示板	けいじばん	notice board, bulletin board
+1681	からから	からから	thirsty, dry
+1682	草	くさ	grass, weed
+1683	葉	は	leaf
+1684	絵葉書	えはがき	picture postcard
+1685	はがき	はがき	postcard
+1686	ふらふら	ふらふら	dizzy, weak
+1687	吸う	すう	inhale, suck
+1688	普及	ふきゅう	spreading, becoming popular
+1689	胃	い	stomach
+1690	皿	さら	plate, counter for plates or servings
+1691	こぼす	こぼす	spill (st)
+1692	血	ち	blood
+1693	内容	ないよう	contents
+1694	背景	はいけい	background, scenery, setting
+1695	骨	ほね	bone, frame
+1696	ランチ	ランチ	lunch
+1697	滑る	すべる	slide, slip, flunk an examination
+1698	折れる	おれる	snap/break, be folded, give in (to)
+1699	折る	おる	break off, fold, bend
+1700	健康	けんこう	healthy
+1701	レシート	レシート	receipt
+1702	珍しい	めずらしい	unusual, rare, strange
+1703	撮る	とる	take (a picture), film (a video)
+1704	再び	ふたたび	again, a second time (somewhat formal)
+1705	再来年	さらいねん	the year after next
+1706	チョーク	チョーク	chalk
+1707	再来月	さらいげつ	the month after next
+1708	再来週	さらいしゅう	the week after next
+1709	放送	ほうそう	broadcasting
+1710	装置	そうち	equipment, device
+1711	ティッシュ	ティッシュ	tissue
+1712	仮名	かな	kana, Japanese syllabary
+1713	送り仮名	おくりがな	kana suffix
+1714	鏡	かがみ	mirror
+1715	悲しむ	かなしむ	feel sad, lament
+1716	ノック	ノック	knock
+1717	固い	かたい	firm, unchanging, unbreakable
+1718	美術館	びじゅつかん	art museum
+1719	美人	びじん	beautiful woman
+1720	美容院	びよういん	hair salon
+1721	よろしく	よろしく	properly, one's regards
+1722	博物館	はくぶつかん	museum
+1723	開催	かいさい	holding (of an event), opening
+1724	特徴	とくちょう	distinguishing characteristic
+1725	許す	ゆるす	forgive, permit
+1726	がらがら	がらがら	empty
+1727	免許証	めんきょしょう	license
+1728	教師	きょうし	teacher, instructor
+1729	教授	きょうじゅ	professor
+1730	伝える	つたえる	convey, tell (sb) that, let (sb) know
+1731	ぎらぎら	ぎらぎら	dazzling, glaring, blinding
+1732	鳥	とり	bird, poultry
+1733	鳴る	なる	sound, ring, thunder
+1734	鳴く	なく	make sound (animal); chirp, meow, etc.
+1735	声	こえ	voice, sound
+1736	そっち	そっち	there, that way (causal)
+1737	卵	たまご	egg
+1738	犬	いぬ	dog
+1739	馬	うま	horse
+1740	駐車場	ちゅうしゃじょう	parking area
+1741	ピンポン	ピンポン	table tennis, ping pong
+1742	騒ぐ	さわぐ	make a racket, mess around, make a fuss
+1743	刺す	さす	stab, prick, sting
+1744	刺身	さしみ	sashimi, sliced raw meat
+1745	激しい	はげしい	violent, intense
+1746	ぺこぺこ	ぺこぺこ	very hungry, starving
+1747	驚く	おどろく	be surprised, be startled
+1748	倒れる	たおれる	fall down, succumb (to)
+1749	倒す	たおす	knock down, overthrow, defeat
+1750	傾向	けいこう	tendency, inclination
+1751	ぺらぺら	ぺらぺら	fluently
+1752	柔道	じゅうどう	judo
+1753	柔らかい	やわらかい	soft
+1754	柔らか	やわらか	soft, tender, gentle
+1755	主張	しゅちょう	argument, case, one's point
+1756	レインコート	レインコート	raincoat
+1757	引っ張る	ひっぱる	pull, drag
+1758	突き当たる	つきあたる	come to the end of (street), run into (st)
+1759	突き当たり	つきあたり	end of a street
+1760	壁	かべ	wall, partition
+1761	アイス	アイス	popsicle, ice lolly
+1762	弾く	ひく	play (a stringed instrument)
+1763	丸い	まるい	round
+1764	丸	まる	circle, wholeness
+1765	攻撃	こうげき	attack, criticism
+1766	いつごろ	いつごろ	about when, about what time
+1767	絶対に	ぜったいに	absolutely, unconditionally
+1768	消防車	しょうぼうしゃ	fire truck
+1769	嫌	いや	dislike, have a dislike for
+1770	大嫌い	だいきらい	hate
+1771	ウィスキー	ウィスキー	whisky
+1772	大抵	たいてい	generally, mostly
+1773	大勢	おおぜい	many (people), a crowd
+1774	姿	すがた	figure, appearance
+1775	姿勢	しせい	posture, attitude
+1776	エアメール	エアメール	airmail
+1777	恐ろしい	おそろしい	terrible, frightening
+1778	怖い	こわい	scary
+1779	糸	いと	thread, yarn
+1780	孫	まご	grandchild
+1781	シャープペンシル	シャープペンシル	mechanical pencil
+1782	木綿	もめん	cotton
+1783	偉い	えらい	great, famous, eminent
+1784	爪	つめ	nail, claw
+1785	机	つくえ	desk
+1786	セロテープ	セロテープ	Scotch tape
+1787	棚	たな	shelf, rack
+1788	本棚	ほんだな	bookshelf
+1789	方針	ほうしん	course, policy
+1790	釣る	つる	to fish, to catch (a fish)
+1791	やけど	やけど	burn
+1792	お釣り	おつり	change
+1793	鍵	かぎ	key, lock
+1794	鍋	なべ	pan, pot
+1795	寿司	すし	sushi
+1796	アイスコーヒー	アイスコーヒー	iced coffee
+1797	泥棒	どろぼう	thief, crook
+1798	湯	ゆ	hot water, hot bath, bathhouse
+1799	沸く	わく	boil, be excited
+1800	沸かす	わかす	boil, excite
+1801	あっち	あっち	other side, over there (informal)
+1802	洗濯機	せんたくき	washing machine
+1803	洗濯	せんたく	laundering, washing
+1804	濡れる	ぬれる	get wet
+1805	喫茶店	きっさてん	coffee shop, tea house, café
+1806	あんなに	あんなに	like that
+1807	怠ける	なまける	be lazy (が), neglect (st) (を)
+1808	一生懸命	いっしょうけんめい	as hard as one can, with all one's might
+1809	休憩	きゅうけい	break (from work, study, etc.)
+1810	天井	てんじょう	ceiling
+1811	いたずら	いたずら	mischief, prank
+1812	納豆	なっとう	natto (fermented soybeans)
+1813	化粧	けしょう	makeup, put on makeup
+1814	畑	はたけ	field, farm, garden
+1815	炊く	たく	cook (by boiling)
+1816	ウェートレス	ウェートレス	waitress
+1817	自炊	じすい	cooking for oneself
+1818	灰皿	はいざら	ashtray
+1819	灰	はい	ashes
+1820	灰色	はいいろ	ash color, gray
+1821	おばさん	おばさん	aunt
+1822	西暦	せいれき	CE, AD (year)
+1823	毛	け	hair, wool
+1824	髪	かみ	hair, hairstyle
+1825	舌	した	tongue
+1826	くし	くし	comb
+1827	臭い	くさい	ill-smelling, stinking
+1828	匂い	におい	smell, odor
+1829	居る	いる	be present
+1830	履く	はく	put on (footwear, lower body clothing)
+1831	クリーニング	クリーニング	cleaning, laundry
+1832	戸	と	door (esp. Japanese style), shutter
+1833	扇風機	せんぷうき	electric fan
+1834	豚	ぶた	pig, pork
+1835	豚肉	ぶたにく	pork, hog meat
+1836	ごちそう	ごちそう	feast, treat
+1837	鶏	にわとり	chicken, hen
+1838	腕時計	うでどけい	wrist watch
+1839	お菓子	おかし	sweets, snacks
+1840	お辞儀	おじぎ	bow, bowing
+1841	ごちそうする	ごちそうする	treat
+1842	寝坊	ねぼう	oversleeping,&nbsp;late riser
+1843	旗	はた	flag, banner
+1844	鉛筆	えんぴつ	pencil
+1845	万年筆	まんねんひつ	fountain pen
+1846	こぼれる	こぼれる	(st) spills, overflows
+1847	箱	はこ	box, case
+1848	本箱	ほんばこ	bookcase
+1849	手袋	てぶくろ	gloves
+1850	袋	ふくろ	bag, sack
+1851	こんなに	こんなに	as this, so, such
+1852	財布	さいふ	purse, wallet
+1853	毛布	もうふ	blanket
+1854	布団	ふとん	futon, bedquilt
+1855	小包	こづつみ	parcel, package
+1856	ざあざあ	ざあざあ	(sound of pouring rain) heavily, pouring
+1857	包む	つつむ	wrap, pack
+1858	飾る	かざる	decorate, exhibit
+1859	手帳	てちょう	pocketbook, memo
+1860	電話帳	でんわちょう	telephone book
+1861	ジャガイモ	ジャガイモ	potato
+1862	牛乳	ぎゅうにゅう	milk
+1863	玄関	げんかん	entrance, doorway
+1864	眼鏡	めがね	glasses, judgment
+1865	眠い	ねむい	sleepy
+1866	ソファ	ソファ	sofa, sofa bed
+1867	眠る	ねむる	sleep
+1868	封筒	ふうとう	envelope
+1869	出かける	でかける	go out, be about to go out
+1870	かかる	かかる	hang, splash, take (timeなど) が
+1871	煙草	たばこ	tobacco, cigarette
+1872	掛け算	かけざん	multiplication
+1873	拍手	はくしゅ	applause, clapping
+1874	掃除	そうじ	cleaning
+1875	掃く	はく	sweep, brush
+1876	ちょうど	ちょうど	exactly, as if
+1877	掃除機	そうじき	vacuum cleaner
+1878	握る	にぎる	grasp, to press into shape (onigiri, sushi)
+1879	握手	あくしゅ	handshake, handshaking
+1880	迎える	むかえる	welcome, go to meet
+1881	ちょっと	ちょっと	just a moment, just a little, easily
+1882	お巡りさん	おまわりさん	policeman
+1883	いくつ	いくつ	how many, how old
+1884	幾ら	いくら	how much
+1885	冗談	じょうだん	joke
+1886	つく	つく	be on, switched on
+1887	穴	あな	hole, cavity
+1888	寂しい	さびしい	lonely, desolate, sad
+1889	丁寧	ていねい	polite, courteous, careful
+1890	かわいそう	かわいそう	poor, pitiable
+1891	てんぷら	てんぷら	tempura, Japanese deep-fried breaded food
+1892	怪我	けが	injury
+1893	我慢	がまん	patience, self-restraint
+1894	幼稚園	ようちえん	kindergarten
+1895	隠れる	かくれる	hide, disappear
+1896	とんとん	とんとん	tapping
+1897	日陰	ひかげ	the shade
+1898	随分	ずいぶん	extremely, considerably
+1899	頑張る	がんばる	persist, be tenacious
+1900	頃	ころ	when~, about~, time
+1901	人参	にんじん	carrot
+1902	この頃	このごろ	these days, recently
+1903	消防署	しょうぼうしょ	fire station
+1904	尋ねる	たずねる	inquire, search for
+1905	缶詰	かんづめ	canned goods
+1906	ぬるい	ぬるい	lukewarm
+1907	缶	かん	can, tin
+1908	腐る	くさる	rot, corrode
+1909	豆腐	とうふ	tofu
+1910	床	ゆか	floor
+1911	パーセント	パーセント	percent
+1912	床屋	とこや	barber, barbershop
+1913	畳	たたみ	tatami, mat
+1914	畳む	たたむ	fold up, shut (umbrella)
+1915	干す	ほす	dry (by airing out), air out
+1916	ひざ	ひざ	knee
+1917	帽子	ぼうし	hat
+1918	ぜひ	ぜひ	by all means, at any cost
+1919	敬語	けいご	honorific language, polite speech
+1920	尊敬	そんけい	respect, honor
+1921	ひじ	ひじ	elbow
+1922	敷く	しく	lay out, spread
+1923	雷	かみなり	thunder, lightning
+1924	零	れい	zero, naught
+1925	仕舞う	しまう	put away
+1926	ひも	ひも	laces, string, rope
+1927	踊る	おどる	dance
+1928	踊り	おどり	dance, dancing
+1929	踏む	ふむ	step on, tread on
+1930	踏切	ふみきり	railroad crossing
+1931	まく	まく	scatter (st), sow seeds
+1932	蹴る	ける	kick
+1933	食堂	しょくどう	dining hall, restaurant
+1934	猫	ねこ	cat, feline
+1935	文章	ぶんしょう	writing, prose
+1936	やかん	やかん	kettle
+1937	丈夫	じょうぶ	healthy, stout
+1938	また	また	again, also, or
+1939	お祖父さん	おじいさん	grandfather
+1940	お祖母さん	おばあさん	grandmother
+1941	ようこそ	ようこそ	welcome
+1942	祖父	そふ	grandfather
+1943	祖母	そぼ	grandmother
+1944	邪魔	じゃま	obstacle, interruption
+1945	風邪薬	かぜぐすり	remedy for a cold
+1946	ウェーター	ウェーター	waiter
+1947	風呂屋	ふろや	bathhouse, public bath
+1948	風呂	ふろ	bath
+1949	昭和	しょうわ	Showa era
+1950	紫	むらさき	purple
+1951	そんなに	そんなに	like that, so
+1952	紅茶	こうちゃ	black tea
+1953	梅雨	つゆ	rainy season
+1954	桃	もも	peach, peach tree
+1955	遭う	あう	encounter something (unexpected)
+1956	枕	まくら	pillow
+1957	嘘	うそ	lie
+1958	遠慮	えんりょ	reserve, hesitation, forethought
+1959	叱る	しかる	scold, tell off, reprimand
+1960	傘	かさ	umbrella, parasol
+1961	おじょうさん	おじょうさん	young lady, your daughter
+1962	年賀状	ねんがじょう	New Year's card
+1963	賑やか	にぎやか	lively, exciting
+1964	蚊	か	mosquito
+1965	拭く	ふく	wipe, dry
+1966	挨拶	あいさつ	greet, greeting
+1967	伴う	ともなう	accompany, go with
+1968	巻く	まく	roll (st) up, wind, wrap
+1969	靴	くつ	shoes, boots
+1970	靴下	くつした	socks, stockings
+1971	磨く	みがく	polish, grind
+1972	歯磨き	はみがき	toothpaste, brushing one's teeth
+1973	廊下	ろうか	hallway, corridor
+1974	瓶	びん	bottle, flask
+1975	褒める	ほめる	praise, commend
+1976	元旦	がんたん	New Year's Day
+1977	袖	そで	sleeve
+1978	長袖	ながそで	clothes with long sleeves
+1979	半袖	はんそで	short-sleeved shirt
+1980	馬鹿	ばか	fool, nonsense
+1981	凄い	すごい	wonderful, terrible
+1982	剃る	そる	shave
+1983	喧嘩	けんか	fight, quarrel, argument
+1984	叩く	たたく	tap, hit, play (drums)
+1985	噛む	かむ	bite, chew
+1986	味噌汁	みそしる	miso soup
+1987	姪	めい	niece
+1988	苺	いちご	strawberry
+1989	茄子	なす	eggplant
+1990	逢う	あう	meet (esp. sb of the opposite sex)
+1991	椅子	いす	chair
+1992	痩せる	やせる	lose weight, become thin
+1993	箸	はし	chopsticks
+1994	糊	のり	glue, (clothing) starch
+1995	醤油	しょうゆ	soy sauce
+1996	鋏	はさみ	scissors
+1997	鞄	かばん	bag, handbag, briefcase
+1998	顎	あご	jaw, chin
+1999	飴	あめ	candy, sweets
+2000	石鹸	せっけん	soap
+2459	差	さ	difference
+2870	失う	うしなう	lose, miss
+4066	外れる	はずれる	come off
+5182	測る	はかる	measure, gauge
+5314	含める	ふくめる	include
+5315	含む	ふくむ	contain, include
+5994	頂戴	ちょうだい	getting, receiving

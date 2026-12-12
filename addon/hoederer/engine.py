@@ -185,6 +185,39 @@ class Engine:
         cur = self._require_current(cid, "contract")
         return self._grade(cur, rating)
 
+    # story support ---------------------------------------------------------------
+
+    def known_words(self, words) -> list[str]:
+        """Which of these deck words the player knows: card in review with an interval of 3+ days."""
+        wanted = {w for w in words if w}
+        if not wanted:
+            return []
+        ids = self.col.find_cards(f"{self.deck_search()} -is:suspended prop:ivl>=3")
+        if not ids:
+            return []
+        rows = self.col.db.all(
+            f"select n.mid, n.flds from cards c join notes n on c.nid = n.id where c.id in {ids2str(ids)} and c.type = 2"
+        )
+        word_index: dict[int, int | None] = {}
+        known: set[str] = set()
+        for mid, flds in rows:
+            if mid not in word_index:
+                nt = self.col.models.get(mid)
+                names = [f["name"] for f in nt["flds"]] if nt else []
+                _, mapping = fieldmap.detect(names)
+                overrides = self.state.settings.get("field_overrides", {}).get(nt["name"] if nt else "", {})
+                field = overrides.get("word") or mapping.get("word")
+                word_index[mid] = names.index(field) if field in names else None
+            idx = word_index[mid]
+            if idx is None:
+                continue
+            parts = flds.split("\x1f")
+            if idx < len(parts):
+                word = text.plain(parts[idx]).strip()
+                if word in wanted:
+                    known.add(word)
+        return sorted(known)
+
     # Siege (backlog triage) ------------------------------------------------------
 
     def siege_pool(self) -> list[int]:
