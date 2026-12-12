@@ -79,7 +79,7 @@ button { font: inherit; color: inherit; }
 .icon-btn:hover { color: var(--ink); border-color: var(--ember); }
 
 /* ---------- screens ---------- */
-.screen { flex: 1; overflow: auto; padding: 28px 36px 18px; outline: none; display: flex; justify-content: center; align-items: flex-start; }
+.screen { position: relative; z-index: 1; flex: 1; overflow: auto; padding: 28px 36px 18px; outline: none; display: flex; justify-content: center; align-items: flex-start; }
 .screen > * { animation: rise .45s var(--ease) both; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
@@ -248,6 +248,22 @@ button { font: inherit; color: inherit; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast .who { color: var(--ember-2); font-size: 13px; letter-spacing: .24em; text-transform: uppercase; display: block; margin-bottom: 2px; }
 .toast .said { font-family: var(--font-story); font-size: 21px; }
+
+/* ---------- clarity (camp screen only; set by unease.js) ---------- */
+.app { transition: filter 1.2s ease; }
+.cl-1 .app { filter: saturate(.8) brightness(.97); }
+.cl-1 .glow { opacity: .55; }
+.cl-2 .app { filter: saturate(.62) contrast(1.06) brightness(.93); }
+.cl-2 .glow { opacity: .3; }
+.cl-2 .vignette { box-shadow: inset 0 0 240px 90px rgba(0,0,0,.86); animation: close-in 9s ease-in-out infinite; }
+.cl-3 .app { filter: saturate(.45) contrast(1.1) brightness(.88); }
+.cl-3 .glow { opacity: .12; }
+.cl-3 .vignette { box-shadow: inset 0 0 300px 140px rgba(0,0,0,.92); animation: close-in 6s ease-in-out infinite; }
+@keyframes close-in { 50% { box-shadow: inset 0 0 340px 170px rgba(0,0,0,.95); } }
+.portrait.twitch .portrait-frame, .portrait.twitch .placeholder { transform: translate(2px, -1px) skewX(-1.5deg) !important; filter: contrast(1.4); }
+.watcher { position: absolute; z-index: 0; bottom: -4vh; right: 1vw; height: 82vh; width: auto; color: #d9cfc1; opacity: 0; filter: blur(2.2px); pointer-events: none; transition: opacity .7s ease; }
+.watcher.left { right: auto; left: 1vw; transform: scaleX(-1); }
+.watcher.show { opacity: .2; }
 
 /* ---------- quick mode / reduced motion ---------- */
 .quick *, .quick *::before, .quick *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }

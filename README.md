@@ -1,6 +1,6 @@
 # A Spared Life — Hoederer's camp
 
-An Anki add-on game for learning Japanese vocabulary. Your reviews are the war: you type each word's reading, the game checks it, and Anki's own scheduler (FSRS) decides when words come back. Set in a Sarkaz mercenary camp, with Hoederer as your commander.
+An Anki add-on game for learning Japanese vocabulary, set in a Sarkaz mercenary camp through a starving winter, with Hoederer as your commander. You type each word's reading, the game checks it, and Anki's own scheduler (FSRS) decides when words come back. Studying is your watch: it keeps your mind lived-in and makes you fit for the war.
 
 Personal fan project. Not affiliated with Hypergryph or Arknights. No official art is included.
 
@@ -19,6 +19,7 @@ Requires Anki 26.09 or newer. Tested against Anki 26.09.3 with a Core 2000 deck.
 - New words open as a dossier first; kana-only words are tested with the clozed example sentence.
 - Typo prompt for one-character slips, "my reading is also valid" (logged), undo (Ctrl+Z), edit/bury/suspend/flag from inside the game, word and sentence audio.
 - The ledger (your stats), supplies, momentum, settings, synthesized sound effects, ember atmosphere.
+- Clarity: follows how regularly you study. Horror effects can be set to Full, Reduced or Off.
 
 ## Portrait
 

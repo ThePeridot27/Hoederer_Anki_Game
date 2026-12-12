@@ -260,3 +260,40 @@ def test_portrait_settings_clamped(tmp_path):
     with pytest.raises(ValueError):
         state.set_setting("portrait_backdrop", "neon")
     assert state.data["player"]["name"] == "Luke"
+
+
+def _play(state, day, n=1, completed=False):
+    for _ in range(n):
+        state.record_answer(day, rating="good", reading_right=True, typo=False, override=False, time_ms=1000, momentum=0)
+    if completed:
+        state.day(day)["contract_completed"] = True
+
+
+def test_clarity_follows_regularity(tmp_path):
+    state = GameState(str(tmp_path))
+    assert state.clarity(100)["tier"] == 0  # never played: clear
+    _play(state, 100, completed=True)
+    assert state.clarity(101)["value"] == 100  # played yesterday
+    assert state.clarity(102)["value"] == 85   # one day missed: still clear
+    assert state.clarity(103)["tier"] == 1     # two missed
+    assert state.clarity(104)["tier"] == 1     # three missed (55)
+    assert state.clarity(105)["tier"] == 2     # four missed (40)
+    assert state.clarity(106)["tier"] == 3     # five missed (25)
+    # coming back after five missed days: a few cards help a little, a finished day restores most
+    _play(state, 106, n=5)
+    assert state.clarity(106)["value"] == 35
+    _play(state, 106, n=20)
+    assert state.clarity(106)["value"] == 75
+    state.day(106)["contract_completed"] = True
+    assert state.clarity(106)["value"] == 92 and state.clarity(106)["tier"] == 0
+    # the Siege share counts as a finished day
+    _play(state, 112, n=1)
+    assert state.clarity(112, share_done=True)["value"] == 92
+
+
+def test_horror_setting_validated(tmp_path):
+    state = GameState(str(tmp_path))
+    assert state.settings["horror_effects"] == "full"
+    state.set_setting("horror_effects", "reduced")
+    with pytest.raises(ValueError):
+        state.set_setting("horror_effects", "max")

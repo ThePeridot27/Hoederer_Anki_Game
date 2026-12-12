@@ -21,7 +21,7 @@ from .state import GameState
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.1.1 (M1)"
+VERSION = "0.2.0 (M1)"
 
 
 def addon_dir_name() -> str:
@@ -62,6 +62,7 @@ class GameWindow(QDialog):
                 base + "js/checker.js",
                 base + "js/sfx.js",
                 base + "js/embers.js",
+                base + "js/unease.js",
                 base + "js/app.js",
             ],
             context=self,
@@ -114,9 +115,12 @@ class GameWindow(QDialog):
     def cmd_camp(self) -> dict[str, Any]:
         today = self.engine.today()
         last = self.state.data.get("last_day_played")
-        returning = last is not None and today - last >= 2
         phase = self.state.data["phase"]
         siege = self.engine.siege_status()
+        share_done = phase == "siege" and siege["started"] and siege["today"] >= siege["cap"]
+        clarity = self.state.clarity(today, share_done=share_done)
+        away = today - last - 1 if last is not None and last < today else 0
+        returning_key = "returning_long" if away >= 3 else "returning" if away >= 1 else None
         portrait = portrait_file(USER_FILES)
         if phase == "siege":
             if not siege["started"]:
@@ -124,11 +128,14 @@ class GameWindow(QDialog):
             elif siege["today"] >= siege["cap"]:
                 line = self.lines.pick("siege_capped")
             else:
-                line = self.lines.pick("returning") if returning else self.lines.pick("siege_briefing", remaining=siege["remaining"], cap=siege["cap"])
+                line = self.lines.pick(returning_key) if returning_key else self.lines.pick("siege_briefing", remaining=siege["remaining"], cap=siege["cap"])
         else:
             counts = self.engine.contract_counts()
             total = sum(counts.values())
-            line = self.lines.pick("contract_briefing", total=total, **counts) if total else self.lines.pick("contract_empty")
+            if returning_key:
+                line = self.lines.pick(returning_key)
+            else:
+                line = self.lines.pick("contract_briefing", total=total, **counts) if total else self.lines.pick("contract_empty")
         return {
             "phase": phase,
             "deck": self.engine.deck_name(),
@@ -144,6 +151,7 @@ class GameWindow(QDialog):
             "line": line,
             "portrait": f"/_addons/{addon_dir_name()}/user_files/portraits/{portrait}" if portrait else None,
             "ledger": self.engine.ledger(14),
+            "clarity": clarity,
         }
 
     def cmd_settings_set(self, key: str, value: Any) -> dict[str, Any]:

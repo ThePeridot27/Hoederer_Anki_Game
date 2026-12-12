@@ -29,6 +29,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "portrait_zoom": 1.0,
     "portrait_focus_y": 15,
     "portrait_backdrop": "dark",  # dark | parchment
+    "horror_effects": "full",  # full | reduced | off
 }
 
 DEFAULT_STATE: dict[str, Any] = {
@@ -40,6 +41,7 @@ DEFAULT_STATE: dict[str, Any] = {
     "player": {"name": "Luke"},
     "supplies": 0,
     "last_day_played": None,
+    "prev_day_played": None,  # the play day before last_day_played (for clarity)
     "days": {},  # anki day number (str) -> day ledger
     "totals": {
         "answered": 0,
@@ -175,6 +177,8 @@ class GameState:
             value = max(0, min(100, int(float(value))))
         if key == "portrait_backdrop" and value not in ("dark", "parchment"):
             raise ValueError("Unknown backdrop")
+        if key == "horror_effects" and value not in ("full", "reduced", "off"):
+            raise ValueError("Unknown horror setting")
         self.settings[key] = value
         self.save()
 
@@ -218,6 +222,8 @@ class GameState:
             self.data["siege"]["kept" if siege_outcome == "keep" else "lost"] += 1
         day["best_momentum"] = max(day["best_momentum"], momentum)
         totals["best_momentum"] = max(totals["best_momentum"], momentum)
+        if self.data.get("last_day_played") != day_number:
+            self.data["prev_day_played"] = self.data.get("last_day_played")
         self.data["last_day_played"] = day_number
         self._undo_stack.append(delta)
         del self._undo_stack[:-50]
@@ -247,6 +253,35 @@ class GameState:
         day["supplies_earned"] += amount
         self.data["supplies"] += amount
         self.save()
+
+    def clarity(self, today: int, share_done: bool = False) -> dict:
+        """Luke's clarity (0-100) from how regularly the player studies.
+
+        Drops 15 per missed day; a finished day's work brings it back to 92 or
+        more, a solid partial session to 75 or more. Tier 0 = clear, 3 = worst.
+        Volume does not matter, regularity does.
+        """
+        last = self.data.get("last_day_played")
+        prev = self.data.get("prev_day_played")
+        if last is None:
+            return {"value": 100, "tier": 0, "missed": 0}
+        if last == today:
+            missed = today - prev - 1 if prev is not None else 0
+        else:
+            missed = today - last - 1
+        missed = max(0, missed)
+        value = 100 - 15 * missed
+        if last == today:
+            day = self.day(today)
+            if share_done or day["contract_completed"]:
+                value = max(value, 92)
+            elif day["answered"] >= 20:
+                value = max(value, 75)
+            else:
+                value += 10
+        value = max(0, min(100, value))
+        tier = 0 if value >= 80 else 1 if value >= 55 else 2 if value >= 35 else 3
+        return {"value": value, "tier": tier, "missed": missed}
 
     def add_alt_reading(self, note_id: int, reading: str) -> None:
         bucket = self.data["alt_readings"].setdefault(str(note_id), [])
