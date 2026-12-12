@@ -3,7 +3,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.5.0"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.5.1"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -280,7 +280,7 @@
       '<div class="plan-row"><span class="plan-k">Reviews</span><div class="plan-chips">' + revRow + "</div></div>" +
       '<p class="muted small">These are Anki\'s own <b>Today only</b> limits for this deck, the same setting as Deck options → Daily limits → Today only. Tomorrow the usual limits come back by themselves. Edit → Undo in Anki reverses a change.</p>' +
       '<h3 class="cz-h">Today\'s goal</h3><div class="plan-row"><span class="plan-k">Goal</span><div class="plan-chips">' + goalRow + "</div></div>" +
-      '<p class="muted small">Supplies come by the crate: every 10 cards you answer pays 10, whether you mark them Again or Good. Reaching the goal pays 10 more and counts as a full day for Clarity. Stopping halfway loses nothing: today\'s count is saved, even if you close Anki.</p>' +
+      '<p class="muted small">Supplies come by the crate: every 10 cards you answer pays 10, whether you mark them Again or Good. Reaching the goal, or emptying the shelf if that comes first, pays 10 more and counts as a full day for Clarity. Stopping halfway loses nothing: today\'s count is saved, even if you close Anki.</p>' +
       '<h3 class="cz-h">Answers</h3><div class="plan-row"><span class="plan-k">Style</span><div class="plan-chips">' + styleRow + "</div></div>" +
       '<p class="muted small">Reveal: think of the answer, reveal, mark it. Type short answers: one-word answers are typed and checked. Write everything: long answers are written out first, then compared.</p>' +
       '<div class="row">' + btn("Done", "Esc", "primary", "close-overlay") + "</div></section>", function () {});

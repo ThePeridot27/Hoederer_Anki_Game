@@ -23,7 +23,7 @@ from .story import StoryBook
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.5.0 (M0 + Act I)"
+VERSION = "0.5.1 (M0 + Act I)"
 
 
 def addon_dir_name() -> str:
@@ -340,9 +340,9 @@ class GameWindow(QDialog):
         if res["done"]:
             bonus = 0
             if not res.get("later"):
-                # the shelf is clear for today: that reaches the "clear the shelf" goal
-                if int(self.state.settings.get("studies_goal", 0)) == 0:
-                    bonus = self.state.complete_studies_goal(today)
+                # the shelf is clear for today: that reaches today's goal, whatever it is
+                # (a number goal larger than the shelf can't be reached any other way)
+                bonus = self.state.complete_studies_goal(today)
             sitting = self._studies_session
             self._studies_session = 0
             res["bonus"] = bonus

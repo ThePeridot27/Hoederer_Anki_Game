@@ -141,7 +141,7 @@ def run():
         js(key % ("Escape", "false", "false")); wait(500); grab("g_pause.png")
         js(key % ("Escape", "false", "false")); wait(300)
         def set_studies():
-            win.state.settings["studies_deck"] = "Psychology"; win.state.save()
+            win.state.settings["studies_deck"] = "Psychology"; win.state.settings["studies_goal"] = 30; win.state.save()
         py(set_studies)
         js("""window.__st = null; (async function(){ var r = await Bridge.call('studies.next'); var n = 0, checks = {};
               while (!r.done && n < 40) { checks[r.card.check] = 1; await Bridge.call('studies.answer', {cid: r.card.cid, rating: 'good', meta: {}}); n++; r = await Bridge.call('studies.next'); }
