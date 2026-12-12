@@ -50,23 +50,46 @@
       line: mode === "unstarted" ? "" : mode === "capped" ? pick("siege_capped") : mode === "campaign" ? "Your watch. 169 words today, 20 of them new. Start." : "Wall's still standing. Get to work.",
       portrait: params.get("portrait") ? "test_portrait.png" : null, ledger: ledger(),
       clarity: { value: 100, tier: Number(params.get("clarity") || 0), missed: 0 },
-      studies: params.get("studies") === "0" ? { deck: null, counts: null } : { deck: "Psychology", counts: { new: 5, learning: 2, review: 31 } },
+      studies: studiesInfo(),
       portraits: PORTRAITS, player: PLAYER, stage: 1, story: storyPayload(),
     };
   }
+  function part(field, role, html, auto) { return { field: field, role: role, html: html, auto: auto !== false }; }
   var studyCards = [
-    { cid: 9001, nid: 9001, mode: "studies", kind: "review", leech: false, lapses: 0, flag: 0, card_type: "basic", check: "self",
+    { cid: 9010, nid: 9010, mode: "studies", kind: "new", leech: false, lapses: 0, flag: 0, card_type: "basic", check: "self", note_type: "Psiho vprašanja",
+      prompt_parts: [part("Tema", "label", "03 Teorije razvoja in temeljni pojmi"), part("Pomembnost", "badge", "★★★"),
+        part("Vprašanje", "question", "Pojasni razliko med asimilacijo in akomodacijo pri Piagetu ter navedi primer za vsako.")],
+      prompt: "03 Teorije razvoja<br>★★★<br>Pojasni razliko …",
+      answer: "<ul><li><b>Asimilacija</b>: novo izkušnjo vključimo v obstoječo shemo, ne da bi shemo spreminjali. Otrok, ki pozna psa, vse štirinožce imenuje »kuža«. Pomembno: shema ostane enaka, spremeni se razlaga izkušnje.</li>" +
+        "<li><b>Akomodacija</b>: obstoječo shemo spremenimo ali ustvarimo novo, ker izkušnja vanjo ne paše. Otrok opazi, da mačka mijavka in ni kuža, zato ustvari novo kategorijo.</li>" +
+        "<li><b>Ravnotežje (ekvilibracija)</b>: proces, ki uravnava obe; neravnotežje sproži učenje, ko stare sheme ne zadoščajo. Piaget ga razume kot gonilo kognitivnega razvoja skozi stadije.</li>" +
+        "<li><b>Primer v praksi</b>: učenec v šoli najprej poskusi novo nalogo rešiti po starem postopku (asimilacija); ko to ne uspe, prilagodi postopek (akomodacija).</li>" +
+        "<li><b>Kritika</b>: Piaget je podcenjeval sposobnosti mlajših otrok in vpliv kulture (Vigotski).</li></ul>",
+      extra: "", extra_parts: [{ field: "Vir", html: "Marjanovič Umek in Zupančič, Razvojna psihologija (2004), str. 41–47" }],
+      answers: [], alt_answers: [], prompt_audio: [], answer_audio: [], deck: "Psihologija::Razvojna" },
+    { cid: 9001, nid: 9001, mode: "studies", kind: "review", leech: false, lapses: 0, flag: 0, card_type: "basic", check: "self", note_type: "Basic",
+      prompt_parts: [part("Front", "question", "What is the fundamental attribution error?")],
       prompt: "What is the fundamental attribution error?",
       answer: "<ul><li>Overestimating <b>dispositional</b> (personality) causes</li><li>and underestimating situational causes</li></ul>when explaining <i>other people's</i> behaviour.",
-      extra: "Also called correspondence bias. Weaker in collectivist cultures.", answers: [], alt_answers: [], prompt_audio: [], answer_audio: [], deck: "Psychology::Social" },
-    { cid: 9002, nid: 9002, mode: "studies", kind: "review", leech: false, lapses: 1, flag: 0, card_type: "cloze", check: "typed",
+      extra: "Also called correspondence bias. Weaker in collectivist cultures.", extra_parts: [{ field: "Notes", html: "Also called correspondence bias. Weaker in collectivist cultures." }],
+      answers: [], alt_answers: [], prompt_audio: [], answer_audio: [], deck: "Psychology::Social" },
+    { cid: 9002, nid: 9002, mode: "studies", kind: "review", leech: false, lapses: 1, flag: 0, card_type: "cloze", check: "typed", note_type: "Cloze",
+      prompt_parts: [part("Text", "question", '<span class="cloze-gap">[…]</span> pairs a neutral stimulus with an unconditioned stimulus until the neutral stimulus alone triggers the response.')],
       prompt: '<span class="cloze-gap">[…]</span> pairs a neutral stimulus with an unconditioned stimulus until the neutral stimulus alone triggers the response.',
       answer: '<span class="cloze-ans">Classical conditioning</span> pairs a neutral stimulus with an unconditioned stimulus until the neutral stimulus alone triggers the response.',
-      extra: "Pavlov", answers: ["Classical conditioning"], alt_answers: [], prompt_audio: [], answer_audio: [], deck: "Psychology::Learning" },
-    { cid: 9003, nid: 9003, mode: "studies", kind: "new", leech: false, lapses: 0, flag: 0, card_type: "basic", check: "typed",
-      prompt: "Who proposed the hierarchy of needs?", answer: "Abraham Maslow", extra: "", answers: ["Abraham Maslow", "Maslow"],
+      extra: "Pavlov", extra_parts: [{ field: "Extra", html: "Pavlov" }], answers: ["Classical conditioning"], alt_answers: [], prompt_audio: [], answer_audio: [], deck: "Psychology::Learning" },
+    { cid: 9003, nid: 9003, mode: "studies", kind: "new", leech: false, lapses: 0, flag: 0, card_type: "basic", check: "typed", note_type: "Basic",
+      prompt_parts: [part("Front", "question", "Who proposed the hierarchy of needs?")],
+      prompt: "Who proposed the hierarchy of needs?", answer: "Abraham Maslow", extra: "", extra_parts: [], answers: ["Abraham Maslow", "Maslow"],
       alt_answers: [], prompt_audio: [], answer_audio: [], deck: "Psychology::Motivation" },
   ];
+  var STUD = { answered: Number(params.get("sanswered") || 15), crates: 1, goal: 0, completed: false };
+  var LIM = { new_today: null, review_today: null, new_usual: 9999, review_usual: 9999, preset: "Psiho izpit" };
+  function today() { return { answered: STUD.answered, crates: Math.floor(STUD.answered / 10), to_next_crate: 10 - STUD.answered % 10, crate_size: 10, crate_pay: 10, goal: Number(S.settings.studies_goal || 0), goal_bonus: 10, completed: STUD.completed }; }
+  function studiesInfo() {
+    return params.get("studies") === "0" ? { deck: null, counts: null } :
+      { deck: "Psihologija", counts: { new: LIM.new_today != null ? Math.min(252, LIM.new_today) : 252, learning: 3, review: 20 }, today: today(), limits: LIM, commit: S.settings.studies_commit || "think" };
+  }
   var sidx = 0, studiesDone = 0;
   window.__mockBoot = function () { return Object.assign({ version: params.get("pyversion") || D.version || "preview" }, camp()); };
   window.__mockBridge = function (cmd, a) {
@@ -87,12 +110,25 @@
         return { leech: false, reset: a.outcome === "lost" };
       case "contract.answer": idx++; return { leech: false };
       case "studies.next":
-        if (sidx >= studyCards.length) { var n = studiesDone; studiesDone = 0; return { done: true, counts: { new: 0, learning: 0, review: 0 }, later: 0, bonus: n ? n + 10 : 0, cards: n, line: n ? "Good. Put the books back where you found them." : "Nothing left on the shelf for today." }; }
-        return { done: false, card: studyCards[sidx], counts: { new: 5, learning: 2, review: 31 - sidx } };
-      case "studies.answer": sidx++; studiesDone++; return { leech: false };
-      case "undo": idx = Math.max(0, idx - 1); return { undone: "Answer Card" };
+        if (sidx >= studyCards.length) { var n = studiesDone; studiesDone = 0; return { done: true, counts: { new: 0, learning: 0, review: 0 }, later: 0, bonus: n ? 10 : 0, cards: n, today: today(), line: n ? "Good. Put the books back where you found them." : "Nothing left on the shelf for today." }; }
+        return { done: false, card: studyCards[sidx], counts: { new: 252, learning: 3, review: 20 - sidx }, today: today() };
+      case "studies.answer":
+        sidx++; studiesDone++; STUD.answered++;
+        var paid = STUD.answered % 10 === 0 ? 10 : 0;
+        return { leech: false, paid: paid, crate: !!paid, goal: false, today: today() };
+      case "studies.plan":
+        if (a.goal != null) S.settings.studies_goal = a.goal;
+        if (a.commit) S.settings.studies_commit = a.commit;
+        if (a.new != null) LIM.new_today = a.new === "usual" ? null : a.new;
+        if (a.review != null) LIM.review_today = a.review === "usual" ? null : a.review;
+        return { studies: studiesInfo(), settings: S.settings };
+      case "studies.layout":
+        var cur = studyCards[sidx];
+        cur.prompt_parts.forEach(function (p) { if (p.field === a.field) { if (a.role === "auto") { p.auto = true; } else { p.role = a.role; p.auto = false; } } });
+        return { card: cur };
+      case "undo": idx = Math.max(0, idx - 1); return { undone: "Answer Card", refund: 0, today: today() };
       case "settings.set": S.settings[a.key] = a.value; return { settings: S.settings };
-      case "fell_back": return { line: pick("fell_back") };
+      case "fell_back": return { line: pick("fell_back"), today: today() };
       case "card.flag": return { flag: 1 };
       case "card.refresh": return { card: cards[idx] };
       case "story.load": return { story: ST.story, scenes: ST.scenes, vars: ST.vars };

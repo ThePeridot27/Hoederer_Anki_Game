@@ -32,6 +32,14 @@ MODEL_CLOZE = 1
 SIEGE_UNDO_NAME = "Siege: ground lost"
 CARD_KINDS = {0: "new", 1: "learning", 2: "review", 3: "relearning"}
 
+# Studies cards often put a topic and an importance rating on the front next to the
+# question. These decide which front field is the question (big), which are labels
+# (small, above it) and which are badges (stars). The player can override per note type.
+STAR_RE = re.compile(r"^[\s★☆✪✭✮⭐✶✷✸✹*!·•+]+$|^\s*\d+\s*/\s*\d+\s*$|^\s*[1-5]\s*$")
+LABEL_NAME_RE = re.compile(r"categ|kategor|tema|topic|chapter|poglav|sklop|section|lecture|predavan|^vir|source|subject|predmet|unit|modul|week|teden|deck|naslov|title|podro", re.I)
+QUESTION_NAME_RE = re.compile(r"question|vpra|front|spredaj|prednj|prompt|^term|pojem|izraz|naloga", re.I)
+NUMBERED_RE = re.compile(r"^\s*\d{1,3}(\.\d+)*[\s.)_:-]")
+
 
 class GameError(Exception):
     pass
@@ -43,6 +51,7 @@ class Engine:
         self.state = state
         self._current: dict[str, Any] | None = None
         self._last_undo_step: int | None = None
+        self._field_stats: dict[tuple[int, int], tuple[float, int]] = {}
 
     # deck ------------------------------------------------------------------
 
@@ -355,6 +364,105 @@ class Engine:
         self._current = {"cid": card.id, "card": card, "states": top.states, "mode": "studies"}
         return {"done": False, "counts": counts, "card": self.studies_payload(card)}
 
+    # today's limits (Anki's own "Today only" deck limits) ---------------------------
+
+    def deck_limits(self, name: str) -> dict[str, Any]:
+        did = self.col.decks.id_for_name(name)
+        if not did:
+            raise GameError("That deck no longer exists.")
+        deck = self.col.decks.get(did)
+        conf = self.col.decks.config_dict_for_deck_id(did)
+        today = self.col.sched.today
+
+        def today_only(key: str) -> int | None:
+            value = deck.get(key)
+            return value["limit"] if isinstance(value, dict) and value.get("today") == today else None
+
+        return {
+            "new_today": today_only("newLimitToday"),
+            "review_today": today_only("reviewLimitToday"),
+            "new_usual": deck.get("newLimit") if deck.get("newLimit") is not None else conf["new"]["perDay"],
+            "review_usual": deck.get("reviewLimit") if deck.get("reviewLimit") is not None else conf["rev"]["perDay"],
+            "preset": conf.get("name", ""),
+        }
+
+    def set_today_limits(self, name: str, new: Any = None, review: Any = None) -> dict[str, Any]:
+        """Set or clear Anki's "Today only" limits for a deck (the same setting as Deck options >
+        Daily limits > Today only). An int sets it, "usual" clears it, None leaves it. Undoable
+        in Anki as "Update Deck"; tomorrow the deck's usual limits apply again by themselves."""
+        did = self.col.decks.id_for_name(name)
+        if not did:
+            raise GameError("That deck no longer exists.")
+        deck = self.col.decks.get(did)
+        today = self.col.sched.today
+        changed = False
+        for key, value in (("newLimitToday", new), ("reviewLimitToday", review)):
+            if value is None:
+                continue
+            if value == "usual":
+                deck[key] = None
+            else:
+                try:
+                    limit = int(value)
+                except (TypeError, ValueError) as err:
+                    raise GameError("Limits must be whole numbers.") from err
+                deck[key] = {"limit": max(0, min(9999, limit)), "today": today}
+            changed = True
+        if changed:
+            self.col.decks.update_dict(deck)
+            self._last_undo_step = None  # the game's undo must not reach past this change
+        return self.deck_limits(name)
+
+    # studies: which front field is what -------------------------------------------
+
+    def _distinct_ratio(self, mid: int, index: int) -> tuple[float, int]:
+        """Share of distinct values in a field across this note type (topics repeat; questions don't)."""
+        key = (mid, index)
+        if key not in self._field_stats:
+            values = []
+            for flds in self.col.db.list("select flds from notes where mid = ? limit 3000", mid):
+                parts = flds.split("\x1f")
+                if index < len(parts):
+                    value = text.plain(parts[index]).strip()
+                    if value:
+                        values.append(value)
+            self._field_stats[key] = (len(set(values)) / len(values) if values else 1.0, len(values))
+        return self._field_stats[key]
+
+    def prompt_parts(self, nt: dict, field_html: dict[str, str]) -> list[dict[str, Any]]:
+        """Front fields in template order, each with a role: question, label, badge or hide."""
+        names = [f["name"] for f in nt["flds"]]
+        overrides = self.state.settings.get("studies_layout", {}).get(nt["name"], {})
+        parts = []
+        for name, raw in field_html.items():
+            plain = text.plain(raw).strip()
+            has_media = "<img" in raw.lower()
+            if not plain and not has_media:
+                continue
+            role = overrides.get(name)
+            auto = None
+            if role is None:
+                if STAR_RE.match(plain):
+                    auto = "badge"
+                elif name in names:
+                    ratio, count = self._distinct_ratio(nt["id"], names.index(name))
+                    if count >= 8 and ratio < 0.35 and not has_media:
+                        auto = "label"
+                if auto is None and QUESTION_NAME_RE.search(name):
+                    auto = "question"
+                elif auto is None and LABEL_NAME_RE.search(name):
+                    auto = "label"
+            parts.append({"field": name, "raw": raw, "plain": plain, "role": role or auto, "auto": role is None, "media": has_media})
+        if parts and not any(p["role"] == "question" for p in parts):
+            pool = [p for p in parts if p["role"] is None] or [p for p in parts if p["auto"] and p["role"] == "label"]
+            if pool:
+                best = max(pool, key=lambda p: ("?" in p["plain"], p["media"], not NUMBERED_RE.match(p["plain"]), len(p["plain"])))
+                best["role"] = "question"
+        for p in parts:
+            if p["role"] is None:
+                p["role"] = "label" if len(p["plain"]) <= 140 and not p["media"] else "question"
+        return [{"field": p["field"], "role": p["role"], "auto": p["auto"], "html": p["raw"]} for p in parts]
+
     def studies_answer(self, cid: int, rating: str) -> dict[str, Any]:
         cur = self._require_current(cid, "studies")
         return self._grade(cur, rating)
@@ -398,7 +506,14 @@ class Engine:
 
             prompt = CLOZE_RE.sub(gap, source)
             answer = CLOZE_RE.sub(reveal, source)
-            extra = "<br>".join(text.sanitize_rich(fields[f]) for f in a_fields if f != text_field and fields[f].strip())
+            front = {f: (prompt if f == text_field else text.sanitize_rich(fields[f])) for f in q_fields}
+            front.setdefault(text_field, prompt)
+            parts = self.prompt_parts(nt, front)
+            for part in parts:
+                if part["field"] == text_field:
+                    part["role"] = "question"  # the cloze sentence is always the question
+            extra_fields = [f for f in a_fields if f != text_field]
+            extra = "<br>".join(text.sanitize_rich(fields[f]) for f in extra_fields if fields[f].strip())
             sounds_q = text.sounds(fields[text_field])
             sounds_a = [s for f in a_fields for s in text.sounds(fields[f])]
             plain_answers = [text.plain(a) for a in answers]
@@ -410,10 +525,12 @@ class Engine:
             a_fields = [f for f in self.template_fields(tmpl["afmt"]) if f in fields and f not in q_fields]
             if not a_fields:
                 a_fields = [n for n in names if n not in q_fields][:1]
-            prompt = "<br>".join(text.sanitize_rich(fields[f]) for f in q_fields if fields[f].strip())
+            parts = self.prompt_parts(nt, {f: text.sanitize_rich(fields[f]) for f in q_fields})
+            prompt = "<br>".join(p["html"] for p in parts if p["role"] != "hide")
             main = a_fields[0] if a_fields else ""
             answer = text.sanitize_rich(fields.get(main, ""))
-            extra = "<br>".join(text.sanitize_rich(fields[f]) for f in a_fields[1:] if fields[f].strip())
+            extra_fields = a_fields[1:]
+            extra = "<br>".join(text.sanitize_rich(fields[f]) for f in extra_fields if fields[f].strip())
             sounds_q = [s for f in q_fields for s in text.sounds(fields[f])]
             sounds_a = [s for f in a_fields for s in text.sounds(fields[f])]
             plain_answers = [text.plain(fields.get(main, ""))]
@@ -430,8 +547,11 @@ class Engine:
             "card_type": kind_of_card,
             "check": "typed" if short else "self",
             "prompt": prompt,
+            "prompt_parts": parts,
+            "note_type": nt["name"],
             "answer": answer,
             "extra": extra,
+            "extra_parts": [{"field": f, "html": text.sanitize_rich(fields[f])} for f in extra_fields if fields[f].strip()],
             "answers": text.split_alternatives(plain_answers[0]) if short else [],
             "alt_answers": self.state.alt_readings(card.id),
             "prompt_audio": sounds_q,

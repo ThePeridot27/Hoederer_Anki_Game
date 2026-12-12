@@ -145,7 +145,10 @@ def run():
         py(set_studies)
         js("""window.__st = null; (async function(){ var r = await Bridge.call('studies.next'); var n = 0, checks = {};
               while (!r.done && n < 40) { checks[r.card.check] = 1; await Bridge.call('studies.answer', {cid: r.card.cid, rating: 'good', meta: {}}); n++; r = await Bridge.call('studies.next'); }
-              window.__st = {answered: n, bonus: r.bonus, checks: Object.keys(checks).sort().join(',')}; })().catch(function(e){ window.__st = {error: (e && e.error) || String(e)}; });""")
+              var plan = await Bridge.call('studies.plan', {new: 1, goal: 30});
+              var cleared = await Bridge.call('studies.plan', {new: 'usual', goal: 0});
+              window.__st = {answered: n, bonus: r.bonus, today: r.today.answered, checks: Object.keys(checks).sort().join(','),
+                             limit_set: plan.studies.limits.new_today, limit_cleared: cleared.studies.limits.new_today, goal_set: plan.settings.studies_goal}; })().catch(function(e){ window.__st = {error: (e && e.error) || String(e)}; });""")
         until("!!window.__st")
         js("JSON.stringify(window.__st)", "studies")
         # a Siege scene replayed from the journal: Japanese lines render with furigana in Anki's own Chromium

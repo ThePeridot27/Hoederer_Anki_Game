@@ -461,3 +461,75 @@ mark.term { background: rgba(169,196,138,.16); color: var(--good); border-radius
 .text-in:focus { outline: none; border-color: var(--ember); }
 @media (max-width: 900px) { .cz, .cz-edit { grid-template-columns: 1fr; } }
 .in-scene .toast { display: none; }
+
+/* ======================================================================
+   v0.5: the medic's shelf: wide study cards, planner, layout fixer
+   ====================================================================== */
+:root { --font-read: "Segoe UI", "Noto Sans", "Helvetica Neue", Arial, system-ui, sans-serif; }
+
+/* camp panel */
+.medic-today { margin: 14px 0 6px; }
+.mt-bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.06); overflow: hidden; }
+.mt-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--ember), var(--gold)); }
+.mt-line { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 16px; color: var(--ink-2); letter-spacing: .03em; }
+.mt-line b { color: var(--ink); } .mt-line b.good { color: var(--good); }
+.mt-line.muted { color: var(--ink-3); font-size: 15px; margin-top: 4px; }
+
+/* planner + layout dialogs */
+.plan, .layout { width: min(900px, 94vw); }
+.plan-now { margin: 6px 0 4px; color: var(--ink-2); font-size: 17px; } .plan-now b { color: var(--ink); }
+.plan-row { display: grid; grid-template-columns: 110px 1fr; gap: 12px; align-items: center; margin: 10px 0; }
+.plan-k { font-size: 14px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3); }
+.plan-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.plan-chip { padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line-2); background: rgba(0,0,0,.25); color: var(--ink-2); font-size: 16px; letter-spacing: .04em; cursor: pointer; }
+.plan-chip:hover { border-color: rgba(229,100,46,.6); color: var(--ink); }
+.plan-chip.on { border-color: var(--ember); background: var(--ember-soft); color: var(--ink); }
+.plan-chip.ghost { border-style: dashed; }
+.text-in.num { width: 96px; padding: 5px 9px; font-size: 16px; }
+.lay-row { display: grid; grid-template-columns: minmax(180px, 1fr) auto; gap: 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.lay-f b { display: block; font-size: 16px; letter-spacing: .06em; } .lay-f span { display: block; font-size: 15px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 380px; }
+.link-btn { background: none; border: 1px solid var(--line-2); border-radius: 6px; color: var(--ink-3); font: inherit; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; padding: 3px 9px; cursor: pointer; }
+.link-btn:hover { color: var(--ink); border-color: var(--ember); }
+
+/* the study card: wide, question first, fields clearly apart */
+.encounter.study { width: min(1480px, 100%); gap: 10px; }
+.study-plate { text-align: left; padding: 24px 34px 26px; }
+.sq-meta { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; min-height: 22px; }
+.sq-label { font-family: var(--font-ui); font-size: 15px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+.sq-label b, .sq-label strong { font-weight: 500; }
+.sq-sep { color: var(--line-2); }
+.sq-meta .spacer { flex: 1; }
+.sq-badge { color: var(--gold); font-size: 17px; letter-spacing: .12em; padding: 2px 10px; border-radius: 99px; border: 1px solid rgba(216,173,85,.4); background: rgba(216,173,85,.07); }
+.sq-question { font-family: var(--font-story); font-size: 33px; line-height: 1.3; font-weight: 600; color: var(--ink); max-width: 1250px; }
+.sq-question.short { font-size: 37px; } .sq-question.long { font-size: 26px; }
+.sq-question img { max-width: 100%; max-height: 320px; border-radius: 6px; margin: 8px 0; display: block; }
+.sq-qsep { height: 10px; }
+.sq-hint { text-align: left !important; margin-top: 14px; color: var(--ink-3); }
+.sa-wrap { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line-2); }
+.sa-main { font-family: var(--font-read); font-size: 18.5px; line-height: 1.55; color: var(--ink); }
+.sa-main.cols { column-width: 30em; column-gap: 44px; column-rule: 1px solid var(--line); }
+.sa-main.cols li, .sa-main.cols p, .sa-main.cols tr { break-inside: avoid-column; }
+.sa-main ul, .sa-main ol { margin: 0; padding-left: 20px; }
+.sa-main li { margin: 0 0 8px; }
+.sa-main b, .sa-main strong { color: #f3e6cf; font-weight: 650; }
+.sa-main img { max-width: 100%; max-height: 340px; border-radius: 6px; margin: 8px 0; display: block; }
+.sa-main table { border-collapse: collapse; margin: 6px 0; font-size: 16px; }
+.sa-main td, .sa-main th { border: 1px solid var(--line-2); padding: 4px 8px; }
+.sa-extras { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; margin-top: 16px; }
+.sa-extra { font-family: var(--font-read); font-size: 16px; line-height: 1.5; color: var(--ink-2); padding: 10px 14px; border-left: 3px solid rgba(229,100,46,.5); background: rgba(0,0,0,.2); border-radius: 0 8px 8px 0; }
+.sa-extra-h { font-family: var(--font-ui); font-size: 13px; letter-spacing: .16em; text-transform: uppercase; color: var(--ember-2); margin-bottom: 4px; }
+.compare .sa-main { font-size: 17px; }
+.yours { font-family: var(--font-read); font-size: 17px; }
+.study-actions { position: sticky; bottom: 0; z-index: 2; padding: 8px 0 4px; align-items: center; }
+.study-actions.stuck { padding-top: 26px; background: linear-gradient(180deg, rgba(12,9,9,0), rgba(12,9,9,.94) 40%, rgba(12,9,9,.98)); }
+.rule-inline { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); margin-left: 6px; }
+.study .cloze-gap { font-family: var(--font-story); }
+@media (max-height: 760px) {
+  .screen { padding-top: 14px; }
+  .study-plate { padding: 18px 26px 20px; }
+  .sq-question { font-size: 28px; } .sq-question.short { font-size: 31px; } .sq-question.long { font-size: 23px; }
+  .sa-main { font-size: 17px; }
+}
+.plan .cz-h { margin: 14px 0 2px; font-size: 22px; }
+.plan p.small { font-size: 14.5px !important; margin: 4px 0 6px; }
+.plan > .row:last-child, .layout > .row:last-child { position: sticky; bottom: -24px; margin: 8px -30px -24px; padding: 12px 30px 16px; background: linear-gradient(180deg, rgba(24,19,18,.0), rgba(24,19,18,.97) 30%); }

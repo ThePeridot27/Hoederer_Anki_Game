@@ -3,7 +3,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.4.1"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.5.0"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -235,12 +235,65 @@
     }
     var k = st.counts || { new: 0, learning: 0, review: 0 };
     var total = k.new + k.learning + k.review;
-    return '<section class="panel order"><div class="panel-h"><div><div class="eyebrow">Studies</div><h2 class="panel-title">The medic\'s shelf</h2></div>' +
+    var t = st.today || { answered: 0, crates: 0, to_next_crate: 10, goal: 0, completed: false };
+    var lim = st.limits || {};
+    var goalText = t.goal ? t.answered + " / " + t.goal + " cards" : "clear the shelf";
+    var pct = t.goal ? Math.min(100, Math.round((t.answered / t.goal) * 100)) : (t.answered + total ? Math.round((t.answered / (t.answered + total)) * 100) : 0);
+    var limitsText = (lim.new_today != null ? "<b>" + fmt(lim.new_today) + "</b> new today" : fmt(lim.new_usual) + " new a day") + " · " +
+      (lim.review_today != null ? "<b>" + fmt(lim.review_today) + "</b> reviews today" : fmt(lim.review_usual) + " reviews a day");
+    var styles = { think: "Reveal, no typing", short: "Type short answers", type: "Write everything" };
+    return '<section class="panel order medic"><div class="panel-h"><div><div class="eyebrow">Studies</div><h2 class="panel-title">The medic\'s shelf</h2></div>' +
       '<div class="eyebrow">' + esc(st.deck) + "</div></div>" +
       '<div class="body"><div class="big-number">' + fmt(total) + "<small>cards on the shelf</small></div>" +
       '<div class="chips"><span class="chip new"><b>' + fmt(k.new) + '</b>New</span><span class="chip learn"><b>' + fmt(k.learning) +
       '</b>Unsteady</span><span class="chip review"><b>' + fmt(k.review) + "</b>Held</span></div>" +
-      '<div class="row">' + (total ? btn("Open the books", "2", "", "studies-start") : btn("Nothing on the shelf today", "", "ghost", "noop")) + "</div></div></section>";
+      '<div class="medic-today"><div class="mt-bar"><span style="width:' + pct + '%"></span></div>' +
+      '<div class="mt-line"><span>Today <b>' + fmt(t.answered) + "</b> answered" + (t.crates ? " · " + t.crates + " crate" + (t.crates === 1 ? "" : "s") : "") +
+      (t.completed ? ' · <b class="good">goal reached</b>' : " · next crate in <b>" + t.to_next_crate + "</b>") + "</span><span>Goal: " + esc(goalText) + "</span></div>" +
+      '<div class="mt-line muted"><span>' + limitsText + "</span><span>" + esc(styles[st.commit] || styles.think) + "</span></div></div>" +
+      '<div class="row">' + (total ? btn(t.answered ? "Back to the books" : "Open the books", "2", "", "studies-start") : btn("Nothing on the shelf today", "", "ghost", "noop")) +
+      btn("Plan today", "P", "ghost", "studies-plan") + "</div></div></section>";
+  }
+
+  // The medic's shelf planner: Anki's today-only limits, today's goal, answer style.
+  function openStudiesPlan() {
+    var st = G.camp.studies || {};
+    if (!st.deck) { openSettings(); return; }
+    var lim = st.limits || {}, k = st.counts || { new: 0, learning: 0, review: 0 }, t = st.today || {};
+    var goal = Number(G.settings.studies_goal || 0), commit = G.settings.studies_commit || "think";
+    function chip(key, value, label, on) {
+      return '<button class="plan-chip' + (on ? " on" : "") + '" data-action="plan" data-k="' + key + '" data-v="' + esc(String(value)) + '">' + esc(label) + "</button>";
+    }
+    var newNow = lim.new_today, revNow = lim.review_today;
+    var newRow = chip("new", "usual", "Usual (" + fmt(lim.new_usual) + ")", newNow == null) + [0, 10, 20, 30, 45, 60, 90].map(function (v) { return chip("new", v, String(v), newNow === v); }).join("") +
+      '<input class="text-in num" type="number" min="0" max="9999" data-plan="new" placeholder="other" value="' + (newNow != null && [0, 10, 20, 30, 45, 60, 90].indexOf(newNow) < 0 ? newNow : "") + '">';
+    var revRow = chip("review", "usual", "Usual (" + fmt(lim.review_usual) + ")", revNow == null) + [50, 100, 200, 500].map(function (v) { return chip("review", v, String(v), revNow === v); }).join("") +
+      chip("review", 9999, "No limit", revNow === 9999) +
+      '<input class="text-in num" type="number" min="0" max="9999" data-plan="review" placeholder="other" value="' + (revNow != null && [50, 100, 200, 500, 9999].indexOf(revNow) < 0 ? revNow : "") + '">';
+    var goalRow = chip("goal", 0, "Clear the shelf", goal === 0) + [20, 30, 45, 60, 90, 120].map(function (v) { return chip("goal", v, v + " cards", goal === v); }).join("") +
+      '<input class="text-in num" type="number" min="1" max="1000" data-plan="goal" placeholder="other" value="' + (goal && [20, 30, 45, 60, 90, 120].indexOf(goal) < 0 ? goal : "") + '">';
+    var styleRow = chip("commit", "think", "Reveal, no typing", commit === "think") + chip("commit", "short", "Type short answers", commit === "short") + chip("commit", "type", "Write everything", commit === "type");
+    openOverlay('<section class="panel dialog plan"><div class="eyebrow">The medic\'s shelf · ' + esc(st.deck) + "</div><h2>Plan today</h2>" +
+      '<div class="plan-now">On the shelf now: <b>' + fmt(k.new + k.learning + k.review) + "</b> cards (" + fmt(k.new) + " new, " + fmt(k.learning) + " unsteady, " + fmt(k.review) + " held) · answered today: <b>" + fmt(t.answered || 0) + "</b></div>" +
+      '<h3 class="cz-h">Cards today</h3>' +
+      '<div class="plan-row"><span class="plan-k">New cards</span><div class="plan-chips">' + newRow + "</div></div>" +
+      '<div class="plan-row"><span class="plan-k">Reviews</span><div class="plan-chips">' + revRow + "</div></div>" +
+      '<p class="muted small">These are Anki\'s own <b>Today only</b> limits for this deck, the same setting as Deck options → Daily limits → Today only. Tomorrow the usual limits come back by themselves. Edit → Undo in Anki reverses a change.</p>' +
+      '<h3 class="cz-h">Today\'s goal</h3><div class="plan-row"><span class="plan-k">Goal</span><div class="plan-chips">' + goalRow + "</div></div>" +
+      '<p class="muted small">Supplies come by the crate: every 10 cards you answer pays 10, whether you mark them Again or Good. Reaching the goal pays 10 more and counts as a full day for Clarity. Stopping halfway loses nothing: today\'s count is saved, even if you close Anki.</p>' +
+      '<h3 class="cz-h">Answers</h3><div class="plan-row"><span class="plan-k">Style</span><div class="plan-chips">' + styleRow + "</div></div>" +
+      '<p class="muted small">Reveal: think of the answer, reveal, mark it. Type short answers: one-word answers are typed and checked. Write everything: long answers are written out first, then compared.</p>' +
+      '<div class="row">' + btn("Done", "Esc", "primary", "close-overlay") + "</div></section>", function () {});
+  }
+
+  function planSet(key, value) {
+    var args = {};
+    args[key] = value;
+    return Bridge.call("studies.plan", args).then(function (res) {
+      G.camp.studies = res.studies;
+      if (res.settings) { G.settings = res.settings; }
+      openStudiesPlan();
+    }, toastError);
   }
 
   function studiesTotal() {
@@ -298,7 +351,8 @@
       G.counts = res.counts || null;
       G.check = null;
       G.commitText = "";
-      if (G.mode === "studies") G.phase = G.card.check === "typed" ? "sprompt" : "scommit";
+      if (G.mode === "studies") G.phase = G.card.check === "typed" && (G.settings.studies_commit || "think") !== "think" ? "sprompt" : "scommit";
+      if (G.mode === "studies" && res.today) G.studiesToday = res.today;
       else G.phase = G.mode === "contract" && G.card.kind === "new" ? "dossier" : "prompt";
       G.shownAt = performance.now();
       renderEncounter();
@@ -308,7 +362,7 @@
 
   function badgeFor(c) {
     if (c.leech) return ["elite", "Frayed"];
-    if (c.kind === "new") return ["recruit", "New word"];
+    if (c.kind === "new") return ["recruit", G.mode === "studies" ? "New card" : "New word"];
     if (c.kind === "learning" || c.kind === "relearning") return ["skirmisher", "Unsteady"];
     return ["soldier", "Held"];
   }
@@ -501,6 +555,16 @@
       if (studies && meta.checked) s.checked += 1;
       G.history.push({ rating: rating, reading_right: meta.reading_right, typo: !!ck.typo, override: !!ck.override, time: meta.time_ms, studies: studies, checked: !!meta.checked });
       if (!studies) { G.supplies += 1; setSupplies(); }
+      if (studies && res) {
+        if (res.today) G.studiesToday = res.today;
+        if (res.paid) {
+          G.supplies += res.paid; setSupplies();
+          s.paid = (s.paid || 0) + res.paid;
+          G.history[G.history.length - 1].paid = res.paid;
+          toast(res.goal ? "Today's goal reached: +" + res.paid + " supplies" : "A crate of supplies: +" + res.paid, 2600);
+          sfx("complete");
+        }
+      }
       if (res && res.line) toastLine(res.line);
       nextCard();
     }, function (err) { G.busy = false; toastError(err); });
@@ -510,7 +574,7 @@
   function undo() {
     if (G.busy || !G.history.length) { toast("Nothing to undo."); return; }
     G.busy = true;
-    Bridge.call("undo").then(function () {
+    Bridge.call("undo").then(function (res) {
       G.busy = false;
       var h = G.history.pop(), s = G.session;
       s.answered -= 1; s.timeMs -= h.time;
@@ -519,7 +583,10 @@
       if (h.typo) s.typos -= 1;
       if (h.override) s.overrides -= 1;
       if (h.checked) s.checked -= 1;
-      if (!h.studies) { G.supplies = Math.max(0, G.supplies - 1); setSupplies(); }
+      var refund = res && res.refund != null ? res.refund : (h.studies ? 0 : 1);
+      if (refund) { G.supplies = Math.max(0, G.supplies - refund); setSupplies(); }
+      if (h.paid) G.session.paid = Math.max(0, (G.session.paid || 0) - h.paid);
+      if (res && res.today) G.studiesToday = res.today;
       toast("Undone. That card is back.");
       nextCard();
     }, function (err) { G.busy = false; toastError(err); });
@@ -586,7 +653,7 @@
     closeOverlay();
     if (G.screen !== "encounter") return;
     Bridge.call("fell_back").then(function (res) {
-      renderDebrief({ line: res.line, status: G.status, later: 0 });
+      renderDebrief({ line: res.line, status: G.status, later: 0, today: res.today });
     }, toastError);
   }
 
@@ -626,65 +693,126 @@
     return count;
   }
 
-  function studyAnswerBlock(c) {
-    var audio = c.answer_audio.length ? '<div class="audio-row"><button class="audio-btn" data-action="play-answer"><svg><use href="#i-sound"/></svg>Answer ' + kbd("A") + "</button></div>" : "";
-    return '<div class="study-answer" id="cardAnswer">' + c.answer + "</div>" + (c.extra ? '<div class="study-extra">' + c.extra + "</div>" : "") + audio;
+  function plainLen(html) { return String(html || "").replace(/<[^>]+>/g, "").replace(/&[a-z]+;/g, " ").length; }
+
+  function studyFront(c) {
+    var parts = c.prompt_parts && c.prompt_parts.length ? c.prompt_parts : [{ role: "question", html: c.prompt, field: "" }];
+    var labels = parts.filter(function (p) { return p.role === "label"; });
+    var badges = parts.filter(function (p) { return p.role === "badge"; });
+    var qs = parts.filter(function (p) { return p.role === "question"; });
+    if (!qs.length) qs = [{ html: c.prompt }];
+    var meta = labels.length || badges.length
+      ? '<div class="sq-meta">' + labels.map(function (p) { return '<span class="sq-label" title="' + esc(p.field) + '">' + p.html + "</span>"; }).join('<span class="sq-sep">/</span>') +
+        '<span class="spacer"></span>' + badges.map(function (p) { return '<span class="sq-badge" title="' + esc(p.field) + '">' + p.html + "</span>"; }).join("") + "</div>"
+      : "";
+    var q = qs.map(function (p) { return p.html; }).join('<div class="sq-qsep"></div>');
+    var len = plainLen(q);
+    return meta + '<div class="sq-question' + (len > 180 ? " long" : len < 70 ? " short" : "") + '">' + q + "</div>" +
+      (c.prompt_audio.length ? '<div class="audio-row"><button class="audio-btn" data-action="play-prompt"><svg><use href="#i-sound"/></svg>Listen</button></div>' : "");
+  }
+
+  function studyAnswerBlock(c, narrow) {
+    var items = (String(c.answer).match(/<li/gi) || []).length;
+    var cols = !narrow && (plainLen(c.answer) > 320 || items >= 4);
+    var html = '<div class="sa-main' + (cols ? " cols" : "") + '" id="cardAnswer">' + c.answer + "</div>";
+    var extras = c.extra_parts || (c.extra ? [{ field: "", html: c.extra }] : []);
+    if (extras.length) {
+      html += '<div class="sa-extras">' + extras.map(function (p) {
+        return '<div class="sa-extra">' + (p.field ? '<div class="sa-extra-h">' + esc(p.field) + "</div>" : "") + p.html + "</div>";
+      }).join("") + "</div>";
+    }
+    if (c.answer_audio.length) html += '<div class="audio-row"><button class="audio-btn" data-action="play-answer"><svg><use href="#i-sound"/></svg>Answer ' + kbd("A") + "</button></div>";
+    return html;
   }
 
   function renderStudy() {
     var c = G.card, b = badgeFor(c), ph = G.phase, ck = G.check || {};
+    var style = G.settings.studies_commit || "think";
     setLocus("The medic's shelf");
     updateProgress();
-    var meta = [c.card_type === "cloze" ? "cloze" : "question", c.check === "typed" ? "typed answer" : "self-check"];
+    var meta = [c.card_type === "cloze" ? "cloze" : "question"];
+    if (c.check === "typed" && style !== "think") meta.push("typed answer");
     if (c.lapses) meta.push("slipped " + c.lapses + "×");
-    var right = G.counts ? "New " + G.counts.new + " · Unsteady " + G.counts.learning + " · Held " + G.counts.review : "";
-    var body = '<div class="study-prompt">' + c.prompt + "</div>" +
-      (c.prompt_audio.length ? '<div class="audio-row"><button class="audio-btn" data-action="play-prompt"><svg><use href="#i-sound"/></svg>Listen</button></div>' : "");
+    var t = G.studiesToday;
+    var today = t ? "Today " + t.answered + (t.completed ? " · goal reached" : " · crate in " + t.to_next_crate) : "";
+    var body = studyFront(c);
     if (ph === "sprompt" || ph === "stypo") {
       body += '<div class="answer-wrap wide"><input id="answer" class="answer study-input" autocomplete="off" spellcheck="false" ' +
         (ph === "sprompt" ? "" : "disabled ") + 'value="' + esc(ph === "sprompt" ? "" : ck.typed || "") + '" placeholder="type the answer"></div>' +
         '<div class="hint" id="hint">' + (ph === "sprompt" ? "Enter to answer · Shift+Enter if you don't know it" : "") + "</div>";
     }
+    var writing = style === "type" && c.check !== "typed";
     if (ph === "scommit") {
-      body += G.settings.studies_commit === "think"
-        ? '<div class="hint">Answer it fully in your head, then reveal</div>'
-        : '<textarea id="commit" class="commit" placeholder="Write your answer roughly, in your own words"></textarea><div class="hint">Ctrl+Enter to reveal</div>';
+      body += writing
+        ? '<textarea id="commit" class="commit" placeholder="Write your answer roughly, in your own words"></textarea><div class="hint">Ctrl+Enter to reveal</div>'
+        : '<div class="hint sq-hint">Answer it in your head, then reveal</div>';
     }
     var typed = ck.typed ? '<span class="typed ' + (ph === "swrong" ? "bad" : "good") + '">' + esc(ck.typed) + "</span>" : "";
     if (ph === "stypo") body += '<div class="verdict warn">One slip from <b>' + esc(ck.closest) + "</b>. A typo?</div>";
     if (ph === "swrong") body += '<div class="verdict bad">' + typed + "Lost.</div>";
     if (ph === "sright") body += '<div class="verdict ' + (ck.typo || ck.override ? "warn" : "good") + '">' + typed +
       (ck.typo ? "Held · a typo" : ck.override ? "Held · another valid answer" : "Held" + (G.momentum >= 3 ? " · " + G.momentum + " in a row" : "")) + "</div>";
-    if (ph === "sright" || ph === "swrong") body += '<div class="reveal">' + studyAnswerBlock(c) + "</div>";
+    if (ph === "sright" || ph === "swrong") body += '<div class="sa-wrap">' + studyAnswerBlock(c) + "</div>";
     if (ph === "scompare") {
-      var mine = G.commitText ? esc(G.commitText).replace(/\n/g, "<br>") : '<span class="quiet-note">Answered in your head.</span>';
-      body += '<div class="compare"><div class="compare-col"><div class="eyebrow">Yours</div><div class="yours" id="yours">' + mine + "</div></div>" +
-        '<div class="compare-col"><div class="eyebrow">The card</div>' + studyAnswerBlock(c) + "</div></div>" +
-        '<div class="rule">Anything partly missing counts as Again.</div>';
+      if (G.commitText) {
+        body += '<div class="compare"><div class="compare-col"><div class="eyebrow">Yours</div><div class="yours" id="yours">' + esc(G.commitText).replace(/\n/g, "<br>") + "</div></div>" +
+          '<div class="compare-col"><div class="eyebrow">The card</div>' + studyAnswerBlock(c, true) + "</div></div>";
+      } else {
+        body += '<div class="sa-wrap">' + studyAnswerBlock(c) + "</div>";
+      }
     }
     var actions = {
       sprompt: btn("Don't know", "Shift+Enter", "ghost", "s-dontknow") + btn("Answer", "Enter", "primary", "s-submit"),
       stypo: btn("Another valid answer", "V", "ghost", "s-override") + btn("No, I didn't know it", "Enter", "bad", "s-nottypo") + btn("Yes, a typo", "T", "primary", "s-typo"),
       swrong: btn("My answer is also valid", "V", "ghost", "s-override") + btn("Lost — continue", "Enter", "primary", "s-again"),
       sright: btn("Held — continue", "Enter", "primary", "s-good"),
-      scommit: btn("Reveal", G.settings.studies_commit === "think" ? "Enter" : "Ctrl+Enter", "primary", "s-reveal"),
-      scompare: btn("Missed something — Again", "1", "bad", "s-again") + btn("Had it all — Good", "Enter", "primary", "s-good"),
+      scommit: btn("Reveal", writing ? "Ctrl+Enter" : "Enter", "primary", "s-reveal"),
+      scompare: btn("Missed something — Again", "1", "bad", "s-again") + btn("Had it all — Good", "Enter", "primary", "s-good") +
+        '<span class="rule-inline">Anything partly missing counts as Again</span>',
     }[ph] || "";
     $("#screen").innerHTML = '<div class="encounter study">' +
       '<div class="enc-head"><span class="badge ' + b[0] + '">' + b[1] + "</span><span>" + esc(meta.join(" · ")) + "</span>" +
-      (c.flag === 1 ? '<span class="flagged">● flagged</span>' : "") + '<span class="spacer"></span><span>' + esc(right) + "</span></div>" +
+      (c.flag === 1 ? '<span class="flagged">● flagged</span>' : "") + '<span class="spacer"></span><span>' + esc(today) + "</span>" +
+      '<button class="link-btn" data-action="s-layout" title="Choose which field is the question">Layout</button></div>' +
       '<section class="panel plate study-plate' + (c.leech ? " elite" : "") + '" id="plate">' + body + "</section>" +
-      '<div class="actions">' + actions + "</div>" +
-      '<div class="enc-foot"><span>Held ' + G.session.good + " · Lost " + G.session.again + "</span><span>" +
-      (G.history.length ? "Ctrl+Z undo · " : "") + "E edit · B bury · S suspend · F flag</span></div></div>";
+      '<div class="actions study-actions">' + actions + "</div>" +
+      '<div class="enc-foot"><span>This sitting: held ' + G.session.good + " · lost " + G.session.again + "</span><span>" +
+      (G.history.length ? "Ctrl+Z undo · " : "") + "L layout · E edit · B bury · S suspend · F flag</span></div></div>";
     setHotkeys([["Esc", "Pause"]]);
-    if (ph === "scompare") {
+    var scr = $("#screen"), bar = $(".study-actions");
+    if (scr && bar) bar.classList.toggle("stuck", scr.scrollHeight > scr.clientHeight + 4);
+    if (ph === "scompare" && G.commitText) {
       var marked = markTerms($("#cardAnswer"), G.commitText);
       markTerms($("#yours"), $("#cardAnswer") ? $("#cardAnswer").textContent : "");
-      if (G.commitText && !marked) $(".rule").textContent = "No key terms in common. Anything partly missing counts as Again.";
+      if (!marked) toast("No key terms in common with your answer.", 2200);
     }
     var focus = $("#answer") && ph === "sprompt" ? $("#answer") : $("#commit");
     if (focus) focus.focus();
+  }
+
+  // Which front field is the question, a label, a star rating, or hidden: per note type.
+  function openStudyLayout() {
+    var c = G.card;
+    if (!c || G.mode !== "studies") return;
+    var parts = c.prompt_parts || [];
+    var roles = [["question", "Question"], ["label", "Label"], ["badge", "Rating"], ["hide", "Hide"]];
+    var rows = parts.map(function (p) {
+      return '<div class="lay-row"><div class="lay-f"><b>' + esc(p.field) + "</b><span>" + esc(String(p.html).replace(/<[^>]+>/g, " ").slice(0, 90)) + "</span></div>" +
+        '<div class="plan-chips">' + roles.map(function (r) {
+          return '<button class="plan-chip' + (p.role === r[0] ? " on" : "") + '" data-action="lay" data-field="' + esc(p.field) + '" data-role="' + r[0] + '">' + r[1] + "</button>";
+        }).join("") + '<button class="plan-chip ghost' + (p.auto ? " on" : "") + '" data-action="lay" data-field="' + esc(p.field) + '" data-role="auto">Auto</button></div></div>';
+    }).join("");
+    openOverlay('<section class="panel dialog layout"><div class="eyebrow">Card layout · ' + esc(c.note_type || "") + "</div><h2>What is each field?</h2>" +
+      '<p class="muted small">The question is shown large; labels sit small above it; ratings (like stars) go to the side. This applies to every card of this note type. "Auto" lets the game decide.</p>' +
+      rows + '<div class="row">' + btn("Done", "Esc", "primary", "close-overlay") + "</div></section>", function () {});
+  }
+
+  function setLayout(field, role) {
+    Bridge.call("studies.layout", { note_type: G.card.note_type, field: field, role: role }).then(function (res) {
+      if (res.card) { G.card = res.card; }
+      openStudyLayout();
+      renderStudy();
+    }, toastError);
   }
 
   function studySubmit() {
@@ -732,7 +860,8 @@
       return;
     }
     if (ph === "scommit") {
-      if (k === "Enter" && (e.ctrlKey || e.metaKey || !inCommit)) { e.preventDefault(); studyReveal(); }
+      if (k === "Enter" && (e.ctrlKey || e.metaKey || !inCommit)) { e.preventDefault(); studyReveal(); return; }
+      if (!inCommit && lower === "l") { e.preventDefault(); openStudyLayout(); }
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -749,6 +878,7 @@
     if (!handled) {
       handled = true;
       if (lower === "a") play(G.card.answer_audio.length ? G.card.answer_audio : G.card.prompt_audio);
+      else if (lower === "l") openStudyLayout();
       else if (lower === "e") editCard();
       else if (lower === "b") cardTool("card.bury", "Buried until tomorrow.", true);
       else if (lower === "s") cardTool("card.suspend", "Suspended. Unsuspend it in Anki's browser.", true);
@@ -760,21 +890,24 @@
 
   function renderStudyDebrief(res) {
     var s = G.session || { answered: 0 };
-    if (s.answered && res.bonus) sfx("complete");
+    var bonus = res.bonus || 0, t = res.today || G.studiesToday || {};
+    if (bonus) { G.supplies += bonus; setSupplies(); s.paid = (s.paid || 0) + bonus; }
+    if (s.answered && (bonus || s.paid)) sfx("complete");
     setProgress(null);
     setLocus("The medic's shelf");
-    var bonus = res.bonus || 0;
-    if (bonus) { G.supplies += bonus; setSupplies(); }
-    var grid = metric("Cards", fmt(s.answered)) +
-      metric("Typed answers right", s.checked ? s.right + " / " + s.checked : "—") +
-      metric("Time", mins(s.timeMs)) +
-      metric("Held", fmt(s.good)) + metric("Lost", fmt(s.again)) + metric("Supplies", bonus ? "+" + fmt(bonus) : "—");
-    var extra = bonus
-      ? '<div class="facts">Studies pay when the shelf is finished: <b>' + fmt(res.cards) + "</b> cards + 10.</div>"
-      : s.answered ? '<div class="facts">Finish the shelf to earn supplies for it.</div>' : "";
+    var grid = metric("This sitting", fmt(s.answered) + " cards") +
+      metric("Today", fmt(t.answered || 0) + " cards") +
+      metric("Crates today", fmt(t.crates || 0)) +
+      metric("Held", fmt(s.good)) + metric("Lost", fmt(s.again)) +
+      metric("Supplies", s.paid ? "+" + fmt(s.paid) : "—");
+    var goalLine = t.completed
+      ? '<div class="facts"><b>Today\'s goal is reached.</b> It counts as a full day for Clarity.' + (bonus ? " The shelf is clear: +" + bonus + "." : "") + "</div>"
+      : '<div class="facts">Next crate in <b>' + (t.to_next_crate || 10) + "</b> cards · goal: " + (t.goal ? fmt(t.answered || 0) + " / " + fmt(t.goal) + " cards" : "clear the shelf") +
+        ". Nothing is lost if you stop now; today's count is saved.</div>";
+    var extra = goalLine;
     if (res.later) extra += '<div class="facts"><b>' + fmt(res.later) + "</b> card" + (res.later === 1 ? "" : "s") + " come back later today.</div>";
     $("#screen").innerHTML = '<div class="debrief">' + commanderPanel(res.line || "…", false) +
-      '<section class="panel debrief-stats"><div class="eyebrow">Studies</div><h2 class="panel-title">' + (bonus ? "The shelf is done" : "The books are closed") + "</h2>" +
+      '<section class="panel debrief-stats"><div class="eyebrow">Studies</div><h2 class="panel-title">' + (bonus ? "The shelf is clear" : "The books are closed") + "</h2>" +
       '<div class="ledger-grid">' + grid + "</div>" + extra +
       '<div class="row">' + btn("Back to camp", "Enter", "primary", "to-camp") + "</div></section></div>";
     setHotkeys([["Enter", "Back to camp"], ["Esc", "Menu"]]);
@@ -790,7 +923,7 @@
   }
   function closeOverlay() {
     var o = $("#overlay");
-    var wasCustomize = !!o.querySelector(".customize");
+    var wasCustomize = !!o.querySelector(".customize, .plan");
     o.hidden = true; o.innerHTML = "";
     G.overlay = null;
     if (wasCustomize && G.screen === "camp") renderCamp(true);
@@ -829,8 +962,10 @@
       setting("Context sentence on the prompt", "Show the example sentence (no furigana) under the word.", toggle("context_on_prompt")) +
       setting("Studies deck", "Psychology or any other subject, studied at the medic's shelf.", '<select data-setting="studies_deck"><option value="">None</option>' +
         decks.filter(function (d) { return d !== s.deck; }).map(function (d) { return "<option" + (d === s.studies_deck ? " selected" : "") + ">" + esc(d) + "</option>"; }).join("") + "</select>") +
-      setting("Long answers", "How you commit to an answer before it is revealed.", '<select data-setting="studies_commit"><option value="type"' +
-        (s.studies_commit !== "think" ? " selected" : "") + '>Write it out first</option><option value="think"' + (s.studies_commit === "think" ? " selected" : "") + ">Think, then reveal</option></select>") +
+      setting("Studies answers", "How you answer on the medic's shelf (also in Plan today).", '<select data-setting="studies_commit">' +
+        [["think", "Reveal, no typing"], ["short", "Type short answers"], ["type", "Write everything"]].map(function (o) {
+          return '<option value="' + o[0] + '"' + ((s.studies_commit || "think") === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
+        }).join("") + "</select>") +
       setting("Play word audio", "When the answer is shown.", toggle("autoplay_word_audio")) +
       setting("Play sentence audio", "After the word audio.", toggle("autoplay_sentence_audio")) +
       setting("Sound effects", "Volume of hits, misses and chimes.", vol) +
@@ -858,6 +993,13 @@
 
   function onSettingChange(e) {
     if (e.target.dataset.cz === "backdrop") { czSetFrame({ backdrop: e.target.value }, true); return; }
+    if (e.target.dataset.plan) {
+      var raw = e.target.value.trim();
+      if (raw === "") return;
+      var n = Math.max(0, Math.min(e.target.dataset.plan === "goal" ? 1000 : 9999, Math.round(Number(raw))));
+      if (!isNaN(n)) planSet(e.target.dataset.plan, n);
+      return;
+    }
     if (e.target.dataset.cz === "zoom") { czZoom(Number(e.target.value), true); return; }
     var key = e.target.dataset.setting;
     if (!key) return;
@@ -1158,7 +1300,10 @@
       "toggle": function () { var k = el.dataset.key; saveSetting(k, !G.settings[k]).then(function () { el.classList.toggle("on", !!G.settings[k]); }); },
       "studies-start": function () { startSession("studies"); },
       "s-submit": studySubmit, "s-dontknow": studyDontKnow, "s-typo": studyAcceptTypo, "s-nottypo": studyMarkWrong,
-      "s-override": studyOverride, "s-reveal": studyReveal,
+      "s-override": studyOverride, "s-reveal": studyReveal, "s-layout": openStudyLayout,
+      "studies-plan": openStudiesPlan,
+      "plan": function () { var v = el.dataset.v; planSet(el.dataset.k, v === "usual" ? "usual" : el.dataset.k === "commit" ? v : Number(v)); },
+      "lay": function () { setLayout(el.dataset.field, el.dataset.role); },
       "s-good": function () { finish("good"); }, "s-again": function () { finish("again"); },
       "play-prompt": function () { play(G.card && G.card.prompt_audio); }, "play-answer": function () { play(G.card && G.card.answer_audio); },
       "noop": function () {},
@@ -1189,6 +1334,7 @@
     if (G.screen === "camp") {
       if (e.key === "Enter") { e.preventDefault(); campPrimary(); }
       else if (e.key === "2" && studiesTotal()) { e.preventDefault(); startSession("studies"); }
+      else if ((e.key === "p" || e.key === "P") && G.camp.studies && G.camp.studies.deck) { e.preventDefault(); openStudiesPlan(); }
       else if ((e.key === "j" || e.key === "J") && storyDue()) { e.preventDefault(); G.storySnooze = false; maybeStory(true); }
       return;
     }

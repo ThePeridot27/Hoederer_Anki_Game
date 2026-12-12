@@ -23,7 +23,7 @@ from .story import StoryBook
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.4.1 (M0 + Act I)"
+VERSION = "0.5.0 (M0 + Act I)"
 
 
 def addon_dir_name() -> str:
@@ -168,7 +168,7 @@ class GameWindow(QDialog):
             "story": self.story.payload(today, siege),
             "ledger": self.engine.ledger(14),
             "clarity": clarity,
-            "studies": {"deck": self.engine.studies_deck_name(), "counts": self.engine.studies_counts()},
+            "studies": self._studies_info(),
         }
 
     def cmd_settings_set(self, key: str, value: Any) -> dict[str, Any]:
@@ -308,47 +308,84 @@ class GameWindow(QDialog):
 
     # commands: studies -------------------------------------------------------------
 
+    def _studies_info(self) -> dict[str, Any]:
+        name = self.engine.studies_deck_name()
+        info: dict[str, Any] = {
+            "deck": name,
+            "counts": self.engine.studies_counts() if name else None,
+            "today": self.state.studies_today(self.engine.today()),
+            "commit": self.state.settings.get("studies_commit", "think"),
+        }
+        if name:
+            info["limits"] = self.engine.deck_limits(name)
+        return info
+
+    def cmd_studies_plan(self, goal: Any = None, commit: str | None = None, new: Any = None, review: Any = None) -> dict[str, Any]:
+        """The medic's shelf planner: today's goal, answer style, and Anki's today-only limits."""
+        try:
+            if goal is not None:
+                self.state.set_setting("studies_goal", goal)
+            if commit is not None:
+                self.state.set_setting("studies_commit", commit)
+        except (KeyError, ValueError, TypeError) as err:
+            raise GameError(str(err)) from err
+        name = self.engine.studies_deck_name()
+        if name and (new is not None or review is not None):
+            self.engine.set_today_limits(name, new=new, review=review)
+        return {"studies": self._studies_info(), "settings": self.state.settings}
+
     def cmd_studies_next(self) -> dict[str, Any]:
         res = self.engine.studies_next()
+        today = self.engine.today()
         if res["done"]:
-            today = self.engine.today()
-            day = self.state.day(today)
             bonus = 0
-            if self._studies_session:
-                # paid once per finished session, weighted by how many cards it held
-                bonus = self._studies_session + 10
-                self.state.add_bonus(today, bonus)
-                day["studies_completed"] = True
-                self.state.data["totals"]["studies_sessions"] = self.state.data["totals"].get("studies_sessions", 0) + 1
-                self.state.save()
-            res["bonus"] = bonus
-            res["cards"] = self._studies_session
+            if not res.get("later"):
+                # the shelf is clear for today: that reaches the "clear the shelf" goal
+                if int(self.state.settings.get("studies_goal", 0)) == 0:
+                    bonus = self.state.complete_studies_goal(today)
+            sitting = self._studies_session
             self._studies_session = 0
+            res["bonus"] = bonus
+            res["cards"] = sitting
             if res.get("later"):
                 res["line"] = self.lines.pick("studies_later")
-            elif bonus:
+            elif sitting or bonus:
                 res["line"] = self.lines.pick("studies_debrief")
             else:
                 res["line"] = self.lines.pick("studies_empty")
-            res["day_ledger"] = day
+            res["day_ledger"] = self.state.day(today)
+        res["today"] = self.state.studies_today(today)
         return res
 
     def cmd_studies_answer(self, cid: int, rating: str, meta: dict) -> dict[str, Any]:
         if rating not in ("again", "good"):
             raise GameError("Only Again and Good are used.")
         result = self.engine.studies_answer(int(cid), rating)
-        self._record(meta, rating=rating, track="studies")
+        delta = self._record(meta, rating=rating, track="studies")
         self._studies_session += 1
+        result["paid"] = delta["supplies"]
+        result["crate"] = bool(delta["studies_crates"])
+        result["goal"] = bool(delta["studies_goal"])
+        result["today"] = self.state.studies_today(self.engine.today())
         if result.get("leech"):
             result["line"] = self.lines.pick("studies_leech")
         return result
 
-    def cmd_fell_back(self) -> dict[str, Any]:
-        self._studies_session = 0  # an unfinished studies session earns no bonus
-        return {"line": self.lines.pick("fell_back"), "day_ledger": self.state.day(self.engine.today())}
+    def cmd_studies_layout(self, note_type: str, field: str, role: str | None = None) -> dict[str, Any]:
+        try:
+            self.state.set_studies_layout(note_type, field, role)
+        except ValueError as err:
+            raise GameError(str(err)) from err
+        return {"card": self.engine.refresh_current()}
 
-    def _record(self, meta: dict, rating: str, siege_outcome: str | None = None, track: str = "language") -> None:
-        self.state.record_answer(
+    def cmd_fell_back(self) -> dict[str, Any]:
+        # nothing is lost by stopping: studies pay by the crate, and today's count is saved
+        self._studies_session = 0
+        return {"line": self.lines.pick("fell_back"), "day_ledger": self.state.day(self.engine.today()),
+                "today": self.state.studies_today(self.engine.today())}
+
+    def _record(self, meta: dict, rating: str, siege_outcome: str | None = None, track: str = "language") -> dict:
+        delta = self.state.record_answer(
             self.engine.today(),
             rating=rating,
             reading_right=bool(meta.get("reading_right")),
@@ -358,10 +395,12 @@ class GameWindow(QDialog):
             momentum=int(meta.get("momentum") or 0),
             siege_outcome=siege_outcome,
             track=track,
+            studies_goal=int(self.state.settings.get("studies_goal", 0)) if track == "studies" else 0,
         )
         reading = (meta.get("accept_reading") or "").strip()
         if meta.get("override") and reading and meta.get("nid"):
             self.state.add_alt_reading(int(meta["nid"]), reading)
+        return delta
 
     # commands: card tools --------------------------------------------------------
 
@@ -371,7 +410,7 @@ class GameWindow(QDialog):
         self.state.undo_last_answer()
         if last and last.get("studies_answered"):
             self._studies_session = max(0, self._studies_session - 1)
-        return {"undone": name}
+        return {"undone": name, "refund": last["supplies"] if last else 0, "today": self.state.studies_today(self.engine.today())}
 
     def cmd_card_bury(self, cid: int) -> dict[str, Any]:
         self.engine.bury(int(cid))
