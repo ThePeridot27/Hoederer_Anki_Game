@@ -3,7 +3,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.8.0"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.8.1"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -273,7 +273,7 @@
     var lim = st.limits || {};
     var goalText = t.goal ? t.answered + " / " + t.goal + " cards" : "clear the shelf";
     var pct = t.goal ? Math.min(100, Math.round((t.answered / t.goal) * 100)) : (t.answered + total ? Math.round((t.answered / (t.answered + total)) * 100) : 0);
-    var limitsText = (lim.new_today != null ? "<b>" + fmt(lim.new_today) + "</b> new today" : fmt(lim.new_usual) + " new a day") + " · " +
+    var limitsText = lim.filtered ? "Filtered deck: shows what its search gathered" : (lim.new_today != null ? "<b>" + fmt(lim.new_today) + "</b> new today" : fmt(lim.new_usual) + " new a day") + " · " +
       (lim.review_today != null ? "<b>" + fmt(lim.review_today) + "</b> reviews today" : fmt(lim.review_usual) + " reviews a day");
     var styles = { think: "Reveal, no typing", short: "Type short answers", type: "Write everything" };
     return '<section class="panel order medic"><div class="panel-h"><div><div class="eyebrow">Studies</div><h2 class="panel-title">The medic\'s shelf</h2></div>' +
@@ -310,9 +310,11 @@
     openOverlay('<section class="panel dialog plan"><div class="eyebrow">The medic\'s shelf · ' + esc(st.deck) + "</div><h2>Plan today</h2>" +
       '<div class="plan-now">On the shelf now: <b>' + fmt(k.new + k.learning + k.review) + "</b> cards (" + fmt(k.new) + " new, " + fmt(k.learning) + " unsteady, " + fmt(k.review) + " held) · answered today: <b>" + fmt(t.answered || 0) + "</b></div>" +
       '<h3 class="cz-h">Cards today</h3>' +
-      '<div class="plan-row"><span class="plan-k">New cards</span><div class="plan-chips">' + newRow + "</div></div>" +
-      '<div class="plan-row"><span class="plan-k">Reviews</span><div class="plan-chips">' + revRow + "</div></div>" +
-      '<p class="muted small">These are Anki\'s own <b>Today only</b> limits for this deck, the same setting as Deck options → Daily limits → Today only. Tomorrow the usual limits come back by themselves. Edit → Undo in Anki reverses a change.</p>' +
+      (lim.filtered
+        ? '<p class="muted small">This is a <b>filtered deck</b>: it holds whatever its search gathered, and has no daily limits of its own. To study more or fewer cards, change its search or its card limit in Anki and press Rebuild.</p>'
+        : '<div class="plan-row"><span class="plan-k">New cards</span><div class="plan-chips">' + newRow + "</div></div>" +
+          '<div class="plan-row"><span class="plan-k">Reviews</span><div class="plan-chips">' + revRow + "</div></div>" +
+          '<p class="muted small">These are Anki\'s own <b>Today only</b> limits for this deck, the same setting as Deck options → Daily limits → Today only. Tomorrow the usual limits come back by themselves. Edit → Undo in Anki reverses a change.</p>') +
       '<h3 class="cz-h">Today\'s goal</h3><div class="plan-row"><span class="plan-k">Goal</span><div class="plan-chips">' + goalRow + "</div></div>" +
       '<p class="muted small">Supplies come by the crate: every 10 cards pays 10 if they were new, 5 if they were reviews. Each card pays once a day, the first time you answer it, whether you mark it Again or Good. Reaching the goal, or emptying the shelf if that comes first, pays 10 more and counts as a full day for Clarity. Stopping halfway loses nothing: today\'s count is saved, even if you close Anki.</p>' +
       '<h3 class="cz-h">Answers</h3><div class="plan-row"><span class="plan-k">Style</span><div class="plan-chips">' + styleRow + "</div></div>" +
@@ -1014,7 +1016,10 @@
       setting("Siege share per day", "Words you account for per day in the Siege (100 to 250).", cap) +
       setting("Context sentence on the prompt", "Show the example sentence (no furigana) under the word.", toggle("context_on_prompt")) +
       setting("Studies deck", "Psychology or any other subject, studied at the medic's shelf.", '<select data-setting="studies_deck"><option value="">None</option>' +
-        decks.filter(function (d) { return d !== s.deck; }).map(function (d) { return "<option" + (d === s.studies_deck ? " selected" : "") + ">" + esc(d) + "</option>"; }).join("") + "</select>") +
+        ((G.camp && G.camp.study_decks) || decks).filter(function (d) { return d !== s.deck; }).map(function (d) {
+          var filtered = decks.indexOf(d) < 0;
+          return '<option value="' + esc(d) + '"' + (d === s.studies_deck ? " selected" : "") + ">" + esc(d) + (filtered ? " (filtered)" : "") + "</option>";
+        }).join("") + "</select>") +
       setting("Studies answers", "How you answer on the medic's shelf (also in Plan today).", '<select data-setting="studies_commit">' +
         [["think", "Reveal, no typing"], ["short", "Type short answers"], ["type", "Write everything"]].map(function (o) {
           return '<option value="' + o[0] + '"' + ((s.studies_commit || "think") === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
@@ -1027,7 +1032,35 @@
       setting("Horror effects", "How far the camp can unsettle you when Luke's mind is slipping.", '<select data-setting="horror_effects">' +
         [["full", "Full"], ["reduced", "Reduced"], ["off", "Off"]].map(function (o) { return '<option value="' + o[0] + '"' + ((s.horror_effects || "full") === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>") +
       setting("Portraits, names and reading", "Faces for Hoederer and the cast, your name, text size and speed.", btn("Customize", "", "", "customize")) +
+      saveSection() +
       '<div class="row">' + btn("Done", "Esc", "primary", "close-overlay") + "</div></section>", function () {});
+  }
+
+  // Your save: what it holds, where it lives, and export / import.
+  function saveSection() {
+    var sv = (G.camp && G.camp.save) || {};
+    var where = sv.episodes ? "Episodes played: <b>" + fmt(sv.episodes) + "</b> · latest: <b>" + esc(sv.latest) + "</b>" + (sv.latest_part ? " (" + esc(sv.latest_part) + ")" : "") : "No episodes played yet.";
+    return '<h3 class="cz-h">Your save</h3>' +
+      '<p class="muted small">Saved after every answer and every story choice: supplies, your ledger, the Siege, every episode you\'ve opened and played, your choices, Hoederer\'s stage and the meters behind it, and your settings. ' +
+      "Updates never touch it, ten daily backups are kept" + (sv.mirror ? ", and a copy lives in your Anki profile folder, so even removing and reinstalling the add-on loses nothing" : "") + ".</p>" +
+      '<p class="small">' + where + "</p>" +
+      '<div class="row">' + btn("Export save…", "", "ghost", "save-export") + btn("Import save…", "", "ghost", "save-import") + "</div>";
+  }
+  function saveExport() {
+    Bridge.call("save.export").then(function (res) { if (res && res.path) toast("Saved a copy to " + esc(res.path), 4200); }, toastError);
+  }
+  function saveImportAsk() {
+    openOverlay('<section class="panel dialog"><div class="eyebrow">Your save</div><h2>Import a save?</h2>' +
+      "<p>The file you pick replaces your current progress: supplies, episodes, choices, everything. Your current save is copied to the backups folder first, so you can go back.</p>" +
+      "<p class=\"muted small\">Your Anki cards are not touched either way.</p>" +
+      '<div class="row">' + btn("Choose a file…", "", "primary", "save-import-go") + btn("Cancel", "Esc", "ghost", "close-overlay") + "</div></section>", function () {});
+  }
+  function saveImport() {
+    Bridge.call("save.import").then(function (res) {
+      if (!res || res.cancelled) return;
+      closeOverlay(); applyCamp(res.camp); G.storyLoaded = false; renderCamp(true);
+      toast("Save imported.", 3000);
+    }, toastError);
   }
 
   function saveSetting(key, value) {
@@ -1482,6 +1515,7 @@
       "journal": guarded(openJournal), "customize": guarded(openCustomize), "story-now": function () { G.storySnooze = false; closeOverlay(); maybeStory(true); },
       "replay": function () { closeOverlay(); replayScene(el.dataset.id); },
       "map-open": function () { closeOverlay(); openMap(); },
+      "save-export": saveExport, "save-import": saveImportAsk, "save-import-go": saveImport,
       "map-close": function () { renderCamp(true); },
       "map-leg": function () { G.mapLeg = Number(el.dataset.leg); renderMap(); },
       "map-node": function () { mapNode(el.dataset.id); },

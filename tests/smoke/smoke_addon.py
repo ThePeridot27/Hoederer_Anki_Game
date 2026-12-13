@@ -184,6 +184,22 @@ def run():
         js("JSON.stringify(Game._state.camp.meters || null)", "meters")
         js("Game._state.camp.line || ''", "camp_line")
         js(key % ("m", "false", "false")); wait(300)
+        def save_checks():
+            import tempfile
+            mirror = win.state.mirror
+            results["save_mirrored"] = bool(mirror) and os.path.exists(os.path.join(mirror, "save.json"))
+            out = os.path.join(tempfile.mkdtemp(), "export.json")
+            win.cmd_save_export(out)
+            results["save_exported"] = json.load(open(out, encoding="utf-8")).get("version") == 1
+            col = win.mw.col
+            fd = col.sched.get_or_create_filtered_deck(deck_id=0)
+            fd.name = "Smoke filtered"
+            fd.config.search_terms[0].search = "deck:Psychology"
+            col.sched.add_or_update_filtered_deck(fd)
+            results["filtered_listed"] = "Smoke filtered" in win.cmd_camp()["study_decks"]
+            win.cmd_settings_set("studies_deck", "Smoke filtered")
+            results["filtered_limits"] = bool(win.cmd_camp()["studies"]["limits"].get("filtered"))
+        py(save_checks)
         js("Game._state.restart === false", "no_restart_notice")
         js("Bridge.call('log', {message: 'smoke: page error logging works', where: 'smoke'}).then(function () { window.__logok = 1; })")
         until("window.__logok === 1", 5000)

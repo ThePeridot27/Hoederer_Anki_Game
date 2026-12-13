@@ -33,6 +33,8 @@ checks = {"camp rendered": bool(r.get("camp_number")), "kept one": r.get("kept")
           "campaign map shows the Siege episodes": int(r.get("map_rows") or 0) == 9,
           "an episode waits for its learning gate": str(r.get("unlock_gate", "")).startswith("Opens"),
           "meters and a camp line": '"trust"' in str(r.get("meters")) and bool(r.get("camp_line")),
+          "save mirrored to the profile and exported": r.get("save_mirrored") is True and r.get("save_exported") is True,
+          "filtered deck on the medic's shelf": r.get("filtered_listed") is True and r.get("filtered_limits") is True,
           "no timeouts": not r.get("timeouts"),
           "versions match (no restart notice)": r.get("no_restart_notice") is True,
           "page errors reach error.log": r.get("page_log_written") is True,

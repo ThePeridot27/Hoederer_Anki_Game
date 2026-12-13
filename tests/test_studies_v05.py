@@ -204,3 +204,37 @@ def test_old_default_moves_to_reveal_once(tmp_path):
     assert st.settings["studies_commit"] == "think"
     st.set_setting("studies_commit", "type")  # choosing it again later sticks
     assert GameState(str(folder)).settings["studies_commit"] == "type"
+
+
+# --- filtered decks on the medic's shelf (v0.8.1) ---------------------------------------
+
+def test_filtered_deck_on_the_medics_shelf(world):
+    from hoederer.engine import GameError
+    col, state, engine, _ = world
+    did = col.decks.id("Psihologija")
+    basic = col.models.by_name("Basic")
+    for i in range(12):
+        n = col.new_note(basic)
+        n["Front"], n["Back"] = f"fq{i}", f"fa{i}"
+        col.add_note(n, did)
+    fd = col.sched.get_or_create_filtered_deck(deck_id=0)
+    fd.name = "Exam cram"
+    fd.config.search_terms[0].search = "deck:Psihologija"
+    col.sched.add_or_update_filtered_deck(fd)
+    assert "Exam cram" in engine.study_deck_names() and "Exam cram" not in engine.deck_names()
+    assert engine.is_filtered("Exam cram") and not engine.is_filtered("Psihologija")
+    state.settings["studies_deck"] = "Exam cram"
+    assert engine.studies_deck_name() == "Exam cram"
+    counts = engine.studies_counts()
+    in_deck = set(col.find_cards('deck:"Exam cram"'))
+    assert in_deck and sum(counts.values()) > 0
+    lim = engine.deck_limits("Exam cram")
+    assert lim["filtered"] is True and lim["new_usual"] is None
+    with pytest.raises(GameError):
+        engine.set_today_limits("Exam cram", new=3)
+    res = engine.studies_next()
+    assert not res["done"]
+    cid = res["card"]["cid"]
+    assert cid in in_deck  # the shelf serves the filtered deck's own queue
+    engine.studies_answer(cid, "good")
+    assert col.get_card(cid).reps == 1

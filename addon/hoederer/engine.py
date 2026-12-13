@@ -95,7 +95,16 @@ class Engine:
             self.col.decks.select(did)
 
     def deck_names(self) -> list[str]:
+        """Regular decks: the language deck must be one (the Siege and its tags need the cards' home deck)."""
         return sorted(d.name for d in self.col.decks.all_names_and_ids(include_filtered=False))
+
+    def study_deck_names(self) -> list[str]:
+        """Decks the medic's shelf can study: regular and filtered."""
+        return sorted(d.name for d in self.col.decks.all_names_and_ids(include_filtered=True))
+
+    def is_filtered(self, name: str) -> bool:
+        did = self.col.decks.id_for_name(name)
+        return bool(did) and bool(self.col.decks.get(did).get("dyn"))
 
     def today(self) -> int:
         return self.col.sched.today
@@ -401,6 +410,9 @@ class Engine:
         if not did:
             raise GameError("That deck no longer exists.")
         deck = self.col.decks.get(did)
+        if deck.get("dyn"):
+            # a filtered deck has no daily limits: it shows what its search gathered
+            return {"filtered": True, "new_today": None, "review_today": None, "new_usual": None, "review_usual": None, "preset": ""}
         conf = self.col.decks.config_dict_for_deck_id(did)
         today = self.col.sched.today
 
@@ -414,6 +426,7 @@ class Engine:
             "new_usual": deck.get("newLimit") if deck.get("newLimit") is not None else conf["new"]["perDay"],
             "review_usual": deck.get("reviewLimit") if deck.get("reviewLimit") is not None else conf["rev"]["perDay"],
             "preset": conf.get("name", ""),
+            "filtered": False,
         }
 
     def set_today_limits(self, name: str, new: Any = None, review: Any = None) -> dict[str, Any]:
@@ -424,6 +437,8 @@ class Engine:
         if not did:
             raise GameError("That deck no longer exists.")
         deck = self.col.decks.get(did)
+        if deck.get("dyn") and (new is not None or review is not None):
+            raise GameError("A filtered deck has no daily limits. Change its search or limit in Anki (Rebuild) instead.")
         today = self.col.sched.today
         changed = False
         for key, value in (("newLimitToday", new), ("reviewLimitToday", review)):

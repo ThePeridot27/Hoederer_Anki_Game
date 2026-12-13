@@ -56,6 +56,8 @@
       clarity: { value: 100, tier: Number(params.get("clarity") || 0), missed: 0 },
       studies: studiesInfo(),
       portraits: PORTRAITS, player: PLAYER, stage: 1, story: storyPayload(),
+      study_decks: ["Default", "KANJI::Core 2000 kanji vocab", "KANJI::Reading vocab", "Psihologija", "Psiho izpit (filtered)"],
+      save: { episodes: 2, latest: "Who's in the House", latest_part: "The Siege", mirror: true, restored: false },
       meters: { trust: mode === "unstarted" ? 0 : 3, respect: 0, bond: 0, stage: 1, stage_name: "Outsider", next: null, campaign: { pool: 0, secured: 0, share: 0 } },
       lang_today: { cards: mode === "unstarted" ? 0 : 57, bundles: 5, to_next_bundle: 3, bundle_size: 10, bundle_pay: 4, bundle_pay_review: 2, watch_bonus: 10, watch_done: mode === "capped" },
     };

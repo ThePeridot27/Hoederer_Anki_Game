@@ -1,7 +1,11 @@
-"""The game's own save file: settings, ledger, Siege progress, flags.
+"""The game's own save file: settings, ledger, Siege progress, story progress, flags.
 
 Kept separate from Anki's collection. Removing the add-on leaves cards untouched.
-Writes are atomic (temp file + replace) and a rolling daily copy is kept.
+Writes are atomic (temp file + replace) after every answer and every story choice.
+Anki keeps an add-on's user_files folder through updates, so updates never touch the
+save; a rolling daily copy is kept, and a mirror copy lives in the Anki profile folder
+so even deleting and reinstalling the add-on loses nothing (D65). Export and import
+move a save by hand.
 """
 
 from __future__ import annotations
@@ -142,11 +146,17 @@ def _merge(defaults: dict, loaded: dict) -> dict:
     return out
 
 
+class SaveError(Exception):
+    pass
+
+
 class GameState:
-    def __init__(self, folder: str) -> None:
+    def __init__(self, folder: str, mirror: str | None = None) -> None:
         self.folder = folder
         self.path = os.path.join(folder, "save.json")
         self.backup_dir = os.path.join(folder, "save_backups")
+        self.mirror = mirror  # a second copy outside the add-on (the Anki profile folder)
+        self.restored_from_mirror = False
         os.makedirs(self.folder, exist_ok=True)
         self.data = self._load()
         self._migrate()
@@ -155,6 +165,16 @@ class GameState:
     # persistence -----------------------------------------------------------
 
     def _load(self) -> dict:
+        mirror_path = os.path.join(self.mirror, "save.json") if self.mirror else None
+        if not os.path.exists(self.path) and mirror_path and os.path.exists(mirror_path):
+            # the add-on was removed and reinstalled: the profile folder kept a copy
+            try:
+                with open(mirror_path, encoding="utf-8") as f:
+                    loaded = json.load(f)
+                self.restored_from_mirror = True
+                return _merge(DEFAULT_STATE, loaded)
+            except (OSError, ValueError):
+                pass
         if os.path.exists(self.path):
             try:
                 with open(self.path, encoding="utf-8") as f:
@@ -226,6 +246,43 @@ class GameState:
             json.dump(self.data, f, ensure_ascii=False, indent=1)
         os.replace(tmp, self.path)
         self._rolling_backup()
+        self._mirror_copy()
+
+    def _mirror_copy(self) -> None:
+        if not self.mirror:
+            return
+        try:
+            os.makedirs(self.mirror, exist_ok=True)
+            tmp = os.path.join(self.mirror, "save.json.tmp")
+            shutil.copy(self.path, tmp)
+            os.replace(tmp, os.path.join(self.mirror, "save.json"))
+        except OSError:
+            pass  # the mirror is a convenience; the main save is already written
+
+    # export and import ------------------------------------------------------
+
+    def export_to(self, path: str) -> None:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(self.data, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, path)
+
+    def import_from(self, path: str) -> None:
+        """Replace the save with an exported one. The current save is kept in save_backups first."""
+        try:
+            with open(path, encoding="utf-8") as f:
+                loaded = json.load(f)
+        except (OSError, ValueError) as err:
+            raise SaveError("That file isn't a readable save.") from err
+        if not isinstance(loaded, dict) or not isinstance(loaded.get("version"), int) or not isinstance(loaded.get("days"), dict):
+            raise SaveError("That file isn't a save from this game.")
+        os.makedirs(self.backup_dir, exist_ok=True)
+        if os.path.exists(self.path):
+            shutil.copy(self.path, os.path.join(self.backup_dir, time.strftime("before-import-%Y%m%d-%H%M%S.json")))
+        self.data = _merge(DEFAULT_STATE, loaded)
+        self._migrate()
+        self._undo_stack.clear()
+        self.save()
 
     def _rolling_backup(self) -> None:
         os.makedirs(self.backup_dir, exist_ok=True)

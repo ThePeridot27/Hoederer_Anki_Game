@@ -17,13 +17,13 @@ from aqt.webview import AnkiWebView
 from . import portraits
 from .engine import Engine, GameError
 from .lines import Lines, part_of_day
-from .state import SIEGE_BROKEN_BONUS, GameState
+from .state import SIEGE_BROKEN_BONUS, GameState, SaveError
 from .story import StoryBook
 
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.8.0 (Chapter 1, vocab gate, campaign map)"
+VERSION = "0.8.1 (filtered decks, save export and mirror)"
 STAGE_GATES = {  # D45, tuned in M3 (D60): leg opened + Trust, Respect, Bond
     3: {"leg": 4, "trust": 15, "respect": 5, "bond": 0},
     4: {"leg": 8, "trust": 40, "respect": 15, "bond": 30},
@@ -49,7 +49,14 @@ class GameWindow(QDialog):
         self.web = AnkiWebView(self, title="hoederer_camp")
         layout.addWidget(self.web)
 
-        self.state = GameState(USER_FILES)
+        try:
+            mirror = os.path.join(mw.pm.profileFolder(), "hoederer_camp")
+        except Exception:
+            mirror = None
+        self.state = GameState(USER_FILES, mirror)
+        if self.state.data.get("last_version") != VERSION:
+            self.state.data["last_version"] = VERSION
+            self.state.save()
         self.engine = Engine(mw.col, self.state)
         self.lines = Lines(os.path.join(ADDON_ROOT, "content", "lines_m1.json"), self.state,
                            os.path.join(ADDON_ROOT, "content", "camp_lines.json"))
@@ -199,6 +206,7 @@ class GameWindow(QDialog):
             "phase": phase,
             "deck": self.engine.deck_name(),
             "decks": self.engine.deck_names(),
+            "study_decks": self.engine.study_deck_names(),
             "today": today,
             "day_ledger": self.state.day(today),
             "totals": self.state.data["totals"],
@@ -219,10 +227,13 @@ class GameWindow(QDialog):
             "ledger": self.engine.ledger(14),
             "clarity": clarity,
             "studies": self._studies_info(),
+            "save": self._save_info(),
         }
 
     def cmd_settings_set(self, key: str, value: Any) -> dict[str, Any]:
-        if key in ("deck", "studies_deck") and value and value not in self.engine.deck_names():
+        if key == "deck" and value and value not in self.engine.deck_names():
+            raise GameError("No deck with that name.")
+        if key == "studies_deck" and value and value not in self.engine.study_deck_names():
             raise GameError("No deck with that name.")
         if key == "studies_deck" and value and value == self.engine.deck_name():
             raise GameError("That is your language deck. Pick another deck for your studies.")
@@ -257,6 +268,45 @@ class GameWindow(QDialog):
         except ValueError as err:
             raise GameError(str(err)) from err
         return {"story": self.story.payload(self.engine.today(), siege, extra), "supplies": self.state.data["supplies"]}
+
+    # commands: the save ---------------------------------------------------------------
+
+    def _save_info(self) -> dict[str, Any]:
+        seen = self.story.journal()
+        return {
+            "episodes": len(seen),
+            "latest": seen[-1]["title"] if seen else "",
+            "latest_part": seen[-1]["part"] if seen else "",
+            "mirror": bool(self.state.mirror),
+            "restored": self.state.restored_from_mirror,
+            "folder": USER_FILES,
+        }
+
+    def cmd_save_export(self, path: str | None = None) -> dict[str, Any]:
+        if not path:
+            path, _ = QFileDialog.getSaveFileName(
+                self, "Export your save", os.path.join(self._last_dir, time.strftime("a_spared_life_save_%Y-%m-%d.json")), "Save (*.json)"
+            )
+            if not path:
+                return {"cancelled": True}
+        try:
+            self.state.export_to(path)
+        except OSError as err:
+            raise GameError(f"Couldn't write the file ({err.strerror}).") from err
+        self._last_dir = os.path.dirname(path)
+        return {"path": path}
+
+    def cmd_save_import(self, path: str | None = None) -> dict[str, Any]:
+        if not path:
+            path, _ = QFileDialog.getOpenFileName(self, "Import a save", self._last_dir, "Save (*.json)")
+            if not path:
+                return {"cancelled": True}
+        try:
+            self.state.import_from(path)
+        except SaveError as err:
+            raise GameError(str(err)) from err
+        self._studies_session = 0
+        return {"camp": self.cmd_camp()}
 
     # commands: customize ------------------------------------------------------------
 
