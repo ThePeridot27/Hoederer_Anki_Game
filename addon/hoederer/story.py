@@ -289,6 +289,8 @@ class StoryBook:
             "cost": EPISODE_COST,
             "opened_today": self.progress.get("last_unlock_day") == today,
             "destination": "Kesselhall" if self.leg_started(1) is not None else None,
+            "features": sorted({f.strip() for n in self.ordered() if self.seen(n["id"]) for f in str(n.get("map", "")).split(",") if f.strip()}),
+            "count": next((int(n["count"]) for n in reversed(self.ordered()) if self.seen(n["id"]) and str(n.get("count", "")).isdigit()), None),
             "study": {"minutes": int((extra or {}).get("study_minutes", 0)), "needed": int((extra or {}).get("study_needed", 30)),
                       "done": bool((extra or {}).get("studied_today", True))},
             "seen": sum(1 for n in nodes if n["status"] == "seen"),

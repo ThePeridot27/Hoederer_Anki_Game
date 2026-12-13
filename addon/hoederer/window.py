@@ -23,7 +23,7 @@ from .story import StoryBook
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.9.0 (daily episodes, battle sounds, window close)"
+VERSION = "0.10.0 (the inked campaign map)"
 STAGE_GATES = {  # D45, tuned in M3 (D60): leg opened + Trust, Respect, Bond
     3: {"leg": 4, "trust": 15, "respect": 5, "bond": 0},
     4: {"leg": 8, "trust": 40, "respect": 15, "bond": 30},

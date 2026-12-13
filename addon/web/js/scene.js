@@ -45,7 +45,7 @@
     Luke: { slot: "luke", label: "Luke", player: true, horned: false, color: "#a7a39a" },
     Voice: { voice: true },
   };
-  var META_TAGS = { title: 1, part: 1, trigger: 1, pace: 1, after: 1, stage: 1, rev: 1, leg: 1, cost: 1 };
+  var META_TAGS = { title: 1, part: 1, trigger: 1, pace: 1, after: 1, stage: 1, rev: 1, leg: 1, cost: 1, count: 1, map: 1 };
   var SPEED = { slow: 28, normal: 55, fast: 120, instant: 0 };
   var TOKEN = /«([^/»]+)\/([^/»]+)\/([^»]+)»|｜?([一-鿿々〆ヵヶ]+)《([^》]+)》|\*([^*]+)\*/g;
   var JP = /[぀-ヿ一-鿿]/;

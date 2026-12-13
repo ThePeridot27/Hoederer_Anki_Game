@@ -549,46 +549,95 @@ mark.term { background: rgba(169,196,138,.16); color: var(--good); border-radius
 .map-screen { width: min(1280px, 100%); display: grid; grid-template-columns: 1fr minmax(300px, 360px); gap: 22px; align-items: start; }
 .map-panel { overflow: hidden; }
 .map-wrap { padding: 10px 16px 16px; }
-.mp-svg { width: 100%; height: auto; max-height: calc(100vh - 230px); display: block; }
-.mp-paper { fill: rgba(237, 227, 210, 0.035); stroke: var(--line); }
-.mp-ridge { fill: none; stroke: rgba(237, 227, 210, 0.16); stroke-width: 1.6; stroke-linejoin: round; }
-.mp-pine { fill: rgba(141, 154, 166, 0.22); }
-.mp-river { fill: none; stroke: rgba(110, 150, 180, 0.30); stroke-width: 6; stroke-linecap: round; }
-.mp-river-hi { fill: none; stroke: rgba(170, 200, 220, 0.20); stroke-width: 1.2; stroke-linecap: round; stroke-dasharray: 10 14; }
-.mp-fogrect { fill: rgba(13, 10, 10, 0.8); }
-.mp-contour { fill: none; stroke: rgba(237, 227, 210, 0.07); stroke-dasharray: 3 5; }
-.mp-road { fill: none; stroke-width: 3; stroke-linecap: round; }
-.mp-road.fogged { stroke: rgba(237, 227, 210, 0.13); stroke-dasharray: 2 10; stroke-width: 2.5; }
-.mp-road.reached { stroke: rgba(229, 100, 46, 0.75); stroke-dasharray: 9 7; }
-.mp-road.done { stroke: rgba(237, 227, 210, 0.62); }
-.mp-road.selected { stroke-width: 4.5; }
+.mp-svg { width: 100%; height: auto; max-height: calc(100vh - 230px); display: block; border-radius: 6px; box-shadow: 0 10px 40px rgba(0,0,0,.55); }
+.mp-svg .lbl { font-family: "IM Fell English", "Cormorant Garamond", Georgia, serif; font-size: 19px; fill: #2a1f16; text-anchor: middle; paint-order: stroke; stroke: #e6d7b8; stroke-width: 3.5px; stroke-linejoin: round; }
+.mp-svg .lbl.caps { font-family: "IM Fell English SC", "IM Fell English", Georgia, serif; letter-spacing: .12em; font-size: 20px; }
+.mp-svg .lbl.it { font-style: italic; text-anchor: start; }
+.mp-svg .lbl.sm { font-size: 16.5px; }
+.mp-svg .lbl.leg { font-style: italic; font-size: 18px; fill: #5a2a18; paint-order: stroke; stroke: #e9dcc0; stroke-width: 4px; stroke-linejoin: round; }
+.mp-page { fill: #e6d7b8; }
+.mp-fox circle { fill: #8a5a2a; opacity: .18; }
+.mp-tide { fill: none; stroke: #7a5a32; stroke-width: 1; }
+.mp-rule { fill: none; stroke: #6d8aa0; stroke-opacity: .16; stroke-width: 1; }
+.mp-margin { fill: none; stroke: #a0442c; stroke-opacity: .42; stroke-width: 1; }
+.country path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.country.pencil path { stroke: #5e574c; stroke-opacity: .2; stroke-width: .9; }
+.country.pencil .c-river-wash, .country.pencil .c-ripple, .country.pencil .c-flats { display: none; }
+.country.pencil .c-river { stroke-width: 1.6; }
+.country.ink path { stroke: #2a1f16; stroke-width: 1.2; }
+.country.ink .c-mtn { stroke-width: 1.5; fill: #e6d7b8; }
+.country.ink .c-shade { stroke-width: .8; stroke-opacity: .75; }
+.country.ink .c-hill { stroke-opacity: .7; }
+.country.ink .c-pine { stroke-width: 1; stroke: #33402a; }
+.country .c-river { stroke: #34495a; stroke-width: 2.2; }
+.country .c-river.thin { stroke-width: 1.4; }
+.country .c-river-wash { stroke: #7f9cae; stroke-opacity: .35; stroke-width: 12; }
+.country .c-river-wash.thin { stroke-width: 7; }
+.country .c-ripple { stroke: #34495a; stroke-opacity: .5; stroke-width: .7; }
+.country .c-flats { stroke: #2a1f16; stroke-width: 1.4; stroke-opacity: .5; }
+.mp-ahead .mp-road.ahead { stroke: #5e574c; stroke-opacity: .22; stroke-width: 1.4; stroke-dasharray: 1 7; }
+.mk-fort .glacis { fill: #cdb68c; fill-opacity: .55; stroke: none; transform: scale(1.12); transform-origin: 214px 508px; }
+.mk-fort .wall { fill: #e9dcc0; stroke: #2a1f16; stroke-width: 1.8; }
+.mk-fort .wall.in { fill: none; stroke-width: 1; }
+.mk-fort .yard { fill: url(#mpHatch); opacity: .45; }
+.mk-fort .keep { fill: #e9dcc0; stroke: #2a1f16; stroke-width: 1.6; }
+.mk-fort .trench { fill: none; stroke: #2a1f16; stroke-opacity: .55; stroke-width: 1.1; stroke-dasharray: 5 2 1 2; }
+.mk-lances path { fill: #8e2a1b; fill-opacity: .28; stroke: #6a2114; stroke-width: 1; }
+.mk-lances .fires circle { fill: #c2412a; opacity: .8; }
+.mk-goat path, .mk-dest path { fill: none; stroke: #2a1f16; stroke-width: 1.2; stroke-dasharray: 3 3; }
+.mk-dest path { stroke-dasharray: none; }
+.mk-cross path { stroke: #8e2a1b; stroke-width: 2.4; stroke-linecap: round; }
+.mk-ring circle { fill: #2a1f16; }
+.mk-white path { fill: none; stroke: #34495a; stroke-opacity: .55; stroke-width: 1; }
+.mk-town .houses { fill: #2a1f16; fill-opacity: .7; stroke: #2a1f16; stroke-width: .6; }
+.mk-town .stack { fill: #2a1f16; }
+.mk-town .smoke { fill: none; stroke: #5e574c; stroke-opacity: .6; stroke-width: 1.4; }
+.mk-compass circle { fill: none; stroke: #2a1f16; stroke-width: 1; }
+.mk-compass .ticks { stroke: #2a1f16; stroke-width: .8; }
+.mk-compass .pt { fill: #2a1f16; stroke: #2a1f16; stroke-width: .5; }
+.mk-compass .pt.red { fill: #8e2a1b; stroke: #8e2a1b; }
+.mk-compass .pt.light { fill: #e9dcc0; }
+.mk-compass .hub { fill: #e9dcc0; }
+.mk-scale rect { stroke: #2a1f16; stroke-width: .8; }
+.mk-scale rect.b { fill: #2a1f16; }
+.mk-scale rect.w { fill: #e9dcc0; }
+.mk-tally path { stroke: #2a1f16; stroke-width: 1.3; stroke-linecap: round; fill: none; }
+.mk-cart .frame { fill: #ecdfc4; stroke: #2a1f16; stroke-width: 1.4; }
+.mk-cart .frame.thin { fill: none; stroke-width: .7; }
+.mk-cart .curl { fill: none; stroke: #2a1f16; stroke-width: 1.2; }
+.mk-cart .title { font-family: "IM Fell English SC", Georgia, serif; font-size: 26px; letter-spacing: .08em; fill: #2a1f16; text-anchor: middle; }
+.mk-cart .sub { font-family: "IM Fell English", Georgia, serif; font-style: italic; font-size: 13px; fill: #4a3a2a; text-anchor: middle; }
+.mp-road { fill: none; stroke-linecap: round; }
+.mp-road.reached { stroke: #8e2a1b; stroke-width: 2.2; stroke-dasharray: 7 5; }
+.mp-road.done { stroke: #8e2a1b; stroke-width: 2.4; stroke-dasharray: 12 4 2 4; }
+.mp-road.selected { stroke-width: 3.6; }
 .mp-road-hit { fill: none; stroke: transparent; stroke-width: 22; cursor: pointer; }
-.mp-wall { fill: rgba(237, 227, 210, 0.04); stroke: rgba(237, 227, 210, 0.35); stroke-width: 2; stroke-dasharray: 5 4; }
-.mp-keep { fill: rgba(237, 227, 210, 0.55); }
-.mp-label { font-family: var(--font-ui); font-size: 15px; letter-spacing: .22em; text-transform: uppercase; fill: var(--ink-2); paint-order: stroke; stroke: #120f0f; stroke-width: 4px; }
-.fort-label { text-anchor: middle; }
-.dest-label { text-anchor: end; fill: var(--gold); }
-.mp-compass { font-family: var(--font-ui); font-size: 13px; letter-spacing: .2em; fill: var(--ink-3); text-anchor: end; }
 .mp-node { cursor: pointer; }
-.mp-node .dot { stroke-width: 2.4; transition: r .15s var(--ease); }
-.mp-node:hover .dot { r: 9.5; }
-.mp-node.st-seen .dot { fill: var(--ink); stroke: rgba(0,0,0,.5); }
-.mp-node.st-ready .dot { fill: var(--ember); stroke: var(--ember-2); }
-.mp-node.st-open .dot { fill: #1a1312; stroke: var(--ember-2); }
-.mp-node.st-short .dot, .mp-node.st-tomorrow .dot, .mp-node.st-queued .dot { fill: #1a1312; stroke: rgba(229,100,46,.55); stroke-dasharray: 3 2; }
-.mp-node.st-locked .dot { fill: #1a1312; stroke: var(--steel); }
-.mp-node.st-hidden .dot { fill: rgba(237, 227, 210, 0.22); stroke: none; }
-.mp-node .halo { fill: none; stroke: var(--ember-2); stroke-width: 1.5; opacity: .7; animation: halo 2.4s ease-in-out infinite; }
-.mp-node.st-locked .halo { stroke: var(--steel); }
+.mp-node .hit { fill: transparent; }
+.mp-node .back { fill: #e9dcc0; fill-opacity: .85; }
+.mp-node .dot { fill: #2a1f16; stroke: #2a1f16; stroke-width: 1.5; transition: r .15s var(--ease); }
+.mp-node .tick { fill: none; stroke: #e9dcc0; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mp-node:hover .dot { r: 8.5; }
+.mp-node .seal { fill: url(#mpSeal); stroke: #5e1a10; stroke-width: 1; }
+.mp-node .seal-in { fill: none; stroke: #e9a28a; stroke-opacity: .55; stroke-width: 1; }
+.mp-node .ring { fill: #e9dcc0; stroke: #c2412a; stroke-width: 2.6; }
+.mp-node:hover .ring { r: 11; }
+.mp-node.st-short .ring, .mp-node.st-tomorrow .ring, .mp-node.st-queued .ring, .mp-node.st-study .ring { stroke-dasharray: 3 2.4; }
+.mp-node.st-locked .ring { stroke: #5e574c; }
+.mp-node.st-hidden .dot { fill: #5e574c; fill-opacity: .5; stroke: none; }
+.mp-node.st-hidden .back { display: none; }
+.mp-node .halo { fill: none; stroke: #c2412a; stroke-width: 2; opacity: .85; animation: halo 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.mp-node.st-locked .halo { stroke: #5e574c; }
 @keyframes halo { 50% { opacity: .15; transform: scale(1.35); } }
-.mp-banner .pole { stroke: var(--ink); stroke-width: 2; }
-.mp-banner .flag { fill: var(--ember); }
-.mp-banner .glow { animation: breathe2 4s ease-in-out infinite; }
+.mp-banner .pole { stroke: #2a1f16; stroke-width: 1.8; }
+.mp-banner .flag { fill: #8e2a1b; stroke: #5e1a10; stroke-width: .8; }
+.mp-banner .shadow { fill: #2a1f16; opacity: .28; }
+.mp-banner .knob { fill: #2a1f16; }
 @keyframes breathe2 { 50% { opacity: .5; } }
 .mp-legend { display: flex; align-items: center; gap: 8px; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
 .mp-legend .lg { width: 11px; height: 11px; border-radius: 50%; display: inline-block; margin-left: 10px; border: 2px solid; }
-.mp-legend .lg.seen { background: var(--ink); border-color: var(--ink); }
-.mp-legend .lg.ready { background: var(--ember); border-color: var(--ember-2); }
+.mp-legend .lg.seen { background: #e9dcc0; border-color: #e9dcc0; }
+.mp-legend .lg.ready { background: #a8321f; border-color: #c2412a; }
 .mp-legend .lg.open { background: transparent; border-color: var(--ember-2); }
 .mp-legend .lg.hidden { background: rgba(237,227,210,.22); border-color: transparent; width: 8px; height: 8px; }
 .map-side { padding: 20px 22px 18px; max-height: calc(100vh - 150px); overflow: auto; }

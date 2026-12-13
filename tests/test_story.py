@@ -330,3 +330,21 @@ def test_tiered_lines_are_tagged_and_linted():
     assert "t:4: S tier without a ⟨translation⟩" in joined
     assert "t:5: S tier uses 1 word(s) outside" in joined and outside == ["t:5\t鬱憤"]
     assert not any(e.startswith("t:1:") for e in errors)
+
+
+def test_map_reveals_only_what_played_episodes_showed(state):
+    """D69: map marks and the company count come from scenes already seen, never from ones ahead."""
+    book = StoryBook(STORY, state)
+    ids = [s["id"] for s in sorted(book.scenes, key=lambda s: s["order"])]
+    blank = book.map(500, siege(started=False))
+    assert blank["features"] == [] and blank["count"] is None
+    tagged = [s for s in book.scenes if s.get("map") or s.get("count")]
+    assert tagged, "the story should carry map/count tags"
+    for i, sid in enumerate(ids):
+        book.mark_seen(sid, 500 + i, {}, ["hoederer", "ilse"])
+        m = book.map(500 + i, siege(started=False))
+        seen = set(ids[: i + 1])
+        allowed = {f.strip() for s in book.scenes if s["id"] in seen for f in str(s.get("map", "")).split(",") if f.strip()}
+        assert set(m["features"]) == allowed
+        counts = [int(s["count"]) for s in sorted(book.scenes, key=lambda s: s["order"]) if s["id"] in seen and str(s.get("count", "")).isdigit()]
+        assert m["count"] == (counts[-1] if counts else None)
