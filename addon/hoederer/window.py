@@ -23,7 +23,7 @@ from .story import StoryBook
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.5.1 (M0 + Act I)"
+VERSION = "0.6.0 (M0 + Act I, reviewed)"
 
 
 def addon_dir_name() -> str:
@@ -190,7 +190,8 @@ class GameWindow(QDialog):
         return {"known": self.engine.known_words(self.story.woven_words().keys())}
 
     def cmd_story_done(self, id: str, vars: dict | None = None, met: list | None = None, replay: bool = False) -> dict[str, Any]:  # noqa: A002
-        if not replay:
+        if not replay or self.story.revised(str(id)):
+            # a replay of a rewritten scene records its new choices; other replays change nothing
             self.story.mark_seen(str(id), self.engine.today(), vars or {}, met or [])
         siege = self.engine.siege_status()
         return {"story": self.story.payload(self.engine.today(), siege), "stage": self.state.data.get("stage", 1)}

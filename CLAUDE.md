@@ -8,6 +8,9 @@ This is an Anki add-on game ("A Spared Life"). The plan of record is the **proje
 - Rewards come only from checked answers or from showing up, never from self-grades.
 - The player experiences the story as a player. Plot twists live only in the sealed story bible; never quote sealed material in chat, commit messages or this repo's docs. Never send the player screenshots of story scenes.
 - Story sources are sealed (`story/sealed/*.sealed`: story bible, voice guide, Ink). Work on them with `python tools/seal.py open`, edit in `.story_work/` (git-ignored), then `python tools/seal.py close` and `python tools/build_story.py`. Read `story_bible.md` and `voice_guide.md` before writing any scene. The build's output never prints story text; keep it that way.
+- Rewriting a scene the player may already have seen: raise its `# rev:` knot tag. The Journal marks it Revised, and replaying it records the new choices.
+- Story quality: every act passes the sealed quality bar and an independent review before it ships (sealed bible, sections 14–16; decisions in `review_log`). Keep reviews cheap: one reviewer at a time, Sonnet for checks, reading only the files it needs. Never fan out several agents in parallel; it once used the player's whole usage limit.
+- Check every new character name against Arknights operator and NPC names before using it.
 - No official Arknights art, audio or text in the repo. The portrait slot loads whatever the player puts in `user_files/portraits`.
 - Every collection change goes through Anki's undo system.
 

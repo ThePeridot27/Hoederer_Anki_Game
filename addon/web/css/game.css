@@ -431,6 +431,9 @@ mark.term { background: rgba(169,196,138,.16); color: var(--good); border-radius
   background: rgba(0,0,0,.25); border: 1px solid var(--line); font-family: var(--font-story); font-size: 22px; text-align: left; }
 .jr-scene i { font-family: var(--font-ui); font-style: normal; font-size: 13px; letter-spacing: .2em; text-transform: uppercase; color: var(--ember-2); align-self: center; }
 .jr-scene:hover { border-color: rgba(229,100,46,.6); }
+.jr-scene .jr-rev { margin-left: auto; margin-right: 14px; align-self: center; font-family: var(--font-ui); font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ember-2); }
+#btnJournal { position: relative; }
+#btnJournal.has-revised::after { content: ""; position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--ember-2); box-shadow: 0 0 6px rgba(229,100,46,.8); }
 .muted { color: var(--ink-3) !important; } .small { font-size: 15px !important; }
 
 /* ---------- customize ---------- */

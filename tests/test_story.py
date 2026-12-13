@@ -250,3 +250,34 @@ def test_page_and_python_versions_match():
     with open(os.path.join(ROOT, "addon", "web", "js", "app.js"), encoding="utf-8") as f:
         js = _re.search(r'APP_VERSION = "([\d.]+)"', f.read()).group(1)
     assert py == js
+
+
+def test_revised_scene_is_flagged_and_replay_records_new_choices(state):
+    book = StoryBook(STORY, state)
+    first = book.scenes[0]["id"]
+    book.mark_seen(first, 10, {"said_thanks": True}, [])
+    assert not book.revised(first)
+    # simulate a save from before the scene was rewritten (it was played at revision 1)
+    state.data["story"]["seen_rev"][first] = 0
+    assert book.revised(first)
+    assert next(e for e in book.journal() if e["id"] == first)["revised"] is True
+    book.mark_seen(first, 20, {"said_thanks": False}, [])
+    assert not book.revised(first)
+    assert state.data["story"]["vars"]["said_thanks"] is False
+    assert state.data["story"]["seen"][first] == 10  # the first-seen day and pacing are unchanged
+
+
+def test_renamed_portrait_slot_migrates(tmp_path):
+    from hoederer.portraits import listing
+    folder = tmp_path / "portraits"
+    folder.mkdir()
+    (folder / "olga.png").write_bytes(b"\x89PNG\r\n\x1a\nx")
+    out = listing(str(folder), "/base", {})
+    assert "dagmar" in out and (folder / "dagmar.png").exists() and not (folder / "olga.png").exists()
+    st = GameState(str(tmp_path / "save"))
+    st.data["settings"]["portraits"]["olga"] = {"zoom": 2}
+    st.data["story"]["met"] = ["olga", "ilse"]
+    st.data["migrations"] = [m for m in st.data.get("migrations", []) if m != "renamed_dagmar"]
+    st._migrate()
+    assert st.data["settings"]["portraits"]["dagmar"]["zoom"] == 2
+    assert st.data["story"]["met"] == ["dagmar", "ilse"]

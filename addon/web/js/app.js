@@ -3,7 +3,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.5.1"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.6.0"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -307,6 +307,8 @@
     setLocus("The war table");
     setProgress(null);
     var c = G.camp;
+    var jb = $("#btnJournal");
+    if (jb) jb.classList.toggle("has-revised", !!(c.story && (c.story.journal || []).some(function (e) { return e.revised; })));
     var siege = c.phase === "siege";
     var line = c.line || (siege && !c.siege.started ? "He has not looked up from the map yet." : "");
     var quiet = !c.line;
@@ -1120,11 +1122,14 @@
     j.forEach(function (e) { if (!parts[e.part]) { parts[e.part] = []; order.push(e.part); } parts[e.part].push(e); });
     var body = order.length ? order.map(function (part) {
       return '<div class="jr-part"><div class="eyebrow">' + esc(part) + "</div>" + parts[part].map(function (e) {
-        return '<button class="jr-scene" data-action="replay" data-id="' + esc(e.id) + '"><span>' + esc(e.title) + "</span><i>Replay</i></button>";
+        return '<button class="jr-scene' + (e.revised ? " revised" : "") + '" data-action="replay" data-id="' + esc(e.id) + '"><span>' + esc(e.title) + "</span>" +
+          (e.revised ? '<b class="jr-rev">Revised</b>' : "") + "<i>Replay</i></button>";
       }).join("") + "</div>";
     }).join("") : '<p class="muted">Nothing yet. The story starts when you wake.</p>';
     openOverlay('<section class="panel dialog journal"><div class="eyebrow">Journal</div><h2>What has happened</h2>' +
-      '<p class="muted">Replays show the scene again. Your original choices stay as they were.</p>' + body +
+      '<p class="muted">Replays show the scene again. Your original choices stay as they were.' +
+      (j.some(function (e) { return e.revised; }) ? " Scenes marked <b>Revised</b> were rewritten after you saw them; replaying one records your new choices." : "") +
+      "</p>" + body +
       '<div class="row">' + btn("Done", "Esc", "primary", "close-overlay") + "</div></section>", function () {});
   }
 
@@ -1135,11 +1140,14 @@
     { who: "Ilse", role: "Medic", meet: "ilse", slots: [["ilse", "Portrait"]] },
     { who: "Hugo", role: "Recruit", meet: "hugo", slots: [["hugo", "Portrait"]] },
     { who: "Marthe", role: "Cook", meet: "marthe", slots: [["marthe", "Portrait"]] },
-    { who: "Olga", role: "Quartermaster", meet: "olga", slots: [["olga", "Portrait"]] },
+    { who: "Pim", role: "Cook's helper", meet: "pim", slots: [["pim", "Portrait"]] },
+    { who: "Dagmar", role: "Quartermaster", meet: "dagmar", slots: [["dagmar", "Portrait"]] },
     { who: "Erich", role: "Blade", meet: "erich", slots: [["erich", "Portrait"]] },
     { who: "Wenzel", role: "The oldest", meet: "wenzel", slots: [["wenzel", "Portrait"]] },
     { who: "Mirka", role: "Scout", meet: "mirka", slots: [["mirka", "Portrait"]] },
+    { who: "Rolf", role: "Sentry", meet: "rolf", slots: [["rolf", "Portrait"]] },
     { who: "Mercer", role: "Envoy", meet: "mercer", slots: [["mercer", "Portrait"]] },
+    { who: "Halloran", role: "Enemy captain", meet: "halloran", slots: [["halloran", "Portrait"]] },
   ];
   var FRAME0 = { zoom: 1, x: 50, y: 15, backdrop: "dark" };
 

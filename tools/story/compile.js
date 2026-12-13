@@ -17,7 +17,7 @@ try {
 }
 if (compiler.warnings && compiler.warnings.length) console.error(compiler.warnings.join("\n"));
 
-const META = ["title", "part", "trigger", "pace", "after", "stage"];
+const META = ["title", "part", "trigger", "pace", "after", "stage", "rev"];
 const json = story.ToJson();
 const scenes = [];
 let order = 0;

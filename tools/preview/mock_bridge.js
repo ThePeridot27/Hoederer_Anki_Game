@@ -22,7 +22,7 @@
     if (!ST) return { available: false, due: [], journal: [], vars: {}, met: [] };
     var due = SP.due ? [SP.due] : [];
     return { available: true, due: due.filter(function (d) { return !SP.seen[d]; }), vars: SP.vars, met: SP.met,
-      journal: ST.scenes.filter(function (s) { return SP.seen[s.id]; }).map(function (s) { return { id: s.id, title: s.title, part: s.part }; }) };
+      journal: ST.scenes.filter(function (s) { return SP.seen[s.id]; }).map(function (s) { return { id: s.id, title: s.title, part: s.part, revised: /[?&]revised=1/.test(location.search) && s.id !== "a1_night" }; }) };
   }
   var S = {
     settings: { deck: "KANJI::Core 2000 kanji vocab", siege_daily_cap: 150, context_on_prompt: true, autoplay_word_audio: true,

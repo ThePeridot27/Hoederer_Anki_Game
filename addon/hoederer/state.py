@@ -83,6 +83,7 @@ DEFAULT_STATE: dict[str, Any] = {
         "vars": {},  # the story's saved variables (choices and flags)
         "met": [],  # characters met, for the Customize screen
         "last_paced_day": None,
+        "seen_rev": {},  # scene id -> revision of the scene the player last played
     },
     "alt_readings": {},  # note id (str) -> [extra accepted readings]
     "lines_recent": {},  # line key -> recently used indexes
@@ -155,6 +156,14 @@ class GameState:
             if st.get("studies_commit") == "type":
                 st["studies_commit"] = "think"
             done.append("studies_reveal_default")
+        if "renamed_dagmar" not in done:
+            # v0.6: the quartermaster was renamed (her old name clashed with an Arknights operator)
+            if "olga" in st["portraits"] and "dagmar" not in st["portraits"]:
+                st["portraits"]["dagmar"] = st["portraits"].pop("olga")
+            met = self.data.get("story", {}).get("met", [])
+            self.data.setdefault("story", {})["met"] = ["dagmar" if m == "olga" else m for m in met]
+            done.append("renamed_dagmar")
+        self.data.setdefault("story", {}).setdefault("seen_rev", {})
         # older saves kept one portrait framing in flat settings; move it to the hoederer slot
         if "hoederer" not in st["portraits"] and (
             st.get("portrait_zoom", 1.0) != 1.0 or st.get("portrait_focus_y", 15) != 15 or st.get("portrait_backdrop", "dark") != "dark"

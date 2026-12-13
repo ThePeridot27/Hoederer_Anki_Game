@@ -33,17 +33,19 @@
     Ilse: { slot: "ilse", label: "Ilse", color: "#6f9aa0" },
     Hugo: { slot: "hugo", label: "Hugo", color: "#b39552" },
     Marthe: { slot: "marthe", label: "Marthe", color: "#c4834f" },
-    Olga: { slot: "olga", label: "Olga", color: "#93927f" },
+    Pim: { slot: "pim", label: "Pim", color: "#a8865a" },
+    Dagmar: { slot: "dagmar", label: "Dagmar", color: "#93927f" },
     Erich: { slot: "erich", label: "Erich", color: "#8a6767" },
     Wenzel: { slot: "wenzel", label: "Wenzel", color: "#9d8b73" },
     Mirka: { slot: "mirka", label: "Mirka", color: "#6c8c76" },
     Rolf: { slot: "rolf", label: "Rolf", color: "#878c95" },
-    Benno: { slot: null, label: "Benno", color: "#8a7f6c" },
+    Benno: { slot: "benno", label: "Benno", color: "#8a7f6c" },
     Mercer: { slot: "mercer", label: "Mercer", color: "#8a94ad", horned: false },
+    Halloran: { slot: "halloran", label: "Halloran", color: "#7d8596", horned: false },
     Luke: { slot: "luke", label: "Luke", player: true, horned: false, color: "#a7a39a" },
     Voice: { voice: true },
   };
-  var META_TAGS = { title: 1, part: 1, trigger: 1, pace: 1, after: 1 };
+  var META_TAGS = { title: 1, part: 1, trigger: 1, pace: 1, after: 1, stage: 1, rev: 1 };
   var SPEED = { slow: 28, normal: 55, fast: 120, instant: 0 };
   var TOKEN = /«([^/»]+)\/([^/»]+)\/([^»]+)»|｜?([一-鿿々〆ヵヶ]+)《([^》]+)》|\*([^*]+)\*/g;
   var JP = /[぀-ヿ一-鿿]/;

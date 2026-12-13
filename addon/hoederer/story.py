@@ -83,11 +83,28 @@ class StoryBook:
     def seen(self, scene_id: str) -> bool:
         return scene_id in self.progress["seen"]
 
+    @staticmethod
+    def rev_of(scene: dict[str, Any]) -> int:
+        try:
+            return int(scene.get("rev", 1))
+        except (TypeError, ValueError):
+            return 1
+
+    def revised(self, scene_id: str) -> bool:
+        """True when the player saw an older version of a scene that has since been rewritten."""
+        scene = self.scene(scene_id)
+        if scene is None or not self.seen(scene_id):
+            return False
+        played = int(self.progress.setdefault("seen_rev", {}).get(scene_id, 1))
+        return self.rev_of(scene) > played
+
     def mark_seen(self, scene_id: str, today: int, variables: dict[str, Any] | None, met: list[str] | None) -> None:
+        """Record a first play, or a replay of a revised scene (its new choices count)."""
         scene = self.scene(scene_id)
         if scene is None:
             return
         prog = self.progress
+        prog.setdefault("seen_rev", {})[scene_id] = self.rev_of(scene)
         if scene_id not in prog["seen"]:
             prog["seen"][scene_id] = today
             if scene.get("pace") == "daily":
@@ -162,7 +179,12 @@ class StoryBook:
         out = []
         for scene in sorted(self.scenes, key=lambda s: s.get("order", 0)):
             if self.seen(scene["id"]):
-                out.append({"id": scene["id"], "title": scene["title"], "part": scene.get("part", "")})
+                out.append({
+                    "id": scene["id"],
+                    "title": scene["title"],
+                    "part": scene.get("part", ""),
+                    "revised": self.revised(scene["id"]),
+                })
         return out
 
     def payload(self, today: int, siege: dict[str, Any]) -> dict[str, Any]:

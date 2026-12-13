@@ -13,7 +13,8 @@ IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 MAX_BYTES = 25 * 1024 * 1024
 
 HOEDERER_SLOTS = ["hoederer", "hoederer_stern", "hoederer_soft", "hoederer_smile", "hoederer_troubled"]
-CAST_SLOTS = ["luke", "ilse", "hugo", "marthe", "olga", "erich", "wenzel", "mirka", "rolf", "mercer"]
+CAST_SLOTS = ["luke", "ilse", "hugo", "marthe", "pim", "dagmar", "erich", "wenzel", "mirka", "rolf", "benno", "mercer", "halloran"]
+RENAMED_SLOTS = {"olga": "dagmar"}  # v0.6: a character renamed; her portrait file follows her
 SLOTS = HOEDERER_SLOTS + CAST_SLOTS
 
 
@@ -69,8 +70,23 @@ def install(folder: str, slot: str, source: str) -> str:
     return target_name
 
 
+def rename_legacy(folder: str) -> None:
+    """Move portrait files of renamed slots to their new slot, once."""
+    if not os.path.isdir(folder):
+        return
+    for old, new in RENAMED_SLOTS.items():
+        for name in os.listdir(folder):
+            stem, ext = os.path.splitext(name)
+            if stem == old and not find(folder, new):
+                try:
+                    os.replace(os.path.join(folder, name), os.path.join(folder, new + ext))
+                except OSError:
+                    pass
+
+
 def listing(folder: str, url_base: str, frames: dict) -> dict:
     """slot -> {url (cache-busted), frame} for every slot that has an image."""
+    rename_legacy(folder)
     out = {}
     for slot in SLOTS:
         name = find(folder, slot)
