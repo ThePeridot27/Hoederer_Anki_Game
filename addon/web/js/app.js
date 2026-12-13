@@ -3,7 +3,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.7.0"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.8.0"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -1135,7 +1135,7 @@
       var siege = G.camp.siege || {};
       return Scene.play({
         id: id, replay: !!replay, title: sceneTitle(id), vars: G.camp.story.vars, known: k.known,
-        portraits: G.camp.portraits, player: G.camp.player, settings: Object.assign({}, G.settings),
+        portraits: G.camp.portraits, player: G.camp.player, settings: Object.assign({}, G.settings), stage: G.camp.stage || 1,
         kept: siege.kept, lost: siege.lost,
         onSetting: function (key, value) { saveSetting(key, value); },
       });

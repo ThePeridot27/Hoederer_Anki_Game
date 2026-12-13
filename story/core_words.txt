@@ -1,0 +1,11 @@
+# Core list (D64): words the tiered Japanese lines may use that are not in the deck.
+# Grammar and the most basic words (N5 and early N4), written as the tokenizer's base form
+# (UniDic orthBase). Particles, auxiliaries and punctuation are always allowed.
+# Add a word here only if it is basic enough that any learner at the player's level knows it.
+俺 お前 僕 私 あなた あいつ こいつ そいつ 自分 誰 何 なに どこ いつ どう どうして なぜ どれ どの どっち
+これ それ あれ ここ そこ あそこ この その あの こう そう ああ こっち そっち あっち
+する いる ある なる 来る くる 行く いく 言う 思う 見る 聞く 分かる わかる できる 出来る やる くれる もらう あげる 待つ 寝る 起きる 食う 置く 持つ 取る 立つ 座る 帰る 入る 出る 知る 頼む
+いい 良い よい ない 無い 悪い 大きい 小さい 多い 少ない 長い 早い 遅い 寒い 暖かい 熱い 冷たい 強い 弱い
+もう まだ また よく 少し ちょっと 全部 みんな 皆 一人 二人 一つ 二つ 今 今日 明日 昨日 今夜 すぐ ずっと たぶん 多分 ほら はい いいえ うん ああ おい まあ さあ よし だめ 駄目 本当 ほんと
+やつ 奴 こと 事 もの 物 者 方 ほう 時 とき ところ 所 よう 様 ため 為 前 後 あと 中 上 下 外 横 方 うち 家 名前 人 ん
+一 二 三 四 五 六 七 八 九 十 百 千 日 年 月 時間

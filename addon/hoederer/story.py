@@ -103,8 +103,10 @@ class StoryBook:
         played = int(self.progress.setdefault("seen_rev", {}).get(scene_id, 1))
         return self.rev_of(scene) > played
 
-    def mark_seen(self, scene_id: str, today: int, variables: dict[str, Any] | None, met: list[str] | None) -> None:
-        """Record a first play, or a replay of a revised scene (its new choices count)."""
+    def mark_seen(self, scene_id: str, today: int, variables: dict[str, Any] | None, met: list[str] | None,
+                  replay: bool = False) -> None:
+        """Record a first play, or a replay of a revised scene (its new choices count; Bond
+        earned in the first play is not earned twice)."""
         scene = self.scene(scene_id)
         if scene is None:
             return
@@ -115,6 +117,8 @@ class StoryBook:
             if scene.get("pace") == "daily":
                 prog["last_paced_day"] = today
         for key, value in (variables or {}).items():
+            if key == "bond" and replay:
+                continue
             if key not in COMPUTED_VARS and isinstance(value, (str, int, float, bool)):
                 prog["vars"][key] = value
         for who in met or []:

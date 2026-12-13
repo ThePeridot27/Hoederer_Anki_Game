@@ -25,6 +25,8 @@ from hoederer.seal import read_sealed, write_sealed  # noqa: E402
 SEALED = os.path.join(ROOT, "story", "sealed")
 OUT = os.path.join(ROOT, "addon", "story", "story.sealed")
 DECK_WORDS = os.path.join(ROOT, "story", "deck_words.tsv")
+CORE_WORDS = os.path.join(ROOT, "story", "core_words.txt")
+WORK = os.path.join(ROOT, ".story_work")
 
 SPEAKERS_RE = re.compile(r"^\s*//\s*SPEAKERS:\s*(.+)$", re.M)  # allowed speakers live in the sealed sources
 JP_CHAR = re.compile(r"[぀-ヿ一-鿿]")
@@ -34,6 +36,10 @@ WOVEN = re.compile(r"«([^/»]+)/([^/»]+)/([^»]+)»")
 SPEAKER_LINE = re.compile(r"^\s*(?:[*+]\s*\[?)?([A-Z][A-Za-z]+):\s")
 CHOICE = re.compile(r"^\s*[*+]+\s*\[(.*)\]\s*$")
 KANA_ONLY = re.compile(r"^[぀-ヿー]+$")
+# Tiered lines (D64): ⟦W: woven English⟧⟦S: simple Japanese⟨tr⟩⟧⟦F: full Japanese⟨tr⟩⟧ in one line.
+# The build tags S and F with the deck words they use: ⟦S⦂水,飲む⦂…⟧. F! forces Full regardless of stage.
+TIER = re.compile(r"⟦([WSF])(!?)(?:⦂([^⦂⟧]*)⦂)?:?\s*([^⟧]*)⟧")
+FREE_POS = {"助詞", "助動詞", "補助記号", "記号", "空白", "接尾辞"}
 
 
 def load_deck_words() -> dict[str, str]:
@@ -44,6 +50,98 @@ def load_deck_words() -> dict[str, str]:
             if len(parts) >= 3:
                 words[parts[1]] = parts[2]
     return words
+
+
+def load_core_words() -> set[str]:
+    words: set[str] = set()
+    if os.path.exists(CORE_WORDS):
+        with open(CORE_WORDS, encoding="utf-8") as f:
+            for line in f:
+                if not line.startswith("#"):
+                    words.update(line.split())
+    return words
+
+
+_TAGGER = None
+
+
+def tagger():
+    global _TAGGER
+    if _TAGGER is None:
+        import fugashi  # pip install fugashi unidic-lite
+
+        _TAGGER = fugashi.Tagger()
+    return _TAGGER
+
+
+def tier_words(jp: str, deck: dict[str, str], core: set[str]) -> tuple[list[str], list[str]]:
+    """Deck words used in one Japanese tier segment, and words that are in neither list."""
+    text = WOVEN.sub(lambda m: m.group(1), jp.split("⟨", 1)[0])
+    text = re.sub(r"《[^》]*》", "", text)
+    kana_deck = {v: k for k, v in deck.items() if k == v}
+    toks = list(tagger()(text))
+    used: list[str] = []
+    outside: list[str] = []
+    skip = 0
+    for i, w in enumerate(toks):
+        if skip:
+            skip -= 1
+            continue
+        f = w.feature
+        base = f.orthBase or w.surface
+        if f.pos1 in FREE_POS or not JP_CHAR.search(w.surface):
+            continue
+        nxt = toks[i + 1].feature.orthBase if i + 1 < len(toks) else ""
+        if base + (nxt or "") in deck:  # 洗濯 + する, 勉強 + する
+            used.append(base + nxt)
+            skip = 1
+        elif base in deck:
+            used.append(base)
+        elif w.surface in deck:
+            used.append(w.surface)
+        elif base in kana_deck:
+            used.append(kana_deck[base])
+        elif base in core or w.surface in core or (getattr(f, "pos2", "") == "固有名詞") or re.fullmatch(r"[ァ-ヿ]+", w.surface):
+            continue
+        else:
+            outside.append(base)
+    return sorted(set(used)), sorted(set(outside))
+
+
+def tag_tiers(name: str, text: str, deck: dict[str, str], core: set[str]) -> tuple[str, list[str], list[str]]:
+    """Writes each S/F segment's deck words into the source (for the game's vocab gate) and lints
+    tiered lines. Returns (tagged text, errors, words outside both lists for .story_work)."""
+    errors: list[str] = []
+    outside_all: list[str] = []
+    out_lines = []
+    for no, raw in enumerate(text.splitlines(), 1):
+        if "⟦" not in raw or raw.lstrip().startswith("//"):
+            out_lines.append(raw)
+            continue
+        where = f"{name}:{no}"
+        segs = TIER.findall(raw)
+        tiers = [t for t, *_ in segs]
+        if "W" not in tiers:
+            errors.append(f"{where}: tiered line without a ⟦W⟧ tier")
+        if len(set(tiers)) != len(tiers):
+            errors.append(f"{where}: a tier appears twice")
+
+        def tag(m: re.Match) -> str:
+            tier, force, _old, body = m.groups()
+            if tier == "W":
+                return m.group(0)
+            if "⟨" not in body:
+                errors.append(f"{where}: {tier} tier without a ⟨translation⟩")
+            if KANJI.search(RUBY.sub("", body.split("⟨", 1)[0])):
+                errors.append(f"{where}: {tier} tier has kanji without furigana")
+            used, outside = tier_words(body, deck, core)
+            if outside:
+                errors.append(f"{where}: {tier} tier uses {len(outside)} word(s) outside the deck and the core list")
+                outside_all.extend(f"{where}\t{w}" for w in outside)
+            return f"⟦{tier}{force}⦂{','.join(used)}⦂{body}⟧"
+
+        out_lines.append(TIER.sub(tag, raw))
+    return "\n".join(out_lines), errors, outside_all
 
 
 def sources() -> list[tuple[str, str]]:
@@ -81,6 +179,8 @@ def lint(name: str, text: str, deck: dict[str, str], speakers: set[str]) -> tupl
         sp = SPEAKER_LINE.match(content)
         if sp and sp.group(1) not in speakers:
             errors.append(f"{where}: unknown speaker {sp.group(1)}")
+        if "⟦" in content:
+            continue  # tiered lines are linted segment by segment in tag_tiers
         is_choice = bool(CHOICE.match(content))
         spoken = content
         if sp:
@@ -122,10 +222,22 @@ def main() -> int:
     if not speakers:
         print("ERROR no '// SPEAKERS:' line in the sealed sources")
         return 1
+    core = load_core_words()
+    tagged: list[tuple[str, str]] = []
+    outside: list[str] = []
     for name, text in srcs:
         e, w = lint(name, text, deck, speakers)
         all_errors += e
         all_warnings += w
+        text2, e2, out2 = tag_tiers(name, text, deck, core)
+        all_errors += e2
+        outside += out2
+        tagged.append((name, text2))
+    if outside and os.path.isdir(WORK):
+        # the words themselves go to the git-ignored work folder, never to the console
+        with open(os.path.join(WORK, "lint_words.txt"), "w", encoding="utf-8") as f:
+            f.write("\n".join(outside) + "\n")
+        print("note: words outside the deck and core list are listed in .story_work/lint_words.txt")
     for w in all_warnings:
         print("warn ", w)
     for e in all_errors:
@@ -135,7 +247,7 @@ def main() -> int:
         return 1
     if lint_only:
         return 0
-    combined = "\n".join(text for _, text in srcs)
+    combined = "\n".join(text for _, text in tagged)
     with tempfile.TemporaryDirectory() as tmp:
         src = os.path.join(tmp, "story.ink")
         out = os.path.join(tmp, "story.json")

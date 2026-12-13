@@ -52,14 +52,21 @@ def test_seal_roundtrip_and_guard():
         unseal(blob.splitlines()[0] + "\n!!!!")
 
 
-def test_story_file_ships_act1():
+def test_story_file_ships_act1_and_part_two():
     book = StoryBook(STORY, GameState(tempfile.mkdtemp()))
     assert book.available, book.error
     ids = [s["id"] for s in book.scenes]
-    assert ids[0] == "prologue" and len(ids) == 9 and len(set(ids)) == 9
+    assert ids[0] == "prologue" and len(set(ids)) == len(ids)
+    act1 = [s for s in book.scenes if s["part"] in ("Prologue", "The Siege")]
+    assert len(act1) == 9 and all(book.leg_of(s) == 0 for s in act1)
     assert [s.get("stage") for s in book.scenes].count("2") == 1  # one scene moves Hoederer to stage 2
+    legs = [book.leg_of(s) for s in book.ordered()]
+    assert legs == sorted(legs)  # the road only goes forward
+    for leg in set(legs) - {0}:
+        own = [s for s in book.scenes if book.leg_of(s) == leg]
+        assert 3 <= len(own) <= 6 and len({s["part"] for s in own}) == 1  # 3 to 6 knots, one chapter title
     for scene in book.scenes:
-        assert scene["title"] and scene["trigger"] and scene["part"] in ("Prologue", "The Siege")
+        assert scene["title"] and scene["trigger"]
     json.loads(book.story_json())  # the compiled Ink is valid JSON
     assert book.woven_words()  # woven words are listed with their readings
     assert "pname" in book.data["vars"] and "pname_jp" in book.data["vars"]
@@ -298,3 +305,26 @@ def test_renamed_portrait_slot_migrates(tmp_path):
     st._migrate()
     assert st.data["settings"]["portraits"]["dagmar"]["zoom"] == 2
     assert st.data["story"]["met"] == ["dagmar", "ilse"]
+
+
+def test_tiered_lines_are_tagged_and_linted():
+    import build_story
+
+    deck = build_story.load_deck_words()
+    core = build_story.load_core_words()
+    src = "\n".join([
+        "Hoederer: ⟦W: Drink. «水/みず/water».⟧⟦S: 水《みず》だ。飲《の》め。⟨Water. Drink.⟩⟧",
+        "Hoederer: ⟦S: 水《みず》だ。⟨Water.⟩⟧",                       # no woven tier
+        "Hoederer: ⟦W: Water.⟧⟦S: 水だ。⟨Water.⟩⟧",                    # kanji without furigana
+        "Hoederer: ⟦W: Water.⟧⟦S: 水《みず》だ。⟧",                     # no translation
+        "Hoederer: ⟦W: x⟧⟦S: 鬱憤《うっぷん》だ。⟨Pent-up anger.⟩⟧",    # outside deck and core list
+    ])
+    tagged, errors, outside = build_story.tag_tiers("t", src, deck, core)
+    first = tagged.splitlines()[0]
+    assert "⟦S⦂" in first and "水" in first.split("⦂")[1] and "飲む" in first.split("⦂")[1]
+    joined = " | ".join(errors)
+    assert "t:2: tiered line without a ⟦W⟧ tier" in joined
+    assert "t:3: S tier has kanji without furigana" in joined
+    assert "t:4: S tier without a ⟨translation⟩" in joined
+    assert "t:5: S tier uses 1 word(s) outside" in joined and outside == ["t:5\t鬱憤"]
+    assert not any(e.startswith("t:1:") for e in errors)

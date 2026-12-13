@@ -17,7 +17,7 @@ try {
 }
 if (compiler.warnings && compiler.warnings.length) console.error(compiler.warnings.join("\n"));
 
-const META = ["title", "part", "trigger", "pace", "after", "stage", "rev"];
+const META = ["title", "part", "trigger", "pace", "after", "stage", "rev", "leg", "cost"];
 const json = story.ToJson();
 const scenes = [];
 let order = 0;
@@ -39,6 +39,8 @@ for (const name of story.mainContentContainer.namedContent.keys()) {
 const woven = new Set();
 const code = source.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n");
 for (const m of code.matchAll(/«([^/»]+)\/([^/»]+)\/([^»]+)»/g)) woven.add(m[1]);
+// tiered lines: the deck words each Japanese tier needs (written in by build_story.py)
+for (const m of code.matchAll(/⟦[SF]!?⦂([^⦂⟧]*)⦂/g)) m[1].split(",").filter(Boolean).forEach((w) => woven.add(w));
 const vars = [];
 for (const k of story.variablesState._globalVariables.keys()) vars.push(k);
 fs.writeFileSync(outPath, JSON.stringify({ story: json, scenes, woven: [...woven], vars }));

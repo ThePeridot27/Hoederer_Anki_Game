@@ -23,7 +23,7 @@ from .story import StoryBook
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.7.0 (campaign map, supplies, camp lines)"
+VERSION = "0.8.0 (Chapter 1, vocab gate, campaign map)"
 STAGE_GATES = {  # D45, tuned in M3 (D60): leg opened + Trust, Respect, Bond
     3: {"leg": 4, "trust": 15, "respect": 5, "bond": 0},
     4: {"leg": 8, "trust": 40, "respect": 15, "bond": 30},
@@ -75,6 +75,7 @@ class GameWindow(QDialog):
                 base + "js/sfx.js",
                 base + "js/embers.js",
                 base + "js/unease.js",
+                base + "js/tiers.js",
                 base + "js/scene.js",
                 base + "js/map.js",
                 base + "js/app.js",
@@ -241,7 +242,7 @@ class GameWindow(QDialog):
     def cmd_story_done(self, id: str, vars: dict | None = None, met: list | None = None, replay: bool = False) -> dict[str, Any]:  # noqa: A002
         if not replay or self.story.revised(str(id)):
             # a replay of a rewritten scene records its new choices; other replays change nothing
-            self.story.mark_seen(str(id), self.engine.today(), vars or {}, met or [])
+            self.story.mark_seen(str(id), self.engine.today(), vars or {}, met or [], replay=bool(replay))
         siege = self.engine.siege_status()
         extra = self._story_extra()
         return {"story": self.story.payload(self.engine.today(), siege, extra), "stage": self.state.data.get("stage", 1),

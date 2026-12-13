@@ -45,7 +45,7 @@
     Luke: { slot: "luke", label: "Luke", player: true, horned: false, color: "#a7a39a" },
     Voice: { voice: true },
   };
-  var META_TAGS = { title: 1, part: 1, trigger: 1, pace: 1, after: 1, stage: 1, rev: 1 };
+  var META_TAGS = { title: 1, part: 1, trigger: 1, pace: 1, after: 1, stage: 1, rev: 1, leg: 1, cost: 1 };
   var SPEED = { slow: 28, normal: 55, fast: 120, instant: 0 };
   var TOKEN = /«([^/»]+)\/([^/»]+)\/([^»]+)»|｜?([一-鿿々〆ヵヶ]+)《([^》]+)》|\*([^*]+)\*/g;
   var JP = /[぀-ヿ一-鿿]/;
@@ -62,16 +62,24 @@
 
   // ---------- text ----------
   function parseLine(raw) {
-    var text = raw.replace(/\s+$/, "");
+    // tiered lines: the vocab gate picks the version the player can read (tiers.js)
+    var tiered = window.Tiers ? Tiers.resolve(raw, S ? S.known : {}, S ? S.stage : 1) : { text: raw, tier: null };
+    var text = tiered.text.replace(/\s+$/, "");
     var who = null, m = /^([A-Z][A-Za-z]+):\s(.*)$/.exec(text);
     if (m && CAST[m[1]]) { who = m[1]; text = m[2]; }
     var tr = [];
     text = text.replace(/⟨([^⟩]*)⟩/g, function (_, t) { tr.push(t); return ""; }).trim();
-    return { who: who, text: text, tr: tr.join(" "), jp: tr.length > 0 && JP.test(text) };
+    return { who: who, text: text, tr: tr.join(" "), jp: tr.length > 0 && JP.test(text), tier: tiered.tier };
   }
 
   // Splits a line into typewriter units: one per plain character, one per ruby/woven word.
-  function units(text) {
+  // In a Full-tier line, furigana shows only on words the player hasn't learned.
+  function knownBase(base) {
+    if (!S) return false;
+    for (var w in S.known) if (w === base || w.indexOf(base) === 0) return true;
+    return false;
+  }
+  function units(text, tier) {
     var out = [], last = 0, m;
     TOKEN.lastIndex = 0;
     function plain(s) { for (var i = 0; i < s.length; i++) out.push(esc(s.charAt(i))); }
@@ -81,7 +89,8 @@
         if (S && S.known[m[1]]) out.push('<span class="woven" title="' + esc(m[3]) + '"><ruby>' + esc(m[1]) + "<rt>" + esc(m[2]) + "</rt></ruby></span>");
         else out.push('<span class="woven-gloss">' + esc(m[3]) + "</span>");
       } else if (m[4]) {
-        out.push("<ruby>" + esc(m[4]) + "<rt>" + esc(m[5]) + "</rt></ruby>");
+        if (tier === "F" && knownBase(m[4])) out.push(esc(m[4]));
+        else out.push("<ruby>" + esc(m[4]) + "<rt>" + esc(m[5]) + "</rt></ruby>");
       } else if (m[6]) {
         for (var i = 0; i < m[6].length; i++) out.push("<em>" + esc(m[6].charAt(i)) + "</em>");
       }
@@ -90,7 +99,7 @@
     plain(text.slice(last));
     return out;
   }
-  function richHtml(text) { return units(text).join(""); }
+  function richHtml(text, tier) { return units(text, tier).join(""); }
 
   function displayName(who) {
     if (who === "Luke") return (S && S.player && S.player.name) || "Luke";
@@ -155,7 +164,7 @@
     return new Promise(function (resolve) {
       S = {
         id: opts.id, resolve: resolve, settings: opts.settings || {}, portraits: opts.portraits || {}, player: opts.player || {},
-        known: {}, expr: {}, met: {}, log: [], showTr: false, typing: null, waiting: false, choices: null,
+        known: {}, expr: {}, met: {}, log: [], stage: Number(opts.stage || 1), showTr: false, typing: null, waiting: false, choices: null,
         portraitKey: "", portraitWho: null, snow: false, menu: false, ended: false, title: opts.title || "",
       };
       (opts.known || []).forEach(function (w) { S.known[w] = 1; });
@@ -241,13 +250,13 @@
     nameEl.textContent = who && !voice ? displayName(who) : "";
     nameEl.style.color = who && CAST[who] && CAST[who].color ? CAST[who].color : "";
     showPortrait(voice ? null : who);
-    var parts = units(line.text);
+    var parts = units(line.text, line.tier);
     textEl.className = "sc-text" + (who ? " spoken" : " narration") + (line.jp ? " jp" : "") + (whisper || voice ? " whisper" : "") + (who === "Luke" ? " you" : "");
     textEl.innerHTML = parts.map(function (u) { return '<span class="u">' + u + "</span>"; }).join("");
     trEl.textContent = line.tr || "";
     trEl.classList.toggle("on", !!(line.tr && S.showTr));
     $(".sc-box", el).classList.toggle("has-tr", !!line.tr);
-    S.log.push({ who: who && !voice ? displayName(who) : voice ? "…" : "", html: richHtml(line.text), tr: line.tr || "", jp: line.jp });
+    S.log.push({ who: who && !voice ? displayName(who) : voice ? "…" : "", html: richHtml(line.text, line.tier), tr: line.tr || "", jp: line.jp });
     typeOut(textEl);
   }
 
@@ -282,7 +291,7 @@
     box.innerHTML = S.choices.map(function (c, i) {
       var p = parseLine(c.text);
       return '<button class="sc-choice' + (p.jp ? " jp" : "") + '" data-choice="' + i + '">' + kbd(String(i + 1)) +
-        '<span class="ct">' + richHtml(p.text) + "</span>" + (p.tr ? '<span class="ctr' + (S.showTr ? " on" : "") + '">' + esc(p.tr) + "</span>" : "") + "</button>";
+        '<span class="ct">' + richHtml(p.text, p.tier) + "</span>" + (p.tr ? '<span class="ctr' + (S.showTr ? " on" : "") + '">' + esc(p.tr) + "</span>" : "") + "</button>";
     }).join("");
     $(".sc-box", el).classList.add("choosing");
   }
@@ -290,7 +299,7 @@
   function choose(i) {
     if (!S.choices || i < 0 || i >= S.choices.length) return;
     var p = parseLine(S.choices[i].text);
-    S.log.push({ who: "›", html: richHtml(p.text), tr: p.tr, jp: p.jp, choice: true });
+    S.log.push({ who: "›", html: richHtml(p.text, p.tier), tr: p.tr, jp: p.jp, choice: true });
     S.choices = null;
     $(".sc-choices", layer()).innerHTML = "";
     $(".sc-box", layer()).classList.remove("choosing");
