@@ -118,50 +118,52 @@ def test_evaluate():
     assert not evaluate("unknown_name", ctx)
 
 
-def test_map_unlocks_one_episode_a_day_for_supplies(state):
+def test_map_unlocks_one_episode_a_day_after_a_days_work(state):
     from hoederer.state import EPISODE_COST
     book = StoryBook(STORY, state)
     ids = [s["id"] for s in sorted(book.scenes, key=lambda s: s["order"])]
     day = 500
-    # a fresh game: the prologue opens by itself, free
-    assert book.due(day, siege(started=False)) == ["prologue"]
+    idle = {"studied_today": False, "study_minutes": 12, "study_needed": 30}
+    worked = {"studied_today": True, "study_minutes": 31, "study_needed": 30}
+    # a fresh game: the prologue opens by itself, free, even before any study
+    assert book.due(day, siege(started=False), idle) == ["prologue"]
     assert state.data["supplies"] == 0
     book.mark_seen("prologue", day, {}, ["hoederer", "ilse"])
-    # the first Siege episode waits for its learning gate
-    node = book.walk(day, siege(today=40))[1]
-    assert node["status"] == "locked" and "first Siege share" in node["reason"]
-    # gate passed, but no supplies yet
-    done = siege(today=150, kept=60, lost=90)
-    assert book.walk(day, done)[1]["status"] == "short"
+    # the next episode waits for today's 30 minutes, whatever the Siege's progress (D67)
+    node = book.walk(day, siege(started=False), idle)[1]
+    assert node["status"] == "study" and "30 minutes" in node["reason"] and "12 so far" in node["reason"]
+    # work done, but no supplies yet
+    assert book.walk(day, siege(started=False), worked)[1]["status"] == "short"
     with pytest.raises(ValueError):
-        book.unlock(ids[1], day, done)
+        book.unlock(ids[1], day, siege(started=False), worked)
     state.data["supplies"] = 100
-    book.unlock(ids[1], day, done)
-    assert state.data["supplies"] == 100 - EPISODE_COST and book.due(day, done) == [ids[1]]
+    book.unlock(ids[1], day, siege(started=False), worked)
+    assert state.data["supplies"] == 100 - EPISODE_COST and book.due(day, siege(started=False), worked) == [ids[1]]
     # opening it again costs nothing; the next one is queued behind it
-    book.unlock(ids[1], day, done)
+    book.unlock(ids[1], day, siege(started=False), worked)
     assert state.data["supplies"] == 100 - EPISODE_COST
-    assert book.walk(day, siege(today=150, kept=200, lost=200))[2]["status"] == "queued"
+    assert book.walk(day, siege(started=False), worked)[2]["status"] == "queued"
     book.mark_seen(ids[1], day, {}, [])
     # one episode a day
-    more = siege(today=150, kept=200, lost=200)
-    assert book.walk(day, more)[2]["status"] == "tomorrow"
-    assert book.walk(day + 1, more)[2]["status"] == "open"
+    assert book.walk(day, siege(started=False), worked)[2]["status"] == "tomorrow"
+    assert book.walk(day + 1, siege(started=False), worked)[2]["status"] == "open"
     # the map shows titles only up to the next episode, and no legs beyond the Siege
-    m = book.map(day + 1, more)
-    assert m["next"]["id"] == ids[2] and m["next"]["title"]
+    m = book.map(day + 1, siege(started=False), worked)
+    assert m["next"]["id"] == ids[2] and m["next"]["title"] and m["study"]["done"]
     leg0 = m["legs"][0]
     assert leg0["title"] == "Vell Toll" and leg0["reached"]
     assert all(n["title"] is None for n in leg0["nodes"][3:])
     assert not any(leg["reached"] or leg["title"] or leg["nodes"] for leg in m["legs"][1:])
-    # the Siege's last episode moves Hoederer to stage 2 when played
-    for sid in ids[2:]:
+    # the Siege's story ends with its episodes, not with the backlog: the Siege is never broken here
+    unbroken = siege(today=10, kept=20, lost=20)
+    for sid in ids[2:9]:
         state.data["supplies"] = EPISODE_COST
-        broken = siege(today=10, kept=500, lost=500, broken=True)
         day += 1
-        book.unlock(sid, day, broken)
+        book.unlock(sid, day, unbroken, worked)
         book.mark_seen(sid, day, {}, [])
-    assert state.data["stage"] == 2 and book.map(day, broken)["next"] is None
+    assert state.data["stage"] == 2
+    nxt = book.map(day + 1, unbroken, worked)["next"]
+    assert nxt and nxt["leg"] == 1 and nxt["status"] in ("open", "short")  # Chapter One waits for nothing but the day
 
 
 def test_mark_seen_keeps_choices_not_computed_vars(state):

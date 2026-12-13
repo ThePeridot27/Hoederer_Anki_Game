@@ -150,29 +150,43 @@ def test_old_save_counts_seen_scenes_as_unlocked(tmp_path):
     assert st.meters(4)["trust"] == 1  # an old Siege share day counts as finished
 
 
-def test_chapter_gates_spacing_and_fog(state):
+def test_daily_work_rule_and_fog(state):
     from hoederer.story import StoryBook
     book = StoryBook("/nonexistent", state)
     book.data = {"scenes": [
-        {"id": "p", "title": "P", "part": "Prologue", "trigger": "first", "order": 0},
-        {"id": "c1a", "title": "One A", "part": "Chapter One", "leg": "1", "trigger": "siege_broken", "order": 1},
+        {"id": "p", "title": "P", "part": "Prologue", "trigger": "first", "cost": "0", "order": 0},
+        {"id": "c1a", "title": "One A", "part": "Chapter One", "leg": "1", "trigger": "first", "order": 1},
         {"id": "c1b", "title": "One B", "part": "Chapter One", "leg": "1", "trigger": "first", "order": 2},
-        {"id": "c2a", "title": "Two A", "part": "Chapter Two", "leg": "2", "trigger": "campaign_secured >= 0.05", "order": 3},
+        {"id": "c2a", "title": "Two A", "part": "Chapter Two", "leg": "2", "trigger": "first", "order": 3},
     ], "story": "{}"}
     state.data["supplies"] = 500
-    broken = {"started": True, "broken": True, "initial": 10, "kept": 5, "lost": 5, "today": 0, "cap": 150}
-    book.due(10, broken)
+    sg = {"started": True, "broken": False, "initial": 10, "kept": 1, "lost": 1, "today": 0, "cap": 150}
+    worked = {"studied_today": True}
+    book.due(10, sg, worked)
     book.mark_seen("p", 10, {}, [])
-    m = book.map(10, broken)
+    m = book.map(10, sg, worked)
     assert m["legs"][1]["reached"] and m["legs"][1]["title"] == "Chapter One"
     assert m["legs"][2]["title"] is None and not m["legs"][2]["nodes"]
-    book.unlock("c1a", 10, broken)
+    book.unlock("c1a", 10, sg, worked)
     book.mark_seen("c1a", 10, {}, [])
-    book.unlock("c1b", 11, broken)
+    book.unlock("c1b", 11, sg, worked)
     book.mark_seen("c1b", 11, {}, [])
-    node = book.walk(12, broken, {"campaign_secured": 0.02})[3]
-    assert node["status"] == "locked" and "5% of the campaign" in node["reason"] and "2 days" in node["reason"]
-    assert book.map(12, broken, {"campaign_secured": 0.02})["legs"][2]["title"] is None  # still fogged
-    assert book.walk(13, broken, {"campaign_secured": 0.06})[3]["status"] == "locked"  # 3 days after: still waits
-    assert book.walk(14, broken, {"campaign_secured": 0.06})[3]["status"] == "open"
-    assert book.map(14, broken, {"campaign_secured": 0.06})["legs"][2]["title"] == "Chapter Two"
+    # no chapter spacing any more: the next chapter opens the next day after a day's work
+    assert book.walk(12, sg, {"studied_today": False, "study_minutes": 5})[3]["status"] == "study"
+    assert book.walk(12, sg, worked)[3]["status"] == "open"
+    assert book.map(12, sg, worked)["legs"][2]["title"] == "Chapter Two"
+
+
+def test_a_days_work_is_30_minutes_on_any_deck_or_a_finished_watch(state):
+    for cid in range(1, 16):  # 15 shelf cards at 2 minutes each = 30 minutes
+        ans(state, 300, cid, track="studies", kind="review")
+        state.day(300)["time_ms"] += 0
+    day = state.day(300)
+    day["time_ms"] = 29 * 60_000
+    assert not state.study_today(300)["done"] and state.study_today(300)["minutes"] == 29
+    day["time_ms"] = 30 * 60_000
+    assert state.study_today(300)["done"]
+    assert state.meters(300)["trust"] == 1  # Trust counts a psychology-only day too
+    ans(state, 301, 999)
+    state.complete_watch(301)  # a short watch finished counts as a day's work
+    assert state.study_today(301)["done"]

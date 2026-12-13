@@ -12,7 +12,7 @@ from aqt.utils import showInfo
 
 from .hoederer.window import close_game, open_game
 
-mw.addonManager.setWebExports(__name__, r"(web/.*|user_files/portraits/.*)")
+mw.addonManager.setWebExports(__name__, r"(web/.*|user_files/portraits/.*|user_files/sounds/.*)")
 
 _ADDON_DIR = os.path.dirname(os.path.abspath(__file__))
 

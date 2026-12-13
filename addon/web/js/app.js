@@ -3,7 +3,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.8.1"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.9.0"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -57,11 +57,12 @@
     document.body.classList.toggle("quick", !!s.quick_mode);
     document.body.classList.toggle("reduce", !!s.reduce_motion);
     ["s", "m", "l"].forEach(function (z) { document.body.classList.toggle("ts-" + z, (s.text_size || "m") === z); });
-    if (window.Sfx) Sfx.setVolume(s.sfx_volume == null ? 0.5 : s.sfx_volume);
+    if (window.Sfx) { Sfx.setVolume(s.sfx_volume == null ? 0.5 : s.sfx_volume); Sfx.setAmbienceOn(s.ambience !== false); }
     if (window.Embers) Embers.setReduced(!!s.reduce_motion);
   }
 
   function sfx(name, arg) { try { if (window.Sfx) Sfx[name](arg); } catch (e) { /* audio is optional */ } }
+  function ambience(kind) { try { if (window.Sfx) Sfx.ambience(kind); } catch (e) { /* audio is optional */ } }
 
   function play(files) {
     if (!files || !files.length) return Promise.resolve();
@@ -124,6 +125,7 @@
     G.loadedVersion = String(data.version || "");
     G.restart = G.loadedVersion.split(" ")[0] !== APP_VERSION;
     applyCamp(data);
+    try { if (window.Sfx) { Sfx.setOverrides(data.sounds || {}); Sfx.prepare(); } } catch (e) { /* audio is optional */ }
     if (window.Embers) Embers.start($("#embers"));
     applySettings();
     $("#btnSettings").addEventListener("click", function () { openSettings(); });
@@ -233,16 +235,17 @@
     var split = '<div class="bar bar-split"><i class="kept" style="width:' + kept + '%"></i><i class="lost" style="width:' + lost + '%"></i></div>' +
       '<div class="legend"><span><i style="background:var(--good)"></i>Held ' + fmt(s.kept) + '</span><span><i style="background:var(--bad)"></i>Lost ' + fmt(s.lost) +
       "</span><span>Unaccounted for " + fmt(s.remaining) + "</span></div>";
-    var action, note = "";
+    var action, note = "", past = !!G.camp.past_siege, go = past ? "Count" : "Hold the line";
     if (!s.started) {
       action = btn("Begin the Siege", "Enter", "primary", "siege-intro");
     } else if (s.today >= s.cap) {
-      action = btn("Hold the line", "", "primary", "noop").replace("<button", "<button disabled");
+      action = btn(go, "", "primary", "noop").replace("<button", "<button disabled");
       note = '<div class="facts">Your share is done for today. The rest waits for tomorrow.</div>';
     } else {
-      action = btn("Hold the line", "Enter", "primary", "siege-start");
+      action = btn(go, "Enter", "primary", "siege-start");
     }
-    return '<section class="panel order"><div class="panel-h"><div><div class="eyebrow">Phase 1</div><h2 class="panel-title">The Siege</h2></div>' +
+    if (past) note += '<div class="facts">The company is on the march. These are the words you still have to account for from Vell Toll: your book balances when the last of them is counted.</div>';
+    return '<section class="panel order"><div class="panel-h"><div><div class="eyebrow">' + (past ? "Luke's ledger" : "Phase 1") + '</div><h2 class="panel-title">' + (past ? "The unfinished count" : "The Siege") + "</h2></div>" +
       '<div class="eyebrow">' + (s.started ? "Day share " + fmt(s.today) + " / " + fmt(s.cap) : "Not begun") + "</div></div>" +
       '<div class="body"><div class="big-number">' + fmt(s.remaining) + "<small>words unaccounted for</small></div>" +
       (s.started ? split : '<div class="facts">While you lay sick, words slipped. Read each one: what you still hold stays yours, and what you lost you take back on the march.</div>') +
@@ -339,6 +342,7 @@
   }
 
   function renderCamp(skipStory) {
+    ambience(null);
     G.screen = "camp"; G.mode = null; G.card = null; G.momentum = 0; setMomentum();
     setLocus("The war table");
     setProgress(null);
@@ -487,10 +491,11 @@
 
   function renderEncounter() {
     G.screen = "encounter";
+    ambience(G.mode === "studies" ? "tent" : "battle");
     if (window.Unease) Unease.stop();
     if (G.mode === "studies") { renderStudy(); return; }
     var c = G.card, b = badgeFor(c);
-    setLocus(G.mode === "siege" ? "The Siege" : "The watch");
+    setLocus(G.mode === "siege" ? (G.camp.past_siege ? "The unfinished count" : "The Siege") : "The watch");
     updateProgress();
     var meta = [];
     if (c.lapses) meta.push("slipped " + c.lapses + "×");
@@ -544,7 +549,7 @@
 
   function markWrong() {
     G.momentum = 0; setMomentum();
-    G.phase = "wrong"; renderEncounter(); flash("miss"); sfx("miss"); autoplay();
+    G.phase = "wrong"; renderEncounter(); flash("miss"); sfx(G.mode === "siege" ? "fall" : "miss"); autoplay();
   }
 
   function dontKnow() { G.check = { verdict: "wrong", typed: "" }; markWrong(); }
@@ -667,6 +672,7 @@
 
   // ---------- debrief ----------
   function renderDebrief(res) {
+    ambience(null);
     G.screen = "debrief";
     if (window.Unease) Unease.stop();
     if (G.mode === "studies") { renderStudyDebrief(res); return; }
@@ -693,11 +699,11 @@
     extra += '<div class="facts">Supplies today: <b>' + fmt(dl.supplies_earned || 0) + "</b>" +
       (dl.bundles ? " · " + fmt(dl.bundles) + " bundle" + (dl.bundles === 1 ? "" : "s") : "") +
       (wb ? " · <b>+" + wb + "</b> for finishing the " + (siege ? "day's share" : "watch") : "") +
-      (res.broken ? " · <b>+25</b> for breaking the Siege" : "") + "</div>";
+      (res.broken ? " · <b>+25</b> for " + (G.camp.past_siege ? "finishing the count" : "breaking the Siege") : "") + "</div>";
     if (res.broken) { G.supplies += 25; setSupplies(); }
     $("#screen").innerHTML = '<div class="debrief">' + commanderPanel(speech, false) +
-      '<section class="panel debrief-stats"><div class="eyebrow">' + (siege ? "The Siege" : "The watch") + '</div><h2 class="panel-title">' +
-      (siege ? (res.broken ? "The siege is broken" : "The wall holds") : "Watch done") + "</h2>" +
+      '<section class="panel debrief-stats"><div class="eyebrow">' + (siege ? (G.camp.past_siege ? "The unfinished count" : "The Siege") : "The watch") + '</div><h2 class="panel-title">' +
+      (siege ? (G.camp.past_siege ? (res.broken ? "The book balances" : "Counted for today") : (res.broken ? "The siege is broken" : "The wall holds")) : "Watch done") + "</h2>" +
       '<div class="ledger-grid">' + grid + "</div>" + extra +
       '<div class="row">' + btn("Back to camp", "Enter", "primary", "to-camp") + "</div></section></div>";
     setHotkeys([["Enter", "Back to camp"], ["Esc", "Menu"]]);
@@ -1026,7 +1032,12 @@
         }).join("") + "</select>") +
       setting("Play word audio", "When the answer is shown.", toggle("autoplay_word_audio")) +
       setting("Play sentence audio", "After the word audio.", toggle("autoplay_sentence_audio")) +
-      setting("Sound effects", "Volume of hits, misses and chimes.", vol) +
+      setting("Sound effects", "Volume of the battle sounds.", vol) +
+      setting("Battle ambience", "Distant fighting under the Siege and the watch; a fire at the medic's shelf.", toggle("ambience")) +
+      setting("Sound test", "Each press plays a different take.", '<div class="snd-test">' +
+        [["hit", "Hit"], ["heavy", "Streak"], ["rally", "Rally"], ["miss", "Wrong"], ["fall", "Word lost"], ["complete", "Victory"]].map(function (k) {
+          return '<button class="ep-act" data-action="snd" data-k="' + k[0] + '">' + k[1] + "</button>";
+        }).join("") + '<button class="ep-act" data-action="snd-folder">Your sounds…</button></div>') +
       setting("Quick mode", "Skip animations on tired days.", toggle("quick_mode")) +
       setting("Reduce motion", "No embers, no sway.", toggle("reduce_motion")) +
       setting("Horror effects", "How far the camp can unsettle you when Luke's mind is slipping.", '<select data-setting="horror_effects">' +
@@ -1162,6 +1173,7 @@
   }
 
   function playScene(id, replay) {
+    ambience(null);
     G.storyPlaying = true;
     if (window.Unease) Unease.stop();
     return loadStory().then(function () { return Bridge.call("story.known"); }).then(function (k) {
@@ -1222,6 +1234,7 @@
     renderMap();
   }
   function renderMap() {
+    ambience(null);
     G.screen = "map"; G.card = null;
     if (window.Unease) Unease.stop();
     setLocus("The campaign map");
@@ -1256,14 +1269,13 @@
       var pctv = Math.min(100, Math.round((100 * v) / goal));
       return '<div class="mtr" title="' + (gate ? "Needed for his next stage, with the story's next turn: " + gate : "") + '"><span>' + label + '</span><i><b style="width:' + pctv + '%"></b></i><em>' + fmt(v) + (gate ? " / " + fmt(gate) : "") + "</em></div>";
     };
-    var camp = mt.campaign || {};
-    var progress = G.camp.phase === "siege"
-      ? '<div class="mp-prog"><span>The Siege</span><b>' + pct((G.camp.siege.kept || 0) + (G.camp.siege.lost || 0), G.camp.siege.initial || 0) + "</b> counted</div>"
-      : '<div class="mp-prog"><span>Campaign words secured</span><b>' + (camp.pool ? (100 * camp.share).toFixed(1) + "%" : "—") + "</b>" + (camp.pool ? fmt(camp.secured) + " of " + fmt(camp.pool) : "") + "</div>";
+    var sw = m.study || { minutes: 0, needed: 30, done: false };
+    var progress = '<div class="mtr study' + (sw.done ? " done" : "") + '"><span>Today</span><i><b style="width:' + Math.min(100, Math.round((100 * sw.minutes) / (sw.needed || 30))) + '%"></b></i><em>' +
+      (sw.done ? "done" : fmt(sw.minutes) + " / " + fmt(sw.needed) + " min") + "</em></div>";
     var side = '<aside class="panel map-side"><div class="eyebrow">' + esc(legEyebrow) + '</div><h2 class="panel-title">' + esc(legName) + "</h2>" +
       '<div class="ep-list">' + (rows || '<p class="muted">Fog. Nobody has walked this road yet.</p>') + "</div>" + nextCard +
       '<div class="mp-foot"><div class="eyebrow">Hoederer · ' + esc(mt.stage_name || "") + "</div>" + meter("trust", "Trust") + meter("respect", "Respect") + meter("bond", "Bond") +
-      progress + '<p class="muted small">An episode costs ' + (m.cost || 30) + " supplies. One opens a day; chapters open as you secure words." +
+      progress + '<p class="muted small">An episode opens after ' + fmt(sw.needed) + " minutes of study in a day, on any deck (or a finished watch or Siege share), and costs " + (m.cost || 30) + " supplies. One a day." +
       (m.opened_today ? " <b>Today's episode is opened.</b>" : "") + "</p></div></aside>";
     $("#screen").innerHTML = '<div class="map-screen"><section class="panel map-panel"><div class="panel-h"><div><div class="eyebrow">The campaign</div>' +
       '<h2 class="panel-title">The road north</h2></div><div class="mp-legend"><span class="lg seen"></span>Played<span class="lg ready"></span>Opened<span class="lg open"></span>Next<span class="lg hidden"></span>Ahead</div></div>' +
@@ -1516,6 +1528,8 @@
       "replay": function () { closeOverlay(); replayScene(el.dataset.id); },
       "map-open": function () { closeOverlay(); openMap(); },
       "save-export": saveExport, "save-import": saveImportAsk, "save-import-go": saveImport,
+      "snd": function () { try { Sfx.play(el.dataset.k); } catch (e) { /* audio is optional */ } },
+      "snd-folder": function () { Bridge.call("open_sounds").catch(toastError); },
       "map-close": function () { renderCamp(true); },
       "map-leg": function () { G.mapLeg = Number(el.dataset.leg); renderMap(); },
       "map-node": function () { mapNode(el.dataset.id); },

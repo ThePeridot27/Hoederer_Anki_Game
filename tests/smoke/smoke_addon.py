@@ -176,6 +176,9 @@ def run():
         js("document.querySelector('#btnCustomize').click()"); wait(600); grab("i_customize.png")
         js("!!document.querySelector('.cz-preview.live img')", "customize_preview")
         js(key % ("Escape", "false", "false")); wait(300)
+        js("window.__snd = 0; Sfx.prepare().then(function () { window.__snd = Sfx._count(); })")
+        until("window.__snd > 0", 8000)
+        js("window.__snd", "sound_takes")
         js("document.querySelector('#btnMap').click()"); wait(700); grab("j_map.png")
         js("document.querySelector('.mp-svg') ? document.querySelectorAll('.ep-row').length : 0", "map_rows")
         js("window.__unl = null; Bridge.call('story.unlock', {id: Game._state.camp.story.map.next.id}).then(function (r) { window.__unl = 'opened'; }, function (e) { window.__unl = (e && e.error) || 'err'; })")
@@ -208,9 +211,20 @@ def run():
             results["page_log_written"] = os.path.exists(p) and "page error logging works" in open(p, encoding="utf-8").read()
         py(check_log)
         js("document.body.innerText.indexOf('Something went wrong') >= 0", "error_toast_seen")
-        def close():
-            win.close(); results["closed"] = W.GameWindow.instance is None
-        py(close)
+        def esc_stays():
+            from aqt.qt import QApplication, QEvent, QKeyEvent, Qt
+            QApplication.sendEvent(win, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier))
+            results["esc_keeps_open"] = win.isVisible()
+        py(esc_stays)
+        py(lambda: win.web.eval("Bridge.call('quit')"))  # the page's "Back to Anki"; no callback: the window goes away
+        wait(1200)
+        def closed():
+            try:
+                visible = win.isVisible()
+            except RuntimeError:  # deleted on close
+                visible = False
+            results["closed"] = W.GameWindow.instance is None and not visible
+        py(closed)
         def chain(i=0):
             if i >= len(steps): finish(True); return
             steps[i](lambda: chain(i + 1))

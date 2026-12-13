@@ -6,11 +6,13 @@ of episodes in index order. Triggers are tiny expressions such as
 `siege_pct >= 0.4`, `siege_shares >= 1`, `siege_broken`, `campaign_secured >= 0.05`
 or `first`; they are the learning gates and never cost anything.
 
-The campaign map (D61): an episode becomes open when every earlier episode has been
-played and its trigger holds. Opening it costs EPISODE_COST supplies, at most one a
-day; a free episode (the prologue) opens by itself. The first episode of a chapter
-also waits CHAPTER_SPACING days after the previous chapter began (D45). An opened
-episode stays ready until it is played, so leaving one never costs twice.
+The campaign map (D61, D67): an episode becomes open when every earlier episode has
+been played, its trigger holds, and today's work is done (30 minutes of answers on any
+deck, or the day's watch or Siege share). Opening it costs EPISODE_COST supplies, at
+most one a day; a free episode (the prologue) opens by itself. An opened episode stays
+ready until it is played, so leaving one never costs twice. Since D67 the story no longer
+waits on the deck's progress: triggers are story order ("first"), and the Siege's story
+can end before the backlog does (the rest is "the unfinished count").
 """
 
 from __future__ import annotations
@@ -28,7 +30,6 @@ OPS = {">=": operator.ge, "<=": operator.le, ">": operator.gt, "<": operator.lt,
 TRIGGER_RE = re.compile(r"^\s*([a-z_]+)\s*(?:(>=|<=|==|>|<)\s*(-?[\d.]+))?\s*$")
 COMPUTED_VARS = {"pname", "pname_jp", "kept", "lost"}
 LEGS_PLANNED = 12  # leg 0: Vell Toll (prologue and the Siege); legs 1-10: the chapters; 11: the finale
-CHAPTER_SPACING = 4  # days between the start of one chapter and the next (D45)
 LEG_NAMES = {0: "Vell Toll"}  # names the player already knows; other legs show their chapter title once opened
 
 
@@ -165,7 +166,8 @@ class StoryBook:
 
     @staticmethod
     def cost_of(scene: dict[str, Any]) -> int:
-        if str(scene.get("trigger", "")).strip() == "first" or str(scene.get("cost", "")).strip() == "0":
+        """Free only when the knot says `# cost: 0` (the prologue); the story's first knot is free too."""
+        if str(scene.get("cost", "")).strip() == "0" or scene.get("order", -1) == 0:
             return 0
         return EPISODE_COST
 
@@ -188,22 +190,14 @@ class StoryBook:
         for clause in str(scene.get("trigger", "")).split("&&"):
             if not evaluate(clause, ctx):
                 reasons.append(describe(clause, ctx))
-        leg = self.leg_of(scene)
-        first_of_leg = leg >= 2 and not any(self.leg_of(s) == leg for s in self.ordered() if s.get("order", 0) < scene.get("order", 0))
-        if first_of_leg:
-            began = self.leg_started(leg - 1)
-            if began is None:
-                reasons.append("after the previous leg begins")
-            elif today - began < CHAPTER_SPACING:
-                wait = CHAPTER_SPACING - (today - began)
-                reasons.append("in %d day%s (a leg of the march takes at least %d days)" % (wait, "" if wait == 1 else "s", CHAPTER_SPACING))
         return (not reasons, " and ".join(r for r in reasons if r))
 
     def walk(self, today: int, siege: dict[str, Any], extra: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         """Every scene in story order with its status on the map:
         seen, ready (opened, not yet played), open (can be opened now), short (not enough
-        supplies), tomorrow (today's episode already opened), locked (a learning gate),
-        queued (an earlier episode is still to be played) and hidden (further on)."""
+        supplies), tomorrow (today's episode already opened), study (today's 30 minutes not
+        yet done), locked (a story gate), queued (an earlier episode is still to be played)
+        and hidden (further on)."""
         ctx = self.context(today, siege, extra)
         prog = self.progress
         used_today = prog.get("last_unlock_day") == today
@@ -231,6 +225,9 @@ class StoryBook:
                     node["status"], node["reason"] = "queued", "Play the episode before it first"
                 elif node["cost"] and used_today:
                     node["status"], node["reason"] = "tomorrow", "One episode a day: this one opens tomorrow"
+                elif node["cost"] and not ctx.get("studied_today", True):
+                    node["status"], node["reason"] = "study", "Opens after %d minutes of study today (%d so far, any deck)" % (
+                        ctx.get("study_needed", 30), ctx.get("study_minutes", 0))
                 elif node["cost"] > supplies:
                     node["status"], node["reason"] = "short", "Needs %d supplies (you have %d)" % (node["cost"], supplies)
                 else:
@@ -292,6 +289,8 @@ class StoryBook:
             "cost": EPISODE_COST,
             "opened_today": self.progress.get("last_unlock_day") == today,
             "destination": "Kesselhall" if self.leg_started(1) is not None else None,
+            "study": {"minutes": int((extra or {}).get("study_minutes", 0)), "needed": int((extra or {}).get("study_needed", 30)),
+                      "done": bool((extra or {}).get("studied_today", True))},
             "seen": sum(1 for n in nodes if n["status"] == "seen"),
         }
 

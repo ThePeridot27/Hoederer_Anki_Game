@@ -27,6 +27,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "autoplay_word_audio": True,
     "autoplay_sentence_audio": False,
     "sfx_volume": 0.5,
+    "ambience": True,  # distant battle (Siege, watch) or a fire (medic's shelf) under the cards
     "quick_mode": False,
     "reduce_motion": False,
     "field_overrides": {},  # note type name -> {role: field}
@@ -59,6 +60,7 @@ STUDIES_GOAL_BONUS = 10  # reaching the day's goal pays 10 more
 WATCH_BONUS = 10  # finishing the day's watch (or the day's Siege share) pays 10
 SIEGE_BROKEN_BONUS = 25  # breaking the Siege, once
 EPISODE_COST = 30  # one story episode on the campaign map
+STUDY_MINUTES = 30  # a day's work: 30 minutes of answers on any deck (D67)
 STUDIES_ROLES = ("question", "label", "badge", "hide")
 
 PORTRAIT_FRAME_DEFAULT = {"zoom": 1.0, "x": 50, "y": 15, "backdrop": "dark"}
@@ -573,13 +575,24 @@ class GameState:
 
     @staticmethod
     def _finished(day: dict) -> bool:
-        # a finished watch or Siege share; days from before v0.7 count a share of 100+
-        return bool(day.get("watch_done") or day.get("contract_completed") or day.get("siege_kept", 0) + day.get("siege_lost", 0) >= 100)
+        """A day's work (D67): 30 minutes of answers on any deck (each answer counts at most
+        2 minutes), or the day's watch or Siege share finished. Days from before v0.7 count a
+        Siege share of 100+."""
+        return bool(
+            day.get("time_ms", 0) >= STUDY_MINUTES * 60_000
+            or day.get("watch_done") or day.get("contract_completed")
+            or day.get("siege_kept", 0) + day.get("siege_lost", 0) >= 100
+        )
+
+    def study_today(self, day_number: int) -> dict:
+        day = self.day(day_number)
+        return {"minutes": int(day["time_ms"] // 60_000), "needed": STUDY_MINUTES, "done": self._finished(day)}
 
     def meters(self, today: int) -> dict:
         """Trust, Respect and Bond, recomputed from the ledger and the story every time.
 
-        Trust: +1 for each day the watch (or Siege share) was finished. After 3 or more
+        Trust: +1 for each day's work (D67: 30 minutes on any deck, or the watch or Siege
+        share finished). After 3 or more
         missed days in a row it drops by one per day beyond the second, and the first
         finished day back counts double. Never below zero.
         Respect: 5 for breaking the Siege, +1 for each frayed word beaten (once per card

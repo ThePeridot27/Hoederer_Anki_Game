@@ -23,7 +23,7 @@ from .story import StoryBook
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.8.1 (filtered decks, save export and mirror)"
+VERSION = "0.9.0 (daily episodes, battle sounds, window close)"
 STAGE_GATES = {  # D45, tuned in M3 (D60): leg opened + Trust, Respect, Bond
     3: {"leg": 4, "trust": 15, "respect": 5, "bond": 0},
     4: {"leg": 8, "trust": 40, "respect": 15, "bond": 30},
@@ -40,6 +40,7 @@ class GameWindow(QDialog):
 
     def __init__(self, mw) -> None:
         super().__init__(None, Qt.WindowType.Window)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.mw = mw
         self.setWindowTitle("A Spared Life — Hoederer's camp")
         self.setMinimumSize(960, 680)
@@ -95,7 +96,11 @@ class GameWindow(QDialog):
 
     # lifecycle -------------------------------------------------------------
 
-    def closeEvent(self, event) -> None:  # noqa: N802 (Qt name)
+    def _shut(self) -> None:
+        """Save and hand Anki back, once, however the window is closed."""
+        if getattr(self, "_shut_done", False):
+            return
+        self._shut_done = True
         try:
             self.state.save()
         finally:
@@ -104,10 +109,22 @@ class GameWindow(QDialog):
                 self.mw.reset()
             except Exception:
                 self.mw.moveToState("deckBrowser")
-        super().closeEvent(event)
 
-    def reject(self) -> None:  # Esc is handled inside the page (pause menu)
-        pass
+    def closeEvent(self, event) -> None:  # noqa: N802 (Qt name)
+        # the title bar's close button and "Back to Anki" both come here
+        self._shut()
+        super().closeEvent(event)  # QDialog calls reject(), which hides the window
+
+    def reject(self) -> None:
+        self._shut()
+        super().reject()
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802 (Qt name)
+        # Esc belongs to the page (the pause menu); only Esc is kept from closing the window
+        if event.key() == Qt.Key.Key_Escape:
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     # bridge ----------------------------------------------------------------
 
@@ -137,7 +154,39 @@ class GameWindow(QDialog):
         return {"ok": True}
 
     def _boot_payload(self) -> dict[str, Any]:
-        return {"version": VERSION, **self.cmd_camp()}
+        return {"version": VERSION, "sounds": self._sounds(), **self.cmd_camp()}
+
+    SOUND_KINDS = ("hit", "heavy", "rally", "miss", "fall", "complete", "reveal", "click", "ambience_battle", "ambience_tent")
+
+    def _sounds(self) -> dict[str, list[str]]:
+        """Files in user_files/sounds named <kind>.ogg, <kind>_2.wav ... replace a kind's built-in sounds."""
+        folder = os.path.join(USER_FILES, "sounds")
+        out: dict[str, list[str]] = {}
+        if not os.path.isdir(folder):
+            return out
+        for name in sorted(os.listdir(folder)):
+            stem, ext = os.path.splitext(name)
+            if ext.lower() not in (".ogg", ".wav", ".mp3", ".m4a", ".flac"):
+                continue
+            kind = next((k for k in sorted(self.SOUND_KINDS, key=len, reverse=True) if stem == k or stem.startswith(k + "_")), None)
+            if kind:
+                out.setdefault(kind, []).append(f"/_addons/{addon_dir_name()}/user_files/sounds/{name}")
+        return out
+
+    def cmd_open_sounds(self) -> dict[str, Any]:
+        from aqt.utils import openFolder
+
+        folder = os.path.join(USER_FILES, "sounds")
+        os.makedirs(folder, exist_ok=True)
+        readme = os.path.join(folder, "README.txt")
+        if not os.path.exists(readme):
+            with open(readme, "w", encoding="utf-8") as f:
+                f.write("Drop sound files here to replace the game's built-in sounds.\n"
+                        "Name them after the sound: " + ", ".join(self.SOUND_KINDS) + ".\n"
+                        "Several files for one sound: hit.ogg, hit_2.ogg, hit_3.wav ... (one is picked at random each time).\n"
+                        "Formats: ogg, wav, mp3, m4a, flac. Reopen the camp to load them.\n")
+        openFolder(folder)
+        return {"ok": True}
 
     # commands: camp ------------------------------------------------------------
 
@@ -147,7 +196,9 @@ class GameWindow(QDialog):
         progress = self.engine.campaign_progress() if self.state.data["phase"] == "campaign" else {"pool": 0, "secured": 0, "share": 0.0}
         meters = self.state.meters(today)
         self._apply_stage(meters)
-        return {"campaign_secured": progress["share"], "campaign": progress, **meters}
+        study = self.state.study_today(today)
+        return {"campaign_secured": progress["share"], "campaign": progress, **meters,
+                "study_minutes": study["minutes"], "study_needed": study["needed"], "studied_today": study["done"]}
 
     def _apply_stage(self, meters: dict[str, int]) -> None:
         """Stages 3 and 4 open when their chapter has begun and the meters allow (D45).
@@ -228,6 +279,8 @@ class GameWindow(QDialog):
             "clarity": clarity,
             "studies": self._studies_info(),
             "save": self._save_info(),
+            "past_siege": self.story.seen("a1_breakout"),
+            "study_today": self.state.study_today(today),
         }
 
     def cmd_settings_set(self, key: str, value: Any) -> dict[str, Any]:
@@ -370,7 +423,9 @@ class GameWindow(QDialog):
             day = self.state.day(self.engine.today())
             res["watch_bonus"] = self.state.complete_watch(self.engine.today())
             if res["broken"]:
-                res["lines"] = self.lines.sequence("siege_broken")
+                past = self.story.seen("a1_breakout")
+                res["lines"] = self.lines.sequence("count_finished" if past else "siege_broken")
+                res["past_siege"] = past
                 self.state.add_bonus(self.engine.today(), SIEGE_BROKEN_BONUS)
                 self.engine.campaign_pool()  # fixed the day the Siege breaks
             else:

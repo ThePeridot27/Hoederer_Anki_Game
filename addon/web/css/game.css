@@ -635,3 +635,8 @@ mark.term { background: rgba(169,196,138,.16); color: var(--good); border-radius
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: rgba(237, 227, 210, 0.14); border-radius: 6px; border: 2px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(229, 100, 46, 0.45); background-clip: padding-box; }
+
+.mtr.study b { background: linear-gradient(90deg, #6f8f5a, #9bbf7f); }
+.mtr.study.done em { color: var(--good); }
+
+.snd-test { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 380px; }

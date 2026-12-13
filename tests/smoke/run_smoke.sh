@@ -35,10 +35,12 @@ checks = {"camp rendered": bool(r.get("camp_number")), "kept one": r.get("kept")
           "meters and a camp line": '"trust"' in str(r.get("meters")) and bool(r.get("camp_line")),
           "save mirrored to the profile and exported": r.get("save_mirrored") is True and r.get("save_exported") is True,
           "filtered deck on the medic's shelf": r.get("filtered_listed") is True and r.get("filtered_limits") is True,
+          "battle sounds rendered in Anki": int(r.get("sound_takes") or 0) >= 30,
           "no timeouts": not r.get("timeouts"),
           "versions match (no restart notice)": r.get("no_restart_notice") is True,
           "page errors reach error.log": r.get("page_log_written") is True,
-          "window closed": r.get("closed") is True}
+          "Esc stays in the game": r.get("esc_keeps_open") is True,
+          "Back to Anki really closes the window": r.get("closed") is True}
 for k, v in checks.items(): print(("PASS " if v else "FAIL ") + k)
 sys.exit(0 if all(checks.values()) else 1)
 PY

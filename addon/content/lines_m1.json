@@ -99,5 +99,9 @@
   ],
   "studies_leech": [
     "That one keeps beating you. Split it up. Smaller pieces stick."
+  ],
+  "count_finished": [
+    "That's the last of them. Your book balances.",
+    "Every word accounted for. Took you long enough. Good."
   ]
 }
