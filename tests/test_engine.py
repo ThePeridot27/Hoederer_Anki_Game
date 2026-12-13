@@ -226,8 +226,11 @@ def test_undo_refuses_foreign_ops(world):
 
 def test_state_ledger_undo(tmp_path):
     state = GameState(str(tmp_path))
-    state.record_answer(5, rating="good", reading_right=True, typo=False, override=False, time_ms=4000, momentum=3)
-    assert state.day(5)["answered"] == 1 and state.data["supplies"] == 1
+    for cid in range(1, 11):
+        state.record_answer(5, rating="good", reading_right=True, typo=False, override=False, time_ms=4000, momentum=3, cid=cid, kind="new")
+    assert state.day(5)["answered"] == 10 and state.data["supplies"] == 4
+    for _ in range(9):
+        state.undo_last_answer()
     state.undo_last_answer()
     assert state.day(5)["answered"] == 0 and state.data["supplies"] == 0
     reloaded = GameState(str(tmp_path))
@@ -376,3 +379,37 @@ def test_studies_ledger_and_clarity(tmp_path):
     assert day["studies_answered"] == 1 and day["supplies_earned"] == 0 and state.data["supplies"] == 0
     day["studies_completed"] = True
     assert state.clarity(200)["value"] >= 92
+
+
+def test_campaign_pool_fixed_at_the_break_and_secured_share(world):
+    col, state, engine, overdue = world
+    assert engine.campaign_pool() == []  # nothing before the Siege breaks
+    state.settings["siege_daily_cap"] = 250
+    engine.siege_begin(backup=lambda: None)
+    n = 0
+    while True:
+        res = engine.siege_next()
+        if res["done"]:
+            break
+        engine.siege_answer(res["card"]["cid"], "lost" if n % 2 else "keep")
+        n += 1
+    pool = engine.campaign_pool()
+    lost = set(col.find_cards(f"tag:{SIEGE_TAG}"))
+    new = set(col.find_cards(f'"deck:{DECK}" is:new'))
+    assert set(pool) == lost | new and len(pool) > 0
+    assert engine.campaign_progress()["share"] == 0.0
+    # a pool card graduates to a 10-day interval: it counts as secured
+    col.db.execute(f"update cards set type = 2, queue = 2, ivl = 10 where id = {pool[0]}")
+    prog = engine.campaign_progress()
+    assert prog["secured"] == 1 and abs(prog["share"] - 1 / len(pool)) < 1e-9
+    # fixed: later new cards don't join it
+    assert engine.campaign_pool() == pool
+
+
+def test_current_info_reports_kind_before_grading(world):
+    col, state, engine, overdue = world
+    res = engine.contract_next()
+    cid = res["card"]["cid"]
+    info = engine.current_info(cid)
+    assert info["kind"] == res["card"]["kind"] and info["leech"] is False
+    assert engine.current_info(cid + 1) == {"kind": "review", "leech": False}

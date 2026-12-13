@@ -16,14 +16,19 @@ from aqt.webview import AnkiWebView
 
 from . import portraits
 from .engine import Engine, GameError
-from .lines import Lines
-from .state import GameState
+from .lines import Lines, part_of_day
+from .state import SIEGE_BROKEN_BONUS, GameState
 from .story import StoryBook
 
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.6.0 (M0 + Act I, reviewed)"
+VERSION = "0.7.0 (campaign map, supplies, camp lines)"
+STAGE_GATES = {  # D45, tuned in M3 (D60): leg opened + Trust, Respect, Bond
+    3: {"leg": 4, "trust": 15, "respect": 5, "bond": 0},
+    4: {"leg": 8, "trust": 40, "respect": 15, "bond": 30},
+}
+STAGE_NAMES = {1: "Outsider", 2: "Recruit", 3: "Comrade", 4: "Confidant", 5: "Beloved"}
 
 
 def addon_dir_name() -> str:
@@ -46,7 +51,8 @@ class GameWindow(QDialog):
 
         self.state = GameState(USER_FILES)
         self.engine = Engine(mw.col, self.state)
-        self.lines = Lines(os.path.join(ADDON_ROOT, "content", "lines_m1.json"), self.state)
+        self.lines = Lines(os.path.join(ADDON_ROOT, "content", "lines_m1.json"), self.state,
+                           os.path.join(ADDON_ROOT, "content", "camp_lines.json"))
         self.story = StoryBook(os.path.join(ADDON_ROOT, "story", "story.sealed"), self.state)
         self._last_dir = os.path.expanduser("~")
         self._studies_session = 0  # cards answered in the current studies session
@@ -70,6 +76,7 @@ class GameWindow(QDialog):
                 base + "js/embers.js",
                 base + "js/unease.js",
                 base + "js/scene.js",
+                base + "js/map.js",
                 base + "js/app.js",
             ],
             context=self,
@@ -126,6 +133,38 @@ class GameWindow(QDialog):
 
     # commands: camp ------------------------------------------------------------
 
+    def _story_extra(self) -> dict[str, Any]:
+        """Learning gates and meters for the story's triggers."""
+        today = self.engine.today()
+        progress = self.engine.campaign_progress() if self.state.data["phase"] == "campaign" else {"pool": 0, "secured": 0, "share": 0.0}
+        meters = self.state.meters(today)
+        self._apply_stage(meters)
+        return {"campaign_secured": progress["share"], "campaign": progress, **meters}
+
+    def _apply_stage(self, meters: dict[str, int]) -> None:
+        """Stages 3 and 4 open when their chapter has begun and the meters allow (D45).
+        Stage 2 comes with the Siege's last episode; stage 5 only with the finale's choice.
+        A stage is never lost."""
+        stage = int(self.state.data.get("stage", 1))
+        for target, gate in sorted(STAGE_GATES.items()):
+            if stage == target - 1 and self.story.leg_started(gate["leg"]) is not None and all(
+                meters[k] >= gate[k] for k in ("trust", "respect", "bond")
+            ):
+                stage = target
+        if stage != int(self.state.data.get("stage", 1)):
+            self.state.data["stage"] = stage
+            self.state.save()
+
+    def _meters_payload(self, extra: dict[str, Any]) -> dict[str, Any]:
+        stage = int(self.state.data.get("stage", 1))
+        gate = STAGE_GATES.get(stage + 1)
+        return {
+            "trust": extra["trust"], "respect": extra["respect"], "bond": extra["bond"],
+            "stage": stage, "stage_name": STAGE_NAMES.get(stage, ""),
+            "next": {k: gate[k] for k in ("trust", "respect", "bond")} if gate else None,
+            "campaign": extra["campaign"],
+        }
+
     def cmd_camp(self) -> dict[str, Any]:
         today = self.engine.today()
         last = self.state.data.get("last_day_played")
@@ -134,21 +173,27 @@ class GameWindow(QDialog):
         share_done = phase == "siege" and siege["started"] and siege["today"] >= siege["cap"]
         clarity = self.state.clarity(today, share_done=share_done)
         away = today - last - 1 if last is not None and last < today else 0
-        returning_key = "returning_long" if away >= 3 else "returning" if away >= 1 else None
-        if phase == "siege":
-            if not siege["started"]:
-                line = ""
-            elif siege["today"] >= siege["cap"]:
-                line = self.lines.pick("siege_capped")
-            else:
-                line = self.lines.pick(returning_key) if returning_key else self.lines.pick("siege_briefing", remaining=siege["remaining"], cap=siege["cap"])
+        seen = set(self.story.progress.get("seen", {}))
+        if phase == "siege" and not siege["started"]:
+            when = "unstarted"
+        elif away >= 3:
+            when = "back_long"
+        elif away >= 1:
+            when = "back"
+        elif share_done or self.state.day(today).get("watch_done"):
+            when = "done"
         else:
-            counts = self.engine.contract_counts()
-            total = sum(counts.values())
-            if returning_key:
-                line = self.lines.pick(returning_key)
-            else:
-                line = self.lines.pick("contract_briefing", total=total, **counts) if total else self.lines.pick("contract_empty")
+            when = "fresh"
+        ctx = {
+            "phase": "march" if "a1_breakout" in seen else "siege",
+            "when": when,
+            "time": part_of_day(time.localtime().tm_hour),
+            "stage": int(self.state.data.get("stage", 1)),
+            "seen": seen,
+            "legs": {self.story.leg_of(sc) for sc in self.story.scenes if sc["id"] in seen},
+        }
+        camp_line = self.lines.camp(ctx)
+        extra = self._story_extra()
         return {
             "phase": phase,
             "deck": self.engine.deck_name(),
@@ -161,11 +206,15 @@ class GameWindow(QDialog):
             "siege_intro": self.lines.sequence("siege_intro"),
             "counts": self.engine.contract_counts() if phase != "siege" else None,
             "settings": self.state.settings,
-            "line": line,
+            "line": camp_line["text"],
+            "line_kind": camp_line["kind"],
+            "line_tr": camp_line["tr"],
             "portraits": self._portraits(),
             "player": dict(self.state.data["player"]),
             "stage": self.state.data.get("stage", 1),
-            "story": self.story.payload(today, siege),
+            "story": self.story.payload(today, siege, extra),
+            "meters": self._meters_payload(extra),
+            "lang_today": self.state.lang_today(today),
             "ledger": self.engine.ledger(14),
             "clarity": clarity,
             "studies": self._studies_info(),
@@ -194,7 +243,19 @@ class GameWindow(QDialog):
             # a replay of a rewritten scene records its new choices; other replays change nothing
             self.story.mark_seen(str(id), self.engine.today(), vars or {}, met or [])
         siege = self.engine.siege_status()
-        return {"story": self.story.payload(self.engine.today(), siege), "stage": self.state.data.get("stage", 1)}
+        extra = self._story_extra()
+        return {"story": self.story.payload(self.engine.today(), siege, extra), "stage": self.state.data.get("stage", 1),
+                "meters": self._meters_payload(extra)}
+
+    def cmd_story_unlock(self, id: str) -> dict[str, Any]:  # noqa: A002
+        """Open an episode on the campaign map: 30 supplies, one a day (D61)."""
+        siege = self.engine.siege_status()
+        extra = self._story_extra()
+        try:
+            self.story.unlock(str(id), self.engine.today(), siege, extra)
+        except ValueError as err:
+            raise GameError(str(err)) from err
+        return {"story": self.story.payload(self.engine.today(), siege, extra), "supplies": self.state.data["supplies"]}
 
     # commands: customize ------------------------------------------------------------
 
@@ -256,9 +317,11 @@ class GameWindow(QDialog):
         res = self.engine.siege_next()
         if res["done"]:
             day = self.state.day(self.engine.today())
+            res["watch_bonus"] = self.state.complete_watch(self.engine.today())
             if res["broken"]:
                 res["lines"] = self.lines.sequence("siege_broken")
-                self.state.add_bonus(self.engine.today(), 25)
+                self.state.add_bonus(self.engine.today(), SIEGE_BROKEN_BONUS)
+                self.engine.campaign_pool()  # fixed the day the Siege breaks
             else:
                 kept, lost = day["siege_kept"], day["siege_lost"]
                 if kept + lost and kept >= 2 * lost:
@@ -272,8 +335,10 @@ class GameWindow(QDialog):
         return res
 
     def cmd_siege_answer(self, cid: int, outcome: str, meta: dict) -> dict[str, Any]:
+        info = self.engine.current_info(int(cid))
         result = self.engine.siege_answer(int(cid), outcome)
-        self._record(meta, rating="good" if outcome == "keep" else "again", siege_outcome=outcome)
+        delta = self._record(meta, rating="good" if outcome == "keep" else "again", siege_outcome=outcome, cid=int(cid), info=info)
+        result.update(self._pay_info(delta))
         if result.get("leech"):
             result["line"] = self.lines.pick("leech")
         return result
@@ -284,10 +349,7 @@ class GameWindow(QDialog):
         res = self.engine.contract_next()
         if res["done"]:
             day = self.state.day(self.engine.today())
-            if day["answered"] and not day["contract_completed"]:
-                day["contract_completed"] = True
-                self.state.data["totals"]["contracts_completed"] += 1
-                self.state.add_bonus(self.engine.today(), 10)
+            res["watch_bonus"] = self.state.complete_watch(self.engine.today())
             rough = day["answered"] and day["again"] > day["good"] * 0.35
             if res.get("later"):
                 res["line"] = self.lines.pick("contract_later")
@@ -301,8 +363,10 @@ class GameWindow(QDialog):
     def cmd_contract_answer(self, cid: int, rating: str, meta: dict) -> dict[str, Any]:
         if rating not in ("again", "good"):
             raise GameError("Only Again and Good are used.")
+        info = self.engine.current_info(int(cid))
         result = self.engine.contract_answer(int(cid), rating)
-        self._record(meta, rating=rating)
+        delta = self._record(meta, rating=rating, cid=int(cid), info=info)
+        result.update(self._pay_info(delta))
         if result.get("leech"):
             result["line"] = self.lines.pick("leech")
         return result
@@ -361,8 +425,9 @@ class GameWindow(QDialog):
     def cmd_studies_answer(self, cid: int, rating: str, meta: dict) -> dict[str, Any]:
         if rating not in ("again", "good"):
             raise GameError("Only Again and Good are used.")
+        info = self.engine.current_info(int(cid))
         result = self.engine.studies_answer(int(cid), rating)
-        delta = self._record(meta, rating=rating, track="studies")
+        delta = self._record(meta, rating=rating, track="studies", cid=int(cid), info=info)
         self._studies_session += 1
         result["paid"] = delta["supplies"]
         result["crate"] = bool(delta["studies_crates"])
@@ -385,7 +450,12 @@ class GameWindow(QDialog):
         return {"line": self.lines.pick("fell_back"), "day_ledger": self.state.day(self.engine.today()),
                 "today": self.state.studies_today(self.engine.today())}
 
-    def _record(self, meta: dict, rating: str, siege_outcome: str | None = None, track: str = "language") -> dict:
+    def _pay_info(self, delta: dict) -> dict[str, Any]:
+        return {"paid": delta["supplies"], "bundle": bool(delta.get("bundles")), "lang_today": self.state.lang_today(self.engine.today())}
+
+    def _record(self, meta: dict, rating: str, siege_outcome: str | None = None, track: str = "language",
+                cid: int = 0, info: dict | None = None) -> dict:
+        info = info or {}
         delta = self.state.record_answer(
             self.engine.today(),
             rating=rating,
@@ -397,6 +467,9 @@ class GameWindow(QDialog):
             siege_outcome=siege_outcome,
             track=track,
             studies_goal=int(self.state.settings.get("studies_goal", 0)) if track == "studies" else 0,
+            cid=cid,
+            kind=info.get("kind", "review"),
+            leech=bool(info.get("leech")),
         )
         reading = (meta.get("accept_reading") or "").strip()
         if meta.get("override") and reading and meta.get("nid"):

@@ -3,7 +3,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.6.0"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.7.0"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -129,6 +129,7 @@
     $("#btnSettings").addEventListener("click", function () { openSettings(); });
     $("#btnPause").addEventListener("click", function () { if (G.overlay) closeOverlay(); else openPause(); });
     $("#btnJournal").addEventListener("click", guarded(function () { if (!G.storyPlaying && G.screen !== "encounter") openJournal(); }));
+    $("#btnMap").addEventListener("click", guarded(function () { if (!G.storyPlaying && G.screen !== "encounter") { closeOverlay(); openMap(); } }));
     $("#btnCustomize").addEventListener("click", guarded(function () { if (!G.storyPlaying && G.screen !== "encounter") openCustomize(); }));
     document.addEventListener("keydown", onKey, true);
     document.addEventListener("click", onClick);
@@ -163,11 +164,37 @@
       '<div class="nameplate"><div class="role">Commander</div><div class="who">Hoederer</div></div></div>';
   }
 
-  function commanderPanel(line, quiet) {
-    var due = storyDue();
+  function commanderPanel(line, quiet, noCall, jp) {
+    var body = jp ? jpLine(line, jp) : esc(line);
     return '<section class="panel commander">' + portraitHtml() +
-      '<div class="speech' + (quiet ? " quiet" : "") + '">' + esc(line) + "</div>" +
-      (due ? '<div class="story-call">' + btn("Something is happening in camp", "J", "primary", "story-now") + "</div>" : "") + "</section>";
+      '<div class="speech' + (quiet ? " quiet" : "") + (jp ? " jp-line" : "") + '">' + body + "</div>" + (noCall ? "" : storyCall()) + "</section>";
+  }
+  // A camp line in the tongue: furigana from 漢字《かな》, the translation underneath, hidden until hover or T.
+  function jpLine(text, tr) {
+    var html = esc(text).replace(/([\u4e00-\u9fff\u3005]+)《([^》]+)》/g, "<ruby>$1<rt>$2</rt></ruby>");
+    return '<span class="jp">' + html + '</span><span class="tr">' + esc(tr) + "</span>";
+  }
+
+  // The story's call to action under Hoederer's line: a ready episode, one to open, or what the next one waits for.
+  function storyCall() {
+    if (!storyReady()) return "";
+    var st = G.camp.story, m = st.map || {}, nx = m.next;
+    if (storyDue()) {
+      return '<div class="story-call">' + btn("Continue: " + sceneTitleShort(st.due[0]), "J", "primary", "story-now") +
+        btn("Map", "M", "ghost", "map-open") + "</div>";
+    }
+    if (nx && nx.status === "open") {
+      return '<div class="story-call"><div class="story-next"><b>New episode</b> · <span class="t">' + esc(nx.title || "") + "</span> · " + nx.cost + " supplies</div>" +
+        btn("Open it", "J", "primary", "episode-open") + btn("Map", "M", "ghost", "map-open") + "</div>";
+    }
+    var why = nx ? nx.reason : "The road ahead isn't written yet.";
+    return '<div class="story-call quiet">' + '<div class="story-next"><b>Next episode</b> · ' + esc(why) + "</div>" + btn("Map", "M", "ghost", "map-open") + "</div>";
+  }
+  function sceneTitleShort(id) {
+    var nodes = [];
+    ((G.camp.story.map || {}).legs || []).forEach(function (l) { nodes = nodes.concat(l.nodes || []); });
+    var n = nodes.filter(function (x) { return x.id === id; })[0];
+    return (n && n.title) || "the story";
   }
 
   function ledgerPanel() {
@@ -192,6 +219,13 @@
   }
   function metric(k, v) { return '<div class="metric"><div class="k">' + esc(k) + '</div><div class="v">' + v + "</div></div>"; }
 
+  function bundleLine(word) {
+    var t = G.camp.lang_today || {};
+    return '<div class="medic-today"><div class="mt-line"><span>Today <b>' + fmt(t.cards || 0) + "</b> " + word +
+      (t.bundles ? " · " + t.bundles + " bundle" + (t.bundles === 1 ? "" : "s") : "") + " · next bundle in <b>" + (t.to_next_bundle || 10) + "</b></span><span>" +
+      (t.watch_done ? '<b class="good">done for today</b>' : "Finishing pays <b>+" + (t.watch_bonus || 10) + "</b>") + "</span></div></div>";
+  }
+
   function siegePanel() {
     var s = G.camp.siege;
     var total = s.initial || s.remaining || 1;
@@ -213,7 +247,7 @@
       '<div class="body"><div class="big-number">' + fmt(s.remaining) + "<small>words unaccounted for</small></div>" +
       (s.started ? split : '<div class="facts">While you lay sick, words slipped. Read each one: what you still hold stays yours, and what you lost you take back on the march.</div>') +
       (s.started && s.remaining ? '<div class="facts"><span>About <b>' + fmt(s.days_left) + "</b> more day" + (s.days_left === 1 ? "" : "s") + " at <b>" + fmt(s.cap) + "</b> a day</span></div>" : "") +
-      note + '<div class="row">' + action + "</div></div></section>";
+      (s.started ? bundleLine("counted") : "") + note + '<div class="row">' + action + "</div></div></section>";
   }
 
   function contractPanel() {
@@ -222,7 +256,7 @@
     return '<section class="panel order"><div class="panel-h"><div><div class="eyebrow">Phase 2 · The campaign</div><h2 class="panel-title">Your watch</h2></div></div>' +
       '<div class="body"><div class="big-number">' + fmt(total) + "<small>words on your watch</small></div>" +
       '<div class="chips"><span class="chip new"><b>' + fmt(k.new) + '</b>New</span><span class="chip learn"><b>' + fmt(k.learning) +
-      '</b>Unsteady</span><span class="chip review"><b>' + fmt(k.review) + "</b>Held</span></div>" +
+      '</b>Unsteady</span><span class="chip review"><b>' + fmt(k.review) + "</b>Held</span></div>" + bundleLine("words") +
       '<div class="row">' + (total ? btn("Take the watch", "Enter", "primary", "contract-start") : btn("Nothing due", "", "ghost", "noop")) + "</div></div></section>";
   }
 
@@ -280,7 +314,7 @@
       '<div class="plan-row"><span class="plan-k">Reviews</span><div class="plan-chips">' + revRow + "</div></div>" +
       '<p class="muted small">These are Anki\'s own <b>Today only</b> limits for this deck, the same setting as Deck options → Daily limits → Today only. Tomorrow the usual limits come back by themselves. Edit → Undo in Anki reverses a change.</p>' +
       '<h3 class="cz-h">Today\'s goal</h3><div class="plan-row"><span class="plan-k">Goal</span><div class="plan-chips">' + goalRow + "</div></div>" +
-      '<p class="muted small">Supplies come by the crate: every 10 cards you answer pays 10, whether you mark them Again or Good. Reaching the goal, or emptying the shelf if that comes first, pays 10 more and counts as a full day for Clarity. Stopping halfway loses nothing: today\'s count is saved, even if you close Anki.</p>' +
+      '<p class="muted small">Supplies come by the crate: every 10 cards pays 10 if they were new, 5 if they were reviews. Each card pays once a day, the first time you answer it, whether you mark it Again or Good. Reaching the goal, or emptying the shelf if that comes first, pays 10 more and counts as a full day for Clarity. Stopping halfway loses nothing: today\'s count is saved, even if you close Anki.</p>' +
       '<h3 class="cz-h">Answers</h3><div class="plan-row"><span class="plan-k">Style</span><div class="plan-chips">' + styleRow + "</div></div>" +
       '<p class="muted small">Reveal: think of the answer, reveal, mark it. Type short answers: one-word answers are typed and checked. Write everything: long answers are written out first, then compared.</p>' +
       '<div class="row">' + btn("Done", "Esc", "primary", "close-overlay") + "</div></section>", function () {});
@@ -311,12 +345,14 @@
     if (jb) jb.classList.toggle("has-revised", !!(c.story && (c.story.journal || []).some(function (e) { return e.revised; })));
     var siege = c.phase === "siege";
     var line = c.line || (siege && !c.siege.started ? "He has not looked up from the map yet." : "");
-    var quiet = !c.line;
-    $("#screen").innerHTML = '<div class="camp">' + commanderPanel(line, quiet) +
+    var quiet = !c.line || c.line_kind === "narr";
+    $("#screen").innerHTML = '<div class="camp">' + commanderPanel(line, quiet, false, c.line_kind === "jp" ? (c.line_tr || " ") : null) +
       '<div class="camp-side">' + (siege ? siegePanel() : contractPanel()) + studiesPanel() + ledgerPanel() + "</div></div>";
     var keys = [["Enter", siege ? (c.siege.started ? "Hold the line" : "Begin") : "Take the watch"]];
     if (studiesTotal()) keys.push(["2", "Open the books"]);
     if (storyDue()) keys.push(["J", "Story"]);
+    else if (episodeOpen()) keys.push(["J", "New episode"]);
+    if (storyReady()) keys.push(["M", "Map"]);
     keys.push(["Esc", "Menu"], ["Ctrl+Shift+H", "Open camp from Anki"]);
     setHotkeys(keys);
     if (window.Unease) Unease.start(c.clarity ? c.clarity.tier : 0, G.settings.horror_effects || "full");
@@ -556,7 +592,14 @@
       s.bestMomentum = Math.max(s.bestMomentum, G.momentum);
       if (studies && meta.checked) s.checked += 1;
       G.history.push({ rating: rating, reading_right: meta.reading_right, typo: !!ck.typo, override: !!ck.override, time: meta.time_ms, studies: studies, checked: !!meta.checked });
-      if (!studies) { G.supplies += 1; setSupplies(); }
+      if (!studies && res) {
+        if (res.lang_today) G.langToday = res.lang_today;
+        if (res.paid) {
+          G.supplies += res.paid; setSupplies();
+          s.paid = (s.paid || 0) + res.paid;
+          toast("A bundle of supplies: +" + res.paid, 1800);
+        }
+      }
       if (studies && res) {
         if (res.today) G.studiesToday = res.today;
         if (res.paid) {
@@ -642,6 +685,14 @@
     if (siege && !res.broken && st.remaining) extra = '<div class="facts">About <b>' + fmt(st.days_left) + "</b> more day" + (st.days_left === 1 ? "" : "s") + " at <b>" + fmt(st.cap) + "</b> a day.</div>";
     if (!siege && res.later) extra = '<div class="facts"><b>' + fmt(res.later) + "</b> unsteady word" + (res.later === 1 ? "" : "s") + " need you again later today. Open the camp again then.</div>";
     if (s.typos || s.overrides) extra += '<div class="facts">Slips accepted: <b>' + s.typos + "</b> · Readings you added: <b>" + s.overrides + "</b></div>";
+    var wb = res.watch_bonus || 0;
+    if (wb) { G.supplies += wb; setSupplies(); }
+    var dl = res.day_ledger || {};
+    extra += '<div class="facts">Supplies today: <b>' + fmt(dl.supplies_earned || 0) + "</b>" +
+      (dl.bundles ? " · " + fmt(dl.bundles) + " bundle" + (dl.bundles === 1 ? "" : "s") : "") +
+      (wb ? " · <b>+" + wb + "</b> for finishing the " + (siege ? "day's share" : "watch") : "") +
+      (res.broken ? " · <b>+25</b> for breaking the Siege" : "") + "</div>";
+    if (res.broken) { G.supplies += 25; setSupplies(); }
     $("#screen").innerHTML = '<div class="debrief">' + commanderPanel(speech, false) +
       '<section class="panel debrief-stats"><div class="eyebrow">' + (siege ? "The Siege" : "The watch") + '</div><h2 class="panel-title">' +
       (siege ? (res.broken ? "The siege is broken" : "The wall holds") : "Watch done") + "</h2>" +
@@ -1060,6 +1111,7 @@
   // ---------- story ----------
   function storyReady() { return !!(G.camp && G.camp.story && G.camp.story.available && window.Scene && window.inkjs); }
   function storyDue() { return storyReady() && (G.camp.story.due || []).length > 0; }
+  function episodeOpen() { var m = storyReady() && G.camp.story.map; return !!(m && m.next && m.next.status === "open"); }
   function storySeen(id) { return storyReady() && (G.camp.story.journal || []).some(function (j) { return j.id === id; }); }
 
   function loadStory() {
@@ -1113,7 +1165,119 @@
   }
 
   function replayScene(id) {
-    playScene(id, true).then(function () { renderCamp(true); });
+    var fromMap = G.screen === "map";
+    playScene(id, true).then(function () { if (fromMap) renderMap(); else renderCamp(true); });
+  }
+
+  // ---------- the campaign map ----------
+  function mapNodes() {
+    var all = [];
+    ((G.camp.story && G.camp.story.map && G.camp.story.map.legs) || []).forEach(function (l) {
+      (l.nodes || []).forEach(function (n) { all.push(Object.assign({ leg: l.leg }, n)); });
+    });
+    return all;
+  }
+  function currentLeg() {
+    var m = G.camp.story.map || {}, nx = m.next, last = 0;
+    mapNodes().forEach(function (n) { if (n.status === "seen" || n.status === "ready") last = n.leg; });
+    if (nx && (m.legs[nx.leg] || {}).reached) return nx.leg;
+    return last;
+  }
+  function openMap() {
+    if (!storyReady()) { toast("The story files are missing. Reinstall the add-on."); return; }
+    G.mapLeg = currentLeg();
+    renderMap();
+  }
+  function renderMap() {
+    G.screen = "map"; G.card = null;
+    if (window.Unease) Unease.stop();
+    setLocus("The campaign map");
+    setProgress(null);
+    var st = G.camp.story, m = st.map || { legs: [] }, nx = m.next;
+    var leg = (m.legs || [])[G.mapLeg] || m.legs[0] || { nodes: [] };
+    var rows = (leg.nodes || []).map(function (n, i) {
+      var isNext = nx && nx.id === n.id;
+      var title = n.title || (n.status === "hidden" ? "Not yet" : "—");
+      var action = "";
+      if (n.status === "seen") action = '<button class="ep-act" data-action="replay" data-id="' + esc(n.id) + '">Replay</button>';
+      else if (n.status === "ready") action = '<button class="ep-act hot" data-action="episode-play" data-id="' + esc(n.id) + '">Play</button>';
+      else if (isNext && n.status === "open") action = '<button class="ep-act hot" data-action="episode-open">Open · ' + n.cost + "</button>";
+      return '<div class="ep-row st-' + n.status + (isNext ? " is-next" : "") + '"><span class="ep-n">' + (i + 1) + '</span><span class="ep-dot"></span>' +
+        '<span class="ep-t">' + esc(title) + (isNext && n.reason ? '<small>' + esc(n.reason) + "</small>" : n.status !== "hidden" ? "<small>" + esc(CampaignMap.statusText(n.status)) + "</small>" : "") +
+        "</span>" + action + "</div>";
+    }).join("");
+    var legName = leg.leg === 0 ? (leg.title || "Vell Toll") : (leg.title || "Uncharted");
+    var legEyebrow = leg.leg === 0 ? "Part One · the Siege" : leg.leg === CampaignMap.legCount ? "The end of the road" : "Leg " + leg.leg + " of the march";
+    var nextCard = "";
+    if (nx && nx.leg !== leg.leg) {
+      nextCard = '<div class="ep-next"><div class="eyebrow">Next episode</div><div>' + esc(nx.title || "Further along the road") + "</div><small>" +
+        esc(nx.status === "open" ? "Ready to open for " + nx.cost + " supplies" : nx.reason) + "</small>" +
+        (nx.status === "open" ? '<div class="row">' + btn("Open · " + nx.cost, "Enter", "primary", "episode-open") + "</div>" : "") + "</div>";
+    } else if (!nx && !storyDue()) {
+      nextCard = '<div class="ep-next"><div class="eyebrow">The road ahead</div><small>Nothing more is written yet. New episodes arrive with updates.</small></div>';
+    }
+    var mt = G.camp.meters || {};
+    var SCALE = { trust: 40, respect: 15, bond: 30 };
+    var meter = function (k, label) {
+      var v = mt[k] || 0, gate = mt.next && mt.next[k] ? mt.next[k] : 0, goal = gate || SCALE[k];
+      var pctv = Math.min(100, Math.round((100 * v) / goal));
+      return '<div class="mtr" title="' + (gate ? "Needed for his next stage, with the story's next turn: " + gate : "") + '"><span>' + label + '</span><i><b style="width:' + pctv + '%"></b></i><em>' + fmt(v) + (gate ? " / " + fmt(gate) : "") + "</em></div>";
+    };
+    var camp = mt.campaign || {};
+    var progress = G.camp.phase === "siege"
+      ? '<div class="mp-prog"><span>The Siege</span><b>' + pct((G.camp.siege.kept || 0) + (G.camp.siege.lost || 0), G.camp.siege.initial || 0) + "</b> counted</div>"
+      : '<div class="mp-prog"><span>Campaign words secured</span><b>' + (camp.pool ? (100 * camp.share).toFixed(1) + "%" : "—") + "</b>" + (camp.pool ? fmt(camp.secured) + " of " + fmt(camp.pool) : "") + "</div>";
+    var side = '<aside class="panel map-side"><div class="eyebrow">' + esc(legEyebrow) + '</div><h2 class="panel-title">' + esc(legName) + "</h2>" +
+      '<div class="ep-list">' + (rows || '<p class="muted">Fog. Nobody has walked this road yet.</p>') + "</div>" + nextCard +
+      '<div class="mp-foot"><div class="eyebrow">Hoederer · ' + esc(mt.stage_name || "") + "</div>" + meter("trust", "Trust") + meter("respect", "Respect") + meter("bond", "Bond") +
+      progress + '<p class="muted small">An episode costs ' + (m.cost || 30) + " supplies. One opens a day; chapters open as you secure words." +
+      (m.opened_today ? " <b>Today's episode is opened.</b>" : "") + "</p></div></aside>";
+    $("#screen").innerHTML = '<div class="map-screen"><section class="panel map-panel"><div class="panel-h"><div><div class="eyebrow">The campaign</div>' +
+      '<h2 class="panel-title">The road north</h2></div><div class="mp-legend"><span class="lg seen"></span>Played<span class="lg ready"></span>Opened<span class="lg open"></span>Next<span class="lg hidden"></span>Ahead</div></div>' +
+      '<div class="map-wrap">' + CampaignMap.svg(m, G.mapLeg) + "</div></section>" + side + "</div>";
+    var keys = [];
+    if (storyDue()) keys.push(["Enter", "Play"]); else if (episodeOpen()) keys.push(["Enter", "Open the next episode"]);
+    keys.push(["←→", "Legs"], ["M", "Back to camp"], ["Esc", "Menu"]);
+    setHotkeys(keys);
+  }
+  function mapKey(e) {
+    var k = e.key;
+    if (k === "m" || k === "M") { e.preventDefault(); renderCamp(true); }
+    else if (k === "Enter") {
+      e.preventDefault();
+      if (storyDue()) playFromMap(G.camp.story.due[0]);
+      else if (episodeOpen()) openEpisode(G.camp.story.map.next.id);
+    } else if (k === "ArrowLeft" || k === "ArrowRight") {
+      e.preventDefault();
+      var legs = (G.camp.story.map || {}).legs || [], d = k === "ArrowLeft" ? -1 : 1, i = G.mapLeg;
+      do { i += d; } while (i >= 0 && i < legs.length && !legs[i].reached);
+      if (i >= 0 && i < legs.length) { G.mapLeg = i; renderMap(); }
+    }
+  }
+  function mapNode(id) {
+    var n = mapNodes().filter(function (x) { return x.id === id; })[0];
+    if (!n) return;
+    if (G.mapLeg !== n.leg) { G.mapLeg = n.leg; renderMap(); return; }
+    if (n.status === "seen") replayScene(id);
+    else if (n.status === "ready") playFromMap(id);
+    else if (n.status === "open") openEpisode(id);
+  }
+  function openEpisode(id) {
+    if (G.busy) return;
+    G.busy = true;
+    Bridge.call("story.unlock", { id: id }).then(function (res) {
+      G.busy = false;
+      G.camp.story = res.story; G.supplies = res.supplies; setSupplies();
+      toast("Episode opened: −" + ((res.story.map || {}).cost || 30) + " supplies", 2200);
+      sfx("complete");
+      G.storySnooze = false;
+      playFromMap(id);
+    }, function (err) { G.busy = false; toastError(err); });
+  }
+  function playFromMap(id) {
+    playScene(id).then(function (r) {
+      return Bridge.call("camp").then(function (data) { applyCamp(data); if (G.screen === "map") renderMap(); else renderCamp(true); });
+    });
   }
 
   function openJournal() {
@@ -1317,6 +1481,12 @@
       "noop": function () {},
       "journal": guarded(openJournal), "customize": guarded(openCustomize), "story-now": function () { G.storySnooze = false; closeOverlay(); maybeStory(true); },
       "replay": function () { closeOverlay(); replayScene(el.dataset.id); },
+      "map-open": function () { closeOverlay(); openMap(); },
+      "map-close": function () { renderCamp(true); },
+      "map-leg": function () { G.mapLeg = Number(el.dataset.leg); renderMap(); },
+      "map-node": function () { mapNode(el.dataset.id); },
+      "episode-open": function () { var nx = G.camp.story.map.next; if (nx) openEpisode(nx.id); },
+      "episode-play": function () { G.storySnooze = false; playFromMap(el.dataset.id); },
       "cz-who": function () { G.cz.who = el.dataset.who; G.cz.slot = el.dataset.slot; openCustomize(); },
       "cz-slot": function () { G.cz.slot = el.dataset.slot; openCustomize(); },
       "cz-choose": czChoose, "cz-remove": czRemove, "cz-reset": czReset, "cz-name": czSaveName,
@@ -1344,8 +1514,12 @@
       else if (e.key === "2" && studiesTotal()) { e.preventDefault(); startSession("studies"); }
       else if ((e.key === "p" || e.key === "P") && G.camp.studies && G.camp.studies.deck) { e.preventDefault(); openStudiesPlan(); }
       else if ((e.key === "j" || e.key === "J") && storyDue()) { e.preventDefault(); G.storySnooze = false; maybeStory(true); }
+      else if ((e.key === "j" || e.key === "J") && episodeOpen()) { e.preventDefault(); openEpisode(G.camp.story.map.next.id); }
+      else if ((e.key === "m" || e.key === "M") && storyReady()) { e.preventDefault(); openMap(); }
+      else if ((e.key === "t" || e.key === "T") && G.camp.line_kind === "jp") { e.preventDefault(); document.body.classList.toggle("show-tr"); }
       return;
     }
+    if (G.screen === "map") { mapKey(e); return; }
     if (G.screen === "debrief") { if (e.key === "Enter") { e.preventDefault(); reloadCamp(); } return; }
     if (G.screen === "encounter" || G.card) encounterKey(e);
   }

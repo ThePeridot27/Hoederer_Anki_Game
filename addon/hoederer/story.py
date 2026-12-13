@@ -1,13 +1,16 @@
-"""Story scenes: which ones are due, what has been seen, and the story's saved variables.
+"""Story scenes: the campaign map, which episodes are unlocked, and the story's saved variables.
 
 The compiled Ink story ships sealed in addon/story/story.sealed together with a
-scene index (id, title, part, trigger, pace). Scenes play in index order within
-their part, each once. Triggers are tiny expressions such as
-`siege_pct >= 0.4`, `siege_shares >= 1`, `siege_broken` or `first`.
+scene index (id, title, part, leg, trigger, cost, rev). The whole story is one line
+of episodes in index order. Triggers are tiny expressions such as
+`siege_pct >= 0.4`, `siege_shares >= 1`, `siege_broken`, `campaign_secured >= 0.05`
+or `first`; they are the learning gates and never cost anything.
 
-Pacing: a scene tagged `pace: daily` plays at most one per day, so catching up
-after a gap never dumps a whole act at once. Pacing is lifted once the Siege is
-broken, so the rest of Act I can catch up before the breakout plays.
+The campaign map (D61): an episode becomes open when every earlier episode has been
+played and its trigger holds. Opening it costs EPISODE_COST supplies, at most one a
+day; a free episode (the prologue) opens by itself. The first episode of a chapter
+also waits CHAPTER_SPACING days after the previous chapter began (D45). An opened
+episode stays ready until it is played, so leaving one never costs twice.
 """
 
 from __future__ import annotations
@@ -19,12 +22,14 @@ import re
 from typing import Any
 
 from .seal import SealError, read_sealed
-from .state import GameState
+from .state import EPISODE_COST, GameState
 
 OPS = {">=": operator.ge, "<=": operator.le, ">": operator.gt, "<": operator.lt, "==": operator.eq}
 TRIGGER_RE = re.compile(r"^\s*([a-z_]+)\s*(?:(>=|<=|==|>|<)\s*(-?[\d.]+))?\s*$")
 COMPUTED_VARS = {"pname", "pname_jp", "kept", "lost"}
-PART_ORDER = ["Prologue", "The Siege"]
+LEGS_PLANNED = 12  # leg 0: Vell Toll (prologue and the Siege); legs 1-10: the chapters; 11: the finale
+CHAPTER_SPACING = 4  # days between the start of one chapter and the next (D45)
+LEG_NAMES = {0: "Vell Toll"}  # names the player already knows; other legs show their chapter title once opened
 
 
 def evaluate(trigger: str, ctx: dict[str, Any]) -> bool:
@@ -120,9 +125,9 @@ class StoryBook:
             self.state.data["stage"] = max(int(self.state.data.get("stage", 1)), int(scene["stage"]))
         self.state.save()
 
-    # due scenes ------------------------------------------------------------------
+    # the campaign map ---------------------------------------------------------------
 
-    def context(self, today: int, siege: dict[str, Any]) -> dict[str, Any]:
+    def context(self, today: int, siege: dict[str, Any], extra: dict[str, Any] | None = None) -> dict[str, Any]:
         data = self.state.data
         initial = siege.get("initial") or 0
         triaged = siege.get("kept", 0) + siege.get("lost", 0)
@@ -135,49 +140,160 @@ class StoryBook:
         broken = bool(siege.get("broken"))
         if broken:
             shares = max(shares, 1)
-        return {
+        ctx = {
             "siege_started": int(bool(siege.get("started"))),
             "siege_pct": (triaged / initial) if initial else (1.0 if broken else 0.0),
             "siege_shares": shares,
             "siege_broken": int(broken),
             "stage": int(data.get("stage", 1)),
             "phase_campaign": int(data.get("phase") == "campaign"),
+            "campaign_secured": 0.0,
         }
+        ctx.update(extra or {})
+        return ctx
 
-    def due(self, today: int, siege: dict[str, Any]) -> list[str]:
-        if not self.available:
-            return []
-        ctx = self.context(today, siege)
+    @staticmethod
+    def leg_of(scene: dict[str, Any]) -> int:
+        try:
+            return int(scene.get("leg", 0))
+        except (TypeError, ValueError):
+            return 0
+
+    @staticmethod
+    def cost_of(scene: dict[str, Any]) -> int:
+        if str(scene.get("trigger", "")).strip() == "first" or str(scene.get("cost", "")).strip() == "0":
+            return 0
+        return EPISODE_COST
+
+    def ordered(self) -> list[dict[str, Any]]:
+        return sorted(self.scenes, key=lambda s: s.get("order", 0))
+
+    def unlocked(self, scene_id: str) -> bool:
+        return scene_id in self.progress.setdefault("unlocked", {}) or self.seen(scene_id)
+
+    def leg_started(self, leg: int) -> int | None:
+        """The day the first episode of a leg was opened, if it has been."""
+        days = [self.progress["unlocked"][s["id"]] for s in self.scenes
+                if self.leg_of(s) == leg and s["id"] in self.progress.setdefault("unlocked", {})]
+        days += [self.progress["seen"][s["id"]] for s in self.scenes if self.leg_of(s) == leg and self.seen(s["id"])]
+        return min(days) if days else None
+
+    def _gate(self, scene: dict[str, Any], ctx: dict[str, Any], today: int) -> tuple[bool, str]:
+        """Whether a scene's learning gate holds, and if not, what it waits for (spoiler-free)."""
+        reasons = []
+        for clause in str(scene.get("trigger", "")).split("&&"):
+            if not evaluate(clause, ctx):
+                reasons.append(describe(clause, ctx))
+        leg = self.leg_of(scene)
+        first_of_leg = leg >= 2 and not any(self.leg_of(s) == leg for s in self.ordered() if s.get("order", 0) < scene.get("order", 0))
+        if first_of_leg:
+            began = self.leg_started(leg - 1)
+            if began is None:
+                reasons.append("after the previous leg begins")
+            elif today - began < CHAPTER_SPACING:
+                wait = CHAPTER_SPACING - (today - began)
+                reasons.append("in %d day%s (a leg of the march takes at least %d days)" % (wait, "" if wait == 1 else "s", CHAPTER_SPACING))
+        return (not reasons, " and ".join(r for r in reasons if r))
+
+    def walk(self, today: int, siege: dict[str, Any], extra: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        """Every scene in story order with its status on the map:
+        seen, ready (opened, not yet played), open (can be opened now), short (not enough
+        supplies), tomorrow (today's episode already opened), locked (a learning gate),
+        queued (an earlier episode is still to be played) and hidden (further on)."""
+        ctx = self.context(today, siege, extra)
         prog = self.progress
-        paced_today = prog.get("last_paced_day") == today and not ctx["siege_broken"]
-        out: list[str] = []
-        blocked_parts: set[str] = set()
-        for scene in sorted(self.scenes, key=lambda s: s.get("order", 0)):
-            part = scene.get("part", "")
-            if self.seen(scene["id"]):
-                continue
-            if part in blocked_parts or not self._earlier_parts_done(part):
-                continue
-            # scenes in a part play in order: the first unseen one blocks the rest
-            blocked_parts.add(part)
-            if not evaluate(scene["trigger"], ctx):
-                continue
-            if scene.get("pace") == "daily" and (paced_today or any(self.scene(o).get("pace") == "daily" for o in out)):
-                continue
-            out.append(scene["id"])
+        used_today = prog.get("last_unlock_day") == today
+        supplies = int(self.state.data.get("supplies", 0))
+        out: list[dict[str, Any]] = []
+        found_next = False
+        pending_ready = False
+        for scene in self.ordered():
+            sid = scene["id"]
+            node = {"id": sid, "title": scene["title"], "part": scene.get("part", ""), "leg": self.leg_of(scene),
+                    "cost": self.cost_of(scene), "reason": ""}
+            if self.seen(sid):
+                node["status"] = "seen"
+            elif sid in prog.setdefault("unlocked", {}):
+                node["status"] = "ready"
+                pending_ready = True
+            elif found_next:
+                node["status"] = "hidden"
+            else:
+                found_next = True
+                ok, why = self._gate(scene, ctx, today)
+                if not ok:
+                    node["status"], node["reason"] = "locked", "Opens " + why
+                elif pending_ready:
+                    node["status"], node["reason"] = "queued", "Play the episode before it first"
+                elif node["cost"] and used_today:
+                    node["status"], node["reason"] = "tomorrow", "One episode a day: this one opens tomorrow"
+                elif node["cost"] > supplies:
+                    node["status"], node["reason"] = "short", "Needs %d supplies (you have %d)" % (node["cost"], supplies)
+                else:
+                    node["status"] = "open"
+            out.append(node)
         return out
 
-    def _earlier_parts_done(self, part: str) -> bool:
-        if part not in PART_ORDER:
-            return True
-        for earlier in PART_ORDER[: PART_ORDER.index(part)]:
-            if any(not self.seen(s["id"]) for s in self.scenes if s.get("part") == earlier):
-                return False
-        return True
+    def open_free(self, today: int, siege: dict[str, Any], extra: dict[str, Any] | None = None) -> None:
+        """Free episodes (the prologue) open by themselves."""
+        for node in self.walk(today, siege, extra):
+            if node["status"] == "open" and node["cost"] == 0:
+                self.progress["unlocked"][node["id"]] = today
+                self.state.save()
+
+    def unlock(self, scene_id: str, today: int, siege: dict[str, Any], extra: dict[str, Any] | None = None) -> dict[str, Any]:
+        node = next((n for n in self.walk(today, siege, extra) if n["id"] == scene_id), None)
+        if node is None:
+            raise ValueError("No such episode.")
+        if node["status"] in ("seen", "ready"):
+            return node
+        if node["status"] != "open":
+            raise ValueError(node["reason"] or "That episode isn't open yet.")
+        if node["cost"]:
+            self.state.spend(node["cost"])
+            self.progress["last_unlock_day"] = today
+        self.progress["unlocked"][scene_id] = today
+        self.state.save()
+        node["status"] = "ready"
+        return node
+
+    def due(self, today: int, siege: dict[str, Any], extra: dict[str, Any] | None = None) -> list[str]:
+        """Episodes opened and not yet played, in story order."""
+        if not self.available:
+            return []
+        self.open_free(today, siege, extra)
+        return [n["id"] for n in self.walk(today, siege, extra) if n["status"] == "ready"]
+
+    def map(self, today: int, siege: dict[str, Any], extra: dict[str, Any] | None = None) -> dict[str, Any]:
+        """The campaign map, spoiler-free: titles only for played, opened and next episodes;
+        legs not yet reached show no title and no episodes."""
+        nodes = self.walk(today, siege, extra) if self.available else []
+        nxt = next((n for n in nodes if n["status"] not in ("seen", "ready", "hidden")), None)
+        legs = []
+        for leg in range(LEGS_PLANNED):
+            own = [n for n in nodes if n["leg"] == leg]
+            reached = any(n["status"] != "hidden" for n in own) and (leg == 0 or any(n["status"] in ("seen", "ready") for n in own) or (nxt and nxt["leg"] == leg and nxt["status"] != "locked"))
+            shown = []
+            for n in own if reached else []:
+                visible = n["status"] in ("seen", "ready") or n is nxt
+                shown.append({"id": n["id"], "status": n["status"], "title": n["title"] if visible else None,
+                              "reason": n["reason"] if n is nxt else "", "cost": n["cost"]})
+            title = LEG_NAMES.get(leg) if leg in LEG_NAMES else (own[0]["part"] if reached and own else None)
+            done = bool(own) and all(n["status"] == "seen" for n in own)
+            legs.append({"leg": leg, "title": title, "reached": bool(reached), "done": done, "nodes": shown})
+        return {
+            "legs": legs,
+            "next": ({"id": nxt["id"], "status": nxt["status"], "reason": nxt["reason"], "cost": nxt["cost"], "leg": nxt["leg"],
+                      "title": nxt["title"] if nxt["status"] != "locked" else None} if nxt else None),
+            "cost": EPISODE_COST,
+            "opened_today": self.progress.get("last_unlock_day") == today,
+            "destination": "Kesselhall" if self.leg_started(1) is not None else None,
+            "seen": sum(1 for n in nodes if n["status"] == "seen"),
+        }
 
     def journal(self) -> list[dict[str, Any]]:
         out = []
-        for scene in sorted(self.scenes, key=lambda s: s.get("order", 0)):
+        for scene in self.ordered():
             if self.seen(scene["id"]):
                 out.append({
                     "id": scene["id"],
@@ -187,11 +303,38 @@ class StoryBook:
                 })
         return out
 
-    def payload(self, today: int, siege: dict[str, Any]) -> dict[str, Any]:
+    def payload(self, today: int, siege: dict[str, Any], extra: dict[str, Any] | None = None) -> dict[str, Any]:
+        due = self.due(today, siege, extra)
         return {
             "available": self.available,
-            "due": self.due(today, siege),
+            "due": due,
             "journal": self.journal(),
             "vars": dict(self.progress["vars"]),
             "met": list(self.progress["met"]),
+            "map": self.map(today, siege, extra),
         }
+
+
+def describe(clause: str, ctx: dict[str, Any]) -> str:
+    """A spoiler-free sentence for one unmet trigger clause."""
+    m = TRIGGER_RE.match(clause)
+    if not m:
+        return "later in the story"
+    name, _op, value = m.groups()
+    v = float(value) if value is not None else None
+    if name == "siege_shares":
+        n = int(v or 1)
+        return "after your first Siege share" if n <= 1 else "after %d Siege shares" % n
+    if name == "siege_pct":
+        return "at %d%% of the Siege counted (now %d%%)" % (round((v or 0) * 100), int(ctx.get("siege_pct", 0) * 100))
+    if name == "siege_broken":
+        return "when the Siege is broken"
+    if name == "siege_started":
+        return "when the Siege begins"
+    if name == "campaign_secured":
+        return "when %d%% of the campaign's words are secured (now %.1f%%)" % (round((v or 0) * 100), ctx.get("campaign_secured", 0) * 100)
+    if name == "stage":
+        return "when he trusts you further"
+    if name in ("trust", "respect", "bond"):
+        return "when he trusts you further"
+    return "later in the story"

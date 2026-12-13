@@ -18,8 +18,9 @@
   "siege_debrief": [
     "Enough for today. The wall holds.",
     "That's your share. Sit by the fire tonight. Not alone.",
-    "Now we know where the gaps are. Better we find them than they do.",
-    "Good. Same again tomorrow."
+    "Now we know where the gaps are.",
+    "Good. Same again tomorrow.",
+    "Done. Go and get warm."
   ],
   "siege_debrief_mostly_kept": [
     "More of it held than I expected.",
@@ -53,14 +54,16 @@
     "Some of today's words need you again before nightfall. Stay close."
   ],
   "contract_debrief": [
-    "Watch done. Supplies are logged.",
+    "Watch done.",
     "Done. Sleep near someone tonight.",
     "That'll do.",
-    "Clear head. Keep it that way."
+    "Good. Eat something.",
+    "Done. Rest your eyes."
   ],
   "contract_debrief_rough": [
     "Rough watch. You finished it. That counts.",
-    "Lost some ground today. We take it back tomorrow."
+    "Lost some ground today. We take it back tomorrow.",
+    "Hard one. Sit down."
   ],
   "fell_back": [
     "Fell back. The rest wait for you.",
@@ -75,8 +78,8 @@
     "Days. Not a word in the tongue for days. Tell me something. Anything. Then work."
   ],
   "leech": [
-    "That word keeps fraying. Something's found a gap there. Change how you hold it.",
-    "Same word keeps slipping. Look at how you learned it."
+    "That one keeps slipping. Ilse says change how you hold it. A picture, a sentence. Anything.",
+    "Same word again. Look at how you learned it."
   ],
   "studies_briefing": [
     "The medic's books. Read them. A man who knows how a mind comes apart notices sooner when his own starts to.",
@@ -85,8 +88,8 @@
   ],
   "studies_debrief": [
     "Good. Put the books back where you found them.",
-    "That's the shelf done. Keep at it. The medic's right about this much.",
-    "Done. Whatever you read in there, keep it close."
+    "That's the shelf done.",
+    "Done. Ilse will want her books back by dark."
   ],
   "studies_empty": [
     "Nothing left on the shelf for today."

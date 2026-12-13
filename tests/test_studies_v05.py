@@ -17,9 +17,13 @@ from hoederer.state import STUDIES_CRATE, GameState  # noqa: E402
 from test_engine import add_studies_notes, world  # noqa: E402,F401  (fixture)
 
 
-def answer(state, day, track="studies", goal=0, rating="good"):
+_CIDS = iter(range(1, 10**9))
+
+
+def answer(state, day, track="studies", goal=0, rating="good", kind="new", cid=None):
     return state.record_answer(day, rating=rating, reading_right=False, typo=False, override=False,
-                               time_ms=4000, momentum=0, track=track, studies_goal=goal)
+                               time_ms=4000, momentum=0, track=track, studies_goal=goal,
+                               cid=next(_CIDS) if cid is None else cid, kind=kind)
 
 
 @pytest.fixture()
@@ -38,7 +42,7 @@ def test_crates_pay_every_ten_and_undo_takes_them_back(state):
     day = state.day(300)
     assert day["studies_crates"] == 1 and state.data["supplies"] == 10 and day["supplies_earned"] == 10
     state.undo_last_answer()
-    assert state.data["supplies"] == 0 and state.day(300)["studies_crates"] == 0 and state.day(300)["studies_answered"] == 9
+    assert state.data["supplies"] == 0 and state.day(300)["studies_crates"] == 0 and state.day(300)["studies_cards"] == 9
     # the count survives a break: a new GameState on the same folder keeps today's progress
     reopened = GameState(state.folder)
     assert reopened.studies_today(300)["answered"] == 9 and reopened.studies_today(300)["to_next_crate"] == 1
@@ -69,9 +73,12 @@ def test_clearing_the_shelf_pays_the_goal_and_undo_reverts_it(state):
     assert not state.day(500)["studies_completed"] and state.data["supplies"] == 0
 
 
-def test_language_answers_still_pay_one_each(state):
-    assert answer(state, 600, track="language")["supplies"] == 1
-    assert state.data["supplies"] == 1 and state.day(600)["studies_answered"] == 0
+def test_language_answers_pay_by_the_bundle(state):
+    # v0.7 (D59): kanji cards pay by the bundle of 10, not one supply per answer
+    for _ in range(9):
+        assert answer(state, 600, track="language")["supplies"] == 0
+    assert answer(state, 600, track="language")["supplies"] == 4
+    assert state.data["supplies"] == 4 and state.day(600)["studies_answered"] == 0 and state.day(600)["bundles"] == 1
 
 
 def test_studies_settings(state):

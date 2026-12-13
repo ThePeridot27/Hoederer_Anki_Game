@@ -143,11 +143,11 @@ def run():
         def set_studies():
             win.state.settings["studies_deck"] = "Psychology"; win.state.settings["studies_goal"] = 30; win.state.save()
         py(set_studies)
-        js("""window.__st = null; (async function(){ var r = await Bridge.call('studies.next'); var n = 0, checks = {};
-              while (!r.done && n < 40) { checks[r.card.check] = 1; await Bridge.call('studies.answer', {cid: r.card.cid, rating: 'good', meta: {}}); n++; r = await Bridge.call('studies.next'); }
+        js("""window.__st = null; (async function(){ var r = await Bridge.call('studies.next'); var n = 0, checks = {}, distinct = {};
+              while (!r.done && n < 40) { checks[r.card.check] = 1; distinct[r.card.cid] = 1; await Bridge.call('studies.answer', {cid: r.card.cid, rating: 'good', meta: {}}); n++; r = await Bridge.call('studies.next'); }
               var plan = await Bridge.call('studies.plan', {new: 1, goal: 30});
               var cleared = await Bridge.call('studies.plan', {new: 'usual', goal: 0});
-              window.__st = {answered: n, bonus: r.bonus, today: r.today.answered, checks: Object.keys(checks).sort().join(','),
+              window.__st = {answered: n, distinct: Object.keys(distinct).length, bonus: r.bonus, today: r.today.answered, checks: Object.keys(checks).sort().join(','),
                              limit_set: plan.studies.limits.new_today, limit_cleared: cleared.studies.limits.new_today, goal_set: plan.settings.studies_goal}; })().catch(function(e){ window.__st = {error: (e && e.error) || String(e)}; });""")
         until("!!window.__st")
         js("JSON.stringify(window.__st)", "studies")
@@ -176,6 +176,14 @@ def run():
         js("document.querySelector('#btnCustomize').click()"); wait(600); grab("i_customize.png")
         js("!!document.querySelector('.cz-preview.live img')", "customize_preview")
         js(key % ("Escape", "false", "false")); wait(300)
+        js("document.querySelector('#btnMap').click()"); wait(700); grab("j_map.png")
+        js("document.querySelector('.mp-svg') ? document.querySelectorAll('.ep-row').length : 0", "map_rows")
+        js("window.__unl = null; Bridge.call('story.unlock', {id: Game._state.camp.story.map.next.id}).then(function (r) { window.__unl = 'opened'; }, function (e) { window.__unl = (e && e.error) || 'err'; })")
+        until("window.__unl !== null", 5000)
+        js("window.__unl", "unlock_gate")
+        js("JSON.stringify(Game._state.camp.meters || null)", "meters")
+        js("Game._state.camp.line || ''", "camp_line")
+        js(key % ("m", "false", "false")); wait(300)
         js("Game._state.restart === false", "no_restart_notice")
         js("Bridge.call('log', {message: 'smoke: page error logging works', where: 'smoke'}).then(function () { window.__logok = 1; })")
         until("window.__logok === 1", 5000)

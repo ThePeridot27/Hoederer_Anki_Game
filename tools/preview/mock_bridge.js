@@ -18,10 +18,14 @@
   var PORTRAITS = {};
   if (params.get("portrait")) PORTRAITS.hoederer = { url: "test_portrait.png", frame: { zoom: Number(params.get("zoom") || 1), x: 50, y: Number(params.get("focus") || 15), backdrop: params.get("backdrop") || "dark" } };
   var PLAYER = { name: "Luke", name_jp: "ルーク" };
+  var MAPS = D.maps || {};
+  var mapName = params.get("map") || "early";
+  if (MAPS[mapName] && !seenParam.length) MAPS[mapName].seen.forEach(function (id) { SP.seen[id] = 1; });
   function storyPayload() {
     if (!ST) return { available: false, due: [], journal: [], vars: {}, met: [] };
-    var due = SP.due ? [SP.due] : [];
-    return { available: true, due: due.filter(function (d) { return !SP.seen[d]; }), vars: SP.vars, met: SP.met,
+    var mp = MAPS[mapName] || {};
+    var due = SP.due ? [SP.due] : (mp.due || []);
+    return { available: true, due: due.filter(function (d) { return !SP.seen[d]; }), vars: SP.vars, met: SP.met, map: mp.map,
       journal: ST.scenes.filter(function (s) { return SP.seen[s.id]; }).map(function (s) { return { id: s.id, title: s.title, part: s.part, revised: /[?&]revised=1/.test(location.search) && s.id !== "a1_night" }; }) };
   }
   var S = {
@@ -52,6 +56,8 @@
       clarity: { value: 100, tier: Number(params.get("clarity") || 0), missed: 0 },
       studies: studiesInfo(),
       portraits: PORTRAITS, player: PLAYER, stage: 1, story: storyPayload(),
+      meters: { trust: mode === "unstarted" ? 0 : 3, respect: 0, bond: 0, stage: 1, stage_name: "Outsider", next: null, campaign: { pool: 0, secured: 0, share: 0 } },
+      lang_today: { cards: mode === "unstarted" ? 0 : 57, bundles: 5, to_next_bundle: 3, bundle_size: 10, bundle_pay: 4, bundle_pay_review: 2, watch_bonus: 10, watch_done: mode === "capped" },
     };
   }
   function part(field, role, html, auto) { return { field: field, role: role, html: html, auto: auto !== false }; }
@@ -131,6 +137,7 @@
       case "fell_back": return { line: pick("fell_back"), today: today() };
       case "card.flag": return { flag: 1 };
       case "card.refresh": return { card: cards[idx] };
+      case "story.unlock": mapName = "ready"; S.supplies -= 30; return { story: storyPayload(), supplies: S.supplies };
       case "story.load": return { story: ST.story, scenes: ST.scenes, vars: ST.vars };
       case "story.known": return { known: (params.get("known") || "水,本,言葉,食べる,寒い").split(",") };
       case "story.done":

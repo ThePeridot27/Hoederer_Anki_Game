@@ -40,9 +40,21 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "furigana_woven": "hover",  # hover | always: furigana on known words woven into English lines
 }
 
-STUDIES_CRATE = 10  # every 10 cards answered on the medic's shelf...
-STUDIES_CRATE_PAY = 10  # ...pays a crate of 10 supplies
+# Supplies (D59). Every card pays once a day, the first time it is answered, whatever
+# the grade, so self-grading or failing on purpose never earns more. Values are in
+# tenths of a supply and are paid out every 10 cards; a card that was new when first
+# answered today is worth twice a card that only needed a review.
+LANG_BUNDLE = 10  # kanji cards come in bundles of 10...
+LANG_NEW_TENTHS = 4  # ...a bundle of new words pays 4 supplies
+LANG_REVIEW_TENTHS = 2  # ...a bundle of reviews pays 2
+STUDIES_CRATE = 10  # medic's shelf cards come in crates of 10...
+STUDIES_NEW_TENTHS = 10  # ...a crate of new cards pays 10 supplies
+STUDIES_REVIEW_TENTHS = 5  # ...a crate of reviews pays 5
+STUDIES_CRATE_PAY = 10  # a crate of new cards (kept for the UI)
 STUDIES_GOAL_BONUS = 10  # reaching the day's goal pays 10 more
+WATCH_BONUS = 10  # finishing the day's watch (or the day's Siege share) pays 10
+SIEGE_BROKEN_BONUS = 25  # breaking the Siege, once
+EPISODE_COST = 30  # one story episode on the campaign map
 STUDIES_ROLES = ("question", "label", "badge", "hide")
 
 PORTRAIT_FRAME_DEFAULT = {"zoom": 1.0, "x": 50, "y": 15, "backdrop": "dark"}
@@ -84,7 +96,10 @@ DEFAULT_STATE: dict[str, Any] = {
         "met": [],  # characters met, for the Customize screen
         "last_paced_day": None,
         "seen_rev": {},  # scene id -> revision of the scene the player last played
+        "unlocked": {},  # scene id -> anki day it was unlocked on the campaign map
+        "last_unlock_day": None,  # one episode a day
     },
+    "campaign": {"pool": None, "pool_day": None},  # the campaign pool, fixed when the Siege breaks
     "alt_readings": {},  # note id (str) -> [extra accepted readings]
     "lines_recent": {},  # line key -> recently used indexes
 }
@@ -104,14 +119,23 @@ EMPTY_DAY: dict[str, Any] = {
     "contract_completed": False,
     "studies_answered": 0,
     "studies_completed": False,  # today's studies goal reached
-    "studies_crates": 0,  # crates of supplies paid today (one per STUDIES_CRATE answers)
+    "studies_crates": 0,  # crates of supplies paid today (one per STUDIES_CRATE cards)
+    "paid_cards": [],  # card ids that have paid today (each card pays once a day)
+    "lang_cards": 0,  # distinct language cards answered today
+    "lang_tenths": 0,  # language value not yet paid out (tenths of a supply)
+    "bundles": 0,  # bundles paid today
+    "studies_cards": 0,  # distinct studies cards answered today
+    "studies_tenths": 0,  # studies value not yet paid out
+    "watch_done": False,  # today's watch or Siege share finished (Trust, Clarity)
+    "watch_bonus": 0,  # the watch bonus paid today
+    "beaten_cards": [],  # frayed words beaten today (Respect)
 }
 
 
 def _merge(defaults: dict, loaded: dict) -> dict:
     out = copy.deepcopy(defaults)
     for key, value in loaded.items():
-        if key in out and isinstance(out[key], dict) and isinstance(value, dict) and key not in ("days", "alt_readings", "lines_recent", "field_overrides", "portraits", "seen", "vars", "studies_layout"):
+        if key in out and isinstance(out[key], dict) and isinstance(value, dict) and key not in ("days", "alt_readings", "lines_recent", "field_overrides", "portraits", "seen", "vars", "studies_layout", "unlocked"):
             out[key] = _merge(out[key], value)
         else:
             out[key] = value
@@ -164,6 +188,15 @@ class GameState:
             self.data.setdefault("story", {})["met"] = ["dagmar" if m == "olga" else m for m in met]
             done.append("renamed_dagmar")
         self.data.setdefault("story", {}).setdefault("seen_rev", {})
+        if "campaign_map" not in done:
+            # v0.7: episodes are unlocked on the campaign map. Scenes already seen count as
+            # unlocked, and a scene paced today uses today's unlock.
+            story = self.data["story"]
+            for scene_id, day in story.get("seen", {}).items():
+                story["unlocked"].setdefault(scene_id, day)
+            if story.get("last_unlock_day") is None:
+                story["last_unlock_day"] = story.get("last_paced_day")
+            done.append("campaign_map")
         # older saves kept one portrait framing in flat settings; move it to the hoederer slot
         if "hoederer" not in st["portraits"] and (
             st.get("portrait_zoom", 1.0) != 1.0 or st.get("portrait_focus_y", 15) != 15 or st.get("portrait_backdrop", "dark") != "dark"
@@ -218,7 +251,8 @@ class GameState:
             days[key] = copy.deepcopy(EMPTY_DAY)
         else:
             for k, v in EMPTY_DAY.items():
-                days[key].setdefault(k, v)
+                if k not in days[key]:
+                    days[key][k] = copy.deepcopy(v)
         return days[key]
 
     def set_setting(self, key: str, value: Any) -> None:
@@ -270,21 +304,53 @@ class GameState:
         siege_outcome: str | None = None,
         track: str = "language",
         studies_goal: int = 0,
+        cid: int = 0,
+        kind: str = "review",
+        leech: bool = False,
     ) -> dict:
         """Write one answer into the ledger; returns the delta so it can be undone.
 
-        Language answers pay 1 supply each. Studies answers pay by the crate: every
-        STUDIES_CRATE answers today pay STUDIES_CRATE_PAY, and reaching a numeric daily
-        goal pays STUDIES_GOAL_BONUS once. Again and Good count the same, so self-grading
-        never changes the pay, and nothing is lost by stopping halfway.
+        Supplies (D59): each card pays once a day, the first time it is answered today,
+        Again or Good alike. Kanji cards pay by the bundle (10 cards: 4 supplies if new,
+        2 if reviews); medic's shelf cards by the crate (10 cards: 10 if new, 5 if
+        reviews). A numeric studies goal pays STUDIES_GOAL_BONUS once. Nothing is lost by
+        stopping halfway: the day's progress is saved after every answer.
+        cid 0 (tests, old callers) counts every answer as a new card for the day.
         """
         day = self.day(day_number)
         totals = self.data["totals"]
         studies = track == "studies"
-        crate = studies and (day["studies_answered"] + 1) % STUDIES_CRATE == 0
-        goal = studies and studies_goal > 0 and not day["studies_completed"] and day["studies_answered"] + 1 >= studies_goal
+        first = not cid or cid not in day["paid_cards"]
+        value = paid = 0
+        unit = False
+        if first:
+            if cid:
+                day["paid_cards"].append(cid)
+            prefix = "studies" if studies else "lang"
+            size = STUDIES_CRATE if studies else LANG_BUNDLE
+            if studies:
+                value = STUDIES_NEW_TENTHS if kind == "new" else STUDIES_REVIEW_TENTHS
+            else:
+                value = LANG_NEW_TENTHS if kind == "new" else LANG_REVIEW_TENTHS
+            day[prefix + "_cards"] += 1
+            day[prefix + "_tenths"] += value
+            if day[prefix + "_cards"] % size == 0:
+                unit = True
+                paid = day[prefix + "_tenths"] // 10
+                day[prefix + "_tenths"] -= paid * 10
+        goal = studies and first and studies_goal > 0 and not day["studies_completed"] and day["studies_cards"] >= studies_goal
+        beaten = bool(leech and rating == "good" and (reading_right or studies) and cid and cid not in day["beaten_cards"])
+        if beaten:
+            day["beaten_cards"].append(cid)
         delta = {
             "day": day_number,
+            "cid": cid,
+            "first": first,
+            "value": value,
+            "unit": int(unit),
+            "paid": paid,
+            "track": track,
+            "beaten": int(beaten),
             "answered": 1,
             "readings_right": int(reading_right),
             "typos_accepted": int(typo),
@@ -295,9 +361,11 @@ class GameState:
             "siege_kept": int(siege_outcome == "keep"),
             "siege_lost": int(siege_outcome == "lost"),
             "studies_answered": int(studies),
-            "studies_crates": int(crate),
+            "studies_crates": int(unit and studies),
+            "bundles": int(unit and not studies),
             "studies_goal": int(goal),
-            "supplies": (STUDIES_CRATE_PAY * int(crate) + STUDIES_GOAL_BONUS * int(goal)) if studies else 1,
+            "supplies": paid + (STUDIES_GOAL_BONUS if goal else 0),
+            "watch_bonus": 0,
         }
         for key in ("answered", "readings_right", "typos_accepted", "overrides", "time_ms", "again", "good", "siege_kept", "siege_lost", "studies_answered"):
             day[key] += delta[key]
@@ -306,6 +374,7 @@ class GameState:
         day["supplies_earned"] += delta["supplies"]
         self.data["supplies"] += delta["supplies"]
         day["studies_crates"] += delta["studies_crates"]
+        day["bundles"] += delta["bundles"]
         if goal:
             day["studies_completed"] = True
             totals["studies_sessions"] = totals.get("studies_sessions", 0) + 1
@@ -334,9 +403,24 @@ class GameState:
         day["supplies_earned"] = max(0, day["supplies_earned"] - delta["supplies"])
         self.data["supplies"] = max(0, self.data["supplies"] - delta["supplies"])
         day["studies_crates"] = max(0, day["studies_crates"] - delta.get("studies_crates", 0))
+        day["bundles"] = max(0, day["bundles"] - delta.get("bundles", 0))
+        if delta.get("first", True):
+            prefix = "studies" if delta.get("track") == "studies" else "lang"
+            day[prefix + "_cards"] = max(0, day[prefix + "_cards"] - 1)
+            day[prefix + "_tenths"] = max(0, day[prefix + "_tenths"] + 10 * delta.get("paid", 0) - delta.get("value", 0))
+            cid = delta.get("cid")
+            if cid and cid in day["paid_cards"]:
+                day["paid_cards"].remove(cid)
+        if delta.get("beaten") and delta.get("cid") in day["beaten_cards"]:
+            day["beaten_cards"].remove(delta["cid"])
         if delta.get("studies_goal"):
             day["studies_completed"] = False
             totals["studies_sessions"] = max(0, totals.get("studies_sessions", 0) - 1)
+        if delta.get("watch_bonus"):
+            day["watch_done"] = False
+            day["watch_bonus"] = 0
+            day["contract_completed"] = False
+            totals["contracts_completed"] = max(0, totals.get("contracts_completed", 0) - 1)
         if delta["siege_kept"]:
             self.data["siege"]["kept"] = max(0, self.data["siege"]["kept"] - 1)
         if delta["siege_lost"]:
@@ -363,17 +447,57 @@ class GameState:
 
     def studies_today(self, day_number: int) -> dict:
         day = self.day(day_number)
-        answered = day["studies_answered"]
+        answered = day["studies_cards"]
         return {
             "answered": answered,
             "crates": day["studies_crates"],
             "to_next_crate": STUDIES_CRATE - answered % STUDIES_CRATE,
             "crate_size": STUDIES_CRATE,
             "crate_pay": STUDIES_CRATE_PAY,
+            "crate_pay_review": STUDIES_CRATE_PAY * STUDIES_REVIEW_TENTHS // STUDIES_NEW_TENTHS,
             "goal": int(self.settings.get("studies_goal", 0)),
             "goal_bonus": STUDIES_GOAL_BONUS,
             "completed": bool(day["studies_completed"]),
         }
+
+    def lang_today(self, day_number: int) -> dict:
+        day = self.day(day_number)
+        cards = day["lang_cards"]
+        return {
+            "cards": cards,
+            "bundles": day["bundles"],
+            "to_next_bundle": LANG_BUNDLE - cards % LANG_BUNDLE,
+            "bundle_size": LANG_BUNDLE,
+            "bundle_pay": LANG_NEW_TENTHS,
+            "bundle_pay_review": LANG_REVIEW_TENTHS,
+            "watch_bonus": WATCH_BONUS,
+            "watch_done": bool(day["watch_done"]),
+        }
+
+    def complete_watch(self, day_number: int) -> int:
+        """Today's watch (or Siege share) is finished. Pays WATCH_BONUS once a day and ties
+        it to the last answer, so undoing that answer takes the bonus back. Returns the bonus."""
+        day = self.day(day_number)
+        if day["watch_done"] or day["answered"] - day["studies_answered"] <= 0:
+            return 0
+        day["watch_done"] = True
+        day["watch_bonus"] = WATCH_BONUS
+        day["contract_completed"] = True
+        day["supplies_earned"] += WATCH_BONUS
+        self.data["supplies"] += WATCH_BONUS
+        self.data["totals"]["contracts_completed"] = self.data["totals"].get("contracts_completed", 0) + 1
+        last = self._undo_stack[-1] if self._undo_stack else None
+        if last and last["day"] == day_number and not last.get("studies_answered"):
+            last["supplies"] += WATCH_BONUS
+            last["watch_bonus"] = WATCH_BONUS
+        self.save()
+        return WATCH_BONUS
+
+    def spend(self, amount: int) -> None:
+        if amount > self.data["supplies"]:
+            raise ValueError("Not enough supplies.")
+        self.data["supplies"] -= amount
+        self.save()
 
     def set_studies_layout(self, note_type: str, field: str, role: str | None) -> dict:
         if role not in STUDIES_ROLES and role not in (None, "auto"):
@@ -387,6 +511,40 @@ class GameState:
             self.settings["studies_layout"].pop(str(note_type), None)
         self.save()
         return dict(self.settings["studies_layout"].get(str(note_type), {}))
+
+    # Hoederer's meters (D60) -----------------------------------------------------
+
+    @staticmethod
+    def _finished(day: dict) -> bool:
+        # a finished watch or Siege share; days from before v0.7 count a share of 100+
+        return bool(day.get("watch_done") or day.get("contract_completed") or day.get("siege_kept", 0) + day.get("siege_lost", 0) >= 100)
+
+    def meters(self, today: int) -> dict:
+        """Trust, Respect and Bond, recomputed from the ledger and the story every time.
+
+        Trust: +1 for each day the watch (or Siege share) was finished. After 3 or more
+        missed days in a row it drops by one per day beyond the second, and the first
+        finished day back counts double. Never below zero.
+        Respect: 5 for breaking the Siege, +1 for each frayed word beaten (once per card
+        per day). Never falls. Never from speed or card counts.
+        Bond: the story's own bond variable (time with him, replies, choices).
+        """
+        days = sorted(int(k) for k, d in self.data["days"].items() if int(k) <= today and self._finished(d))
+        trust, prev = 0, None
+        for d in days:
+            if prev is not None and d - prev - 1 >= 3:
+                trust = max(0, trust - (d - prev - 3)) + 1
+            trust += 1
+            prev = d
+        if prev is not None and today - prev - 1 >= 3:
+            trust = max(0, trust - (today - prev - 3))
+        beaten = sum(len(d.get("beaten_cards", [])) for d in self.data["days"].values())
+        respect = (5 if self.data["siege"].get("broken_day") is not None else 0) + beaten
+        try:
+            bond = int(self.data["story"]["vars"].get("bond", 0) or 0)
+        except (TypeError, ValueError):
+            bond = 0
+        return {"trust": trust, "respect": respect, "bond": max(0, bond)}
 
     def add_bonus(self, day_number: int, amount: int) -> None:
         day = self.day(day_number)

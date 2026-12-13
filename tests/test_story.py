@@ -111,33 +111,50 @@ def test_evaluate():
     assert not evaluate("unknown_name", ctx)
 
 
-def test_due_order_pacing_and_breakout(state):
+def test_map_unlocks_one_episode_a_day_for_supplies(state):
+    from hoederer.state import EPISODE_COST
     book = StoryBook(STORY, state)
     ids = [s["id"] for s in sorted(book.scenes, key=lambda s: s["order"])]
     day = 500
-    # a fresh game: only the prologue
+    # a fresh game: the prologue opens by itself, free
     assert book.due(day, siege(started=False)) == ["prologue"]
+    assert state.data["supplies"] == 0
     book.mark_seen("prologue", day, {}, ["hoederer", "ilse"])
-    # nothing until the first share is finished
-    assert book.due(day, siege(today=40)) == []
-    assert book.due(day, siege(today=150, kept=60, lost=90)) == [ids[1]]
+    # the first Siege episode waits for its learning gate
+    node = book.walk(day, siege(today=40))[1]
+    assert node["status"] == "locked" and "first Siege share" in node["reason"]
+    # gate passed, but no supplies yet
+    done = siege(today=150, kept=60, lost=90)
+    assert book.walk(day, done)[1]["status"] == "short"
+    with pytest.raises(ValueError):
+        book.unlock(ids[1], day, done)
+    state.data["supplies"] = 100
+    book.unlock(ids[1], day, done)
+    assert state.data["supplies"] == 100 - EPISODE_COST and book.due(day, done) == [ids[1]]
+    # opening it again costs nothing; the next one is queued behind it
+    book.unlock(ids[1], day, done)
+    assert state.data["supplies"] == 100 - EPISODE_COST
+    assert book.walk(day, siege(today=150, kept=200, lost=200))[2]["status"] == "queued"
     book.mark_seen(ids[1], day, {}, [])
-    # 20% triaged, but one paced scene a day
-    assert book.due(day, siege(today=150, kept=100, lost=100)) == []
-    state.data["days"][str(day)] = {"siege_kept": 100, "siege_lost": 100}
-    assert book.due(day + 1, siege(today=0, kept=100, lost=100)) == [ids[2]]
-    # the Siege breaks while several scenes are still unseen: pacing lifts, order holds
-    book.mark_seen(ids[2], day + 1, {}, [])
-    broken = siege(today=10, kept=500, lost=500, broken=True)
-    order = []
-    for _ in range(10):
-        due = book.due(day + 1, broken)
-        if not due:
-            break
-        order.append(due[0])
-        book.mark_seen(due[0], day + 1, {}, [])
-    assert order == ids[3:]
-    assert state.data["stage"] == 2
+    # one episode a day
+    more = siege(today=150, kept=200, lost=200)
+    assert book.walk(day, more)[2]["status"] == "tomorrow"
+    assert book.walk(day + 1, more)[2]["status"] == "open"
+    # the map shows titles only up to the next episode, and no legs beyond the Siege
+    m = book.map(day + 1, more)
+    assert m["next"]["id"] == ids[2] and m["next"]["title"]
+    leg0 = m["legs"][0]
+    assert leg0["title"] == "Vell Toll" and leg0["reached"]
+    assert all(n["title"] is None for n in leg0["nodes"][3:])
+    assert not any(leg["reached"] or leg["title"] or leg["nodes"] for leg in m["legs"][1:])
+    # the Siege's last episode moves Hoederer to stage 2 when played
+    for sid in ids[2:]:
+        state.data["supplies"] = EPISODE_COST
+        broken = siege(today=10, kept=500, lost=500, broken=True)
+        day += 1
+        book.unlock(sid, day, broken)
+        book.mark_seen(sid, day, {}, [])
+    assert state.data["stage"] == 2 and book.map(day, broken)["next"] is None
 
 
 def test_mark_seen_keeps_choices_not_computed_vars(state):

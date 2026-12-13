@@ -227,6 +227,36 @@ class Engine:
                     known.add(word)
         return sorted(known)
 
+    # the campaign pool (chapter gates) -------------------------------------------
+
+    def campaign_pool(self) -> list[int]:
+        """Every card lost in the Siege plus every new card, fixed the day the Siege breaks.
+
+        Recorded once. A save upgraded after the break also takes in the cards introduced
+        since that day, so nothing that was new at the break is missed.
+        """
+        camp = self.state.data.setdefault("campaign", {"pool": None, "pool_day": None})
+        if camp.get("pool") is not None:
+            return camp["pool"]
+        broken = self.state.data["siege"].get("broken_day")
+        if broken is None and self.state.data.get("phase") != "campaign":
+            return []
+        late = self.today() - broken if broken is not None else 0
+        extra = f" OR introduced:{late}" if late > 0 else ""  # cards introduced since the break, if recorded late
+        ids = self.col.find_cards(f"{self.deck_search()} (tag:{SIEGE_TAG} OR is:new{extra})")
+        camp["pool"] = sorted(int(i) for i in ids)
+        camp["pool_day"] = self.today()
+        self.state.save()
+        return camp["pool"]
+
+    def campaign_progress(self) -> dict[str, Any]:
+        """Share of the campaign pool secured: in review with an interval of at least 7 days."""
+        pool = self.campaign_pool()
+        if not pool:
+            return {"pool": 0, "secured": 0, "share": 0.0}
+        secured = self.col.db.scalar(f"select count() from cards where id in {ids2str(pool)} and type = 2 and ivl >= 7") or 0
+        return {"pool": len(pool), "secured": int(secured), "share": secured / len(pool)}
+
     # Siege (backlog triage) ------------------------------------------------------
 
     def siege_pool(self) -> list[int]:
@@ -560,6 +590,14 @@ class Engine:
         }
 
     # shared ------------------------------------------------------------------
+
+    def current_info(self, cid: int) -> dict[str, Any]:
+        """The card in front of the player as it was before grading: its kind decides its pay."""
+        cur = self._current
+        if not cur or cur["cid"] != cid:
+            return {"kind": "review", "leech": False}
+        card: Card = cur["card"]
+        return {"kind": CARD_KINDS.get(card.type, "review"), "leech": card.note().has_tag("leech")}
 
     def _require_current(self, cid: int, mode: str) -> dict[str, Any]:
         cur = self._current
