@@ -18,7 +18,9 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
 
   var W = 1000, H = 640;
-  var FORT = { x: 214, y: 508 }, RING = 74;
+  var FORT = { x: 214, y: 508 }, RING = 84;
+  // the drawing sits in a window inside the page (right of the margin) that zooms to where the company is
+  var IX = 64, IY = 8, IW = 1000 - 72, IH = 640 - 16;
   // Where each leg of the march ends. Leg i runs from P[i-1] to P[i]; P[0] is the river crossing
   // below Vell Toll, where the Siege (leg 0, around the fort) hands over to the march.
   var P = [
@@ -50,11 +52,9 @@
     var a = P[leg - 1], b = P[leg], c = ctrl(a, b, leg % 2 ? 1 : -1);
     return { a: a, b: b, c: c, d: "M" + a.x + " " + a.y + " Q" + f1(c.x) + " " + f1(c.y) + " " + b.x + " " + b.y };
   }
-  function ringPoint(i, n) {
-    var start = Math.PI * 0.62, end = Math.PI * 1.9;
-    var a = n <= 1 ? end : start + ((end - start) * i) / (n - 1);
-    return { x: FORT.x + RING * Math.cos(a), y: FORT.y + RING * Math.sin(a) * 0.86 };
-  }
+  function ringAngle(i, n) { var start = Math.PI * 0.62, end = Math.PI * 1.9; return n <= 1 ? end : start + ((end - start) * i) / (n - 1); }
+  function atAngle(a) { return { x: FORT.x + RING * Math.cos(a), y: FORT.y + RING * Math.sin(a) * 0.86 }; }
+  function ringPoint(i, n) { return atAngle(ringAngle(i, n)); }
   function nodePoints(leg, n) {
     var pts = [], i;
     if (leg === 0) { for (i = 0; i < n; i++) pts.push(ringPoint(i, n)); return pts; }
@@ -155,17 +155,30 @@
   }
 
   // ---------- the story's marks ----------
+  // Vell Toll, drawn the old way: a little castle in elevation on its hill (keep, curtain wall, two towers, gatehouse)
+  function block(x0, x1, top, bottom) {
+    var w = x1 - x0, n = Math.max(2, Math.round(w / 7)), step = w / (2 * n - 1), d = "M" + x0 + " " + bottom + " V" + (top - 4);
+    for (var i = 0; i < 2 * n - 1; i++) d += " H" + f1(x0 + step * (i + 1)) + " V" + (i % 2 === 0 ? top : top - 4);
+    return '<path class="bk" d="' + d + " V" + bottom + ' Z"/>';
+  }
   function fort(name) {
-    var x = FORT.x, y = FORT.y, pts = [], inner = [];
-    for (var i = 0; i < 10; i++) {
-      var a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 26 : 40;
-      pts.push(f1(x + Math.cos(a) * r) + "," + f1(y + Math.sin(a) * r * 0.86));
-      inner.push(f1(x + Math.cos(a) * r * 0.8) + "," + f1(y + Math.sin(a) * r * 0.86 * 0.8));
-    }
-    return '<g class="mk-fort"><polygon class="glacis" points="' + pts.join(" ") + '"/><polygon class="wall" points="' + pts.join(" ") + '"/><polygon class="wall in" points="' + inner.join(" ") + '"/>' +
-      '<polygon class="yard" points="' + inner.join(" ") + '"/><rect class="keep" x="' + (x - 6) + '" y="' + (y - 6) + '" width="12" height="12"/>' +
-      '<ellipse class="trench" cx="' + x + '" cy="' + y + '" rx="' + RING + '" ry="' + f1(RING * 0.86) + '"/>' +
-      '<text class="lbl caps" x="' + x + '" y="' + (y + RING + 36) + '">' + esc(name || "Vell Toll") + "</text></g>";
+    var x = FORT.x, y = FORT.y;
+    var mound = "M" + (x - 66) + " " + (y + 30) + " Q" + x + " " + (y + 12) + " " + (x + 66) + " " + (y + 30);
+    var hatch = "";
+    for (var i = 0; i < 9; i++) { var hx = x - 56 + i * 14; hatch += "M" + hx + " " + (y + 30 - (i > 1 && i < 7 ? 4 : 1)) + " l-4 7 "; }
+    return '<g class="mk-fort"><path class="mound" d="' + mound + '"/><path class="hatch" d="' + hatch + '"/>' +
+      block(x - 22, x + 4, y - 44, y - 2) + '<path class="slit" d="M' + (x - 9) + " " + (y - 34) + " v7 M" + (x - 9) + " " + (y - 20) + ' v5"/>' +
+      block(x - 36, x + 36, y - 8, y + 24) +
+      block(x - 50, x - 32, y - 22, y + 26) + block(x + 32, x + 50, y - 22, y + 26) +
+      '<path class="slit" d="M' + (x - 41) + " " + (y - 12) + " v6 M" + (x + 41) + " " + (y - 12) + " v6 M" + (x - 41) + " " + (y + 4) + " v6 M" + (x + 41) + " " + (y + 4) + ' v6"/>' +
+      block(x - 11, x + 11, y - 18, y + 24) +
+      '<path class="door" d="M' + (x - 6) + " " + (y + 24) + " V" + (y + 10) + " Q" + x + " " + (y + 2) + " " + (x + 6) + " " + (y + 10) + " V" + (y + 24) + ' Z"/>' +
+      '<path class="stone" d="M' + (x - 30) + " " + (y + 4) + " h8 M" + (x + 18) + " " + (y + 10) + " h9 M" + (x - 26) + " " + (y + 15) + " h7 M" + (x - 18) + " " + (y - 30) + ' h7"/>' +
+      '<text class="lbl caps" x="' + x + '" y="' + f1(y + RING * 0.86 + 34) + '">' + esc(name || "Vell Toll") + "</text></g>";
+  }
+  function siegeArc(a0, a1) {
+    var a = atAngle(a0), b = atAngle(a1);
+    return "M" + f1(a.x) + " " + f1(a.y) + " A" + RING + " " + f1(RING * 0.86) + " 0 " + (a1 - a0 > Math.PI ? 1 : 0) + " 1 " + f1(b.x) + " " + f1(b.y);
   }
   function lances() {
     var R = rng(5), s = "", fires = "";
@@ -179,8 +192,8 @@
       '<text class="lbl it" x="' + (FORT.x + 176) + '" y="' + (FORT.y + 70) + '">the Lances</text></g>';
   }
   function goatPath() {
-    return '<g class="mk-goat"><path d="M' + (FORT.x + 8) + " " + (FORT.y - 38) + " l-12 -9 l16 -9 l-14 -9 l18 -8 L" + P[0].x + " " + P[0].y + '"/>' +
-      '<text class="lbl it sm" x="' + (FORT.x - 70) + '" y="' + (FORT.y - 70) + '">goat path</text></g>';
+    return '<g class="mk-goat"><path d="M' + (FORT.x + 20) + " " + (FORT.y - 50) + " l-10 -8 l15 -8 l-12 -8 l16 -7 L" + P[0].x + " " + P[0].y + '"/>' +
+      '<text class="lbl it sm end" x="' + (P[0].x - 14) + '" y="' + (P[0].y - 8) + '">goat path</text></g>';
   }
   function crossing() {
     var x = P[0].x, y = P[0].y;
@@ -225,7 +238,7 @@
       var b = (i * Math.PI) / 16, ri = i % 4 === 0 ? 36.5 : 39;
       ticks += "M" + f1(x + Math.cos(b) * ri) + " " + f1(y + Math.sin(b) * ri) + " L" + f1(x + Math.cos(b) * 42) + " " + f1(y + Math.sin(b) * 42) + " ";
     }
-    var compass = '<g class="mk-compass"><circle cx="' + x + '" cy="' + y + '" r="42"/><circle cx="' + x + '" cy="' + y + '" r="36"/><path class="ticks" d="' + ticks + '"/>' + star +
+    var compass = '<g class="mk-compass"><circle class="plate" cx="' + x + '" cy="' + y + '" r="50"/><circle cx="' + x + '" cy="' + y + '" r="42"/><circle cx="' + x + '" cy="' + y + '" r="36"/><path class="ticks" d="' + ticks + '"/>' + star +
       '<circle class="hub" cx="' + x + '" cy="' + y + '" r="2.4"/><text class="lbl caps" x="' + x + '" y="' + (y - 48) + '">N</text></g>';
     var sx = 440, sy = 610, bars = "";
     for (i = 0; i < 4; i++) bars += '<rect x="' + (sx + i * 30) + '" y="' + sy + '" width="30" height="5" class="' + (i % 2 ? "w" : "b") + '"/>';
@@ -235,8 +248,29 @@
       '<path class="curl" d="M74 52 q-14 -10 -4 -22 q8 -8 14 2 M362 52 q14 -10 4 -22 q-8 -8 -14 2"/>' +
       '<text class="title" x="218" y="57">The March North</text>' +
       '<text class="sub" x="218" y="73">in Luke’s hand, at the back of the ledger</text></g>';
-    furnCache = { ink: compass + scale, cart: cart };
+    furnCache = { ink: compass, cart: cart };
     return furnCache;
+  }
+  function scale(zoom) {
+    var sx = 440, sy = 612, u = 30 * zoom, bars = "";
+    for (var i = 0; i < 4; i++) bars += '<rect x="' + f1(sx + i * u) + '" y="' + sy + '" width="' + f1(u) + '" height="5" class="' + (i % 2 ? "w" : "b") + '"/>';
+    return '<g class="mk-scale">' + bars + '<text class="lbl it sm" x="' + f1(sx + u) + '" y="' + (sy - 9) + '">four days\u2019 march</text></g>';
+  }
+  function crop(legs, feats) {
+    var b = { x0: FORT.x - RING - 70, x1: FORT.x + RING + 200, y0: FORT.y - RING - 60, y1: FORT.y + RING + 60 };
+    function add(p, r) { b.x0 = Math.min(b.x0, p.x - r); b.x1 = Math.max(b.x1, p.x + r); b.y0 = Math.min(b.y0, p.y - r); b.y1 = Math.max(b.y1, p.y + r); }
+    add(P[0], 50);
+    for (var leg = 1; leg < P.length; leg++) {
+      if (!(legs[leg] || {}).reached) continue;
+      var g = legGeom(leg); add(g.a, 70); add(g.b, 100); add(g.c, 50);
+    }
+    if (feats.white) add({ x: 250, y: 262 }, 70);
+    var aspect = IW / IH, w = Math.max(b.x1 - b.x0, 700), h = b.y1 - b.y0;
+    if (w / h < aspect) w = h * aspect; else h = w / aspect;
+    if (w >= W) { w = W; h = W / aspect; return { x: 0, y: (H - h) / 2, w: w, h: h }; }
+    var x = Math.min(Math.max((b.x0 + b.x1) / 2 - w / 2, 0), W - w);
+    var y = h >= H ? (H - h) / 2 : Math.min(Math.max((b.y0 + b.y1) / 2 - h / 2, 0), H - h);
+    return { x: x, y: y, w: w, h: h };
   }
   function tally(count) {
     if (count == null) return "";
@@ -255,12 +289,12 @@
     var cls = "mp-node st-" + n.status + (isNext ? " is-next" : "");
     var tip = n.title ? esc(n.title) : (n.status === "hidden" ? "Not yet" : "");
     var mark;
-    if (n.status === "seen") mark = '<circle class="back" r="10"/><circle class="dot" r="7"/><path class="tick" d="M-3.4 0.2 l2.4 2.6 l4.6 -5"/>';
-    else if (n.status === "ready") mark = '<circle class="back" r="14"/><circle class="seal" r="11.5"/><circle class="seal-in" r="7"/>';
-    else if (n.status === "hidden") mark = '<circle class="dot" r="3"/>';
-    else mark = '<circle class="back" r="12.5"/><circle class="ring" r="9.5"/>';
+    if (n.status === "seen") mark = '<circle class="back" r="11.5"/><circle class="dot" r="8.5"/><path class="tick" d="M-4 0.3 l2.8 3 l5.4 -6"/>';
+    else if (n.status === "ready") mark = '<circle class="back" r="15.5"/><circle class="seal" r="13"/><circle class="seal-in" r="8"/>';
+    else if (n.status === "hidden") mark = '<circle class="dot" r="3.6"/>';
+    else mark = '<circle class="back" r="14"/><circle class="ring" r="11"/>';
     return '<g class="' + cls + '" data-action="map-node" data-id="' + esc(n.id) + '" transform="translate(' + f1(p.x) + " " + f1(p.y) + ')">' +
-      (isNext ? '<circle class="halo" r="17"/>' : "") + '<circle class="hit" r="16"/>' + mark + (tip ? "<title>" + tip + "</title>" : "") + "</g>";
+      (isNext ? '<circle class="halo" r="19"/>' : "") + '<circle class="hit" r="18"/>' + mark + (tip ? "<title>" + tip + "</title>" : "") + "</g>";
   }
 
   var DEFS = "<defs>" +
@@ -270,7 +304,7 @@
     '<feDisplacementMap in="SourceGraphic" in2="n" scale="2.6"/></filter>' +
     '<filter id="mpSoft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="34"/></filter>' +
     '<radialGradient id="mpStain"><stop offset="0" stop-color="#8a6a3c" stop-opacity="0.16"/><stop offset="0.7" stop-color="#8a6a3c" stop-opacity="0.06"/><stop offset="1" stop-color="#8a6a3c" stop-opacity="0"/></radialGradient>' +
-    '<radialGradient id="mpEdge" cx="50%" cy="50%" r="72%"><stop offset="0.62" stop-color="#3a2410" stop-opacity="0"/><stop offset="1" stop-color="#3a2410" stop-opacity="0.55"/></radialGradient>' +
+    '<radialGradient id="mpEdge" cx="50%" cy="50%" r="72%"><stop offset="0.62" stop-color="#3a2410" stop-opacity="0"/><stop offset="1" stop-color="#3a2410" stop-opacity="0.26"/></radialGradient>' +
     '<pattern id="mpHatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0 v4" stroke="#2a1f16" stroke-width="0.9"/></pattern>' +
     '<radialGradient id="mpSeal"><stop offset="0" stop-color="#c2412a"/><stop offset="0.7" stop-color="#8e2a1b"/><stop offset="1" stop-color="#5e1a10"/></radialGradient>';
 
@@ -294,23 +328,34 @@
       var pts = nodePoints(info.leg, info.nodes.length);
       info.nodes.forEach(function (n, k) {
         nodes += nodeSvg(n, pts[k], next && next.id === n.id);
-        if (n.status === "seen") here = { x: pts[k].x + 9, y: pts[k].y - 5 };
+        if (n.status === "seen") here = { x: pts[k].x - 30, y: pts[k].y + 7 };
       });
     });
     var banner = '<g class="mp-banner" transform="translate(' + f1(here.x) + " " + f1(here.y) + ')"><ellipse class="shadow" cx="3" cy="0.5" rx="6" ry="1.8"/>' +
       '<path class="pole" d="M0 0 v-28"/><circle class="knob" cy="-29" r="1.6"/><path class="flag" d="M0.8 -27 q9 -3 18 0 l-6 5.5 l6 5.5 q-9 -3 -18 0 z"/></g>';
     var marks = (feats.lances ? lances() : "") + (feats.goat_path ? goatPath() : "") + (feats.crossing ? crossing() : "") +
       (feats.ring ? ring() : "") + (feats.white ? white() : "") + (feats.town ? town((legs[2] || {}).reached) : "") +
-      (map.destination ? destination() : "");
-    var furn = furniture();
+      "";
+    // the Siege's track: inked as far as the episodes reached, pencil after
+    var l0 = legs[0] || {}, n0 = (l0.nodes || []).length, siege = "", k = 0;
+    (l0.nodes || []).forEach(function (n, i) { if (n.status !== "hidden") k = i; });
+    if (n0 > 1) {
+      var a0 = ringAngle(0, n0), aK = ringAngle(k, n0), aE = ringAngle(n0 - 1, n0);
+      if (k > 0) siege += '<path class="mp-road ' + (l0.done ? "done" : "reached") + (selectedLeg === 0 ? " selected" : "") + '" d="' + siegeArc(a0, aK) + '"/>';
+      if (aK < aE) siege += '<path class="mp-road ahead" d="' + siegeArc(aK, aE) + '"/>';
+      siege += '<path class="mp-road-hit" data-action="map-leg" data-leg="0" d="' + siegeArc(a0, aE) + '"/>';
+    }
+    var v = crop(legs, feats), zoom = IW / v.w, furn = furniture();
     return '<svg class="mp-svg" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Campaign map">' +
-      DEFS + '<mask id="mpInked"><rect width="' + W + '" height="' + H + '" fill="black"/><g fill="white" filter="url(#mpSoft)">' + holes + "</g></mask></defs>" +
-      paper() +
+      DEFS + "</defs>" + paper() +
+      '<svg x="' + IX + '" y="' + IY + '" width="' + IW + '" height="' + IH + '" viewBox="' + [v.x, v.y, v.w, v.h].map(f1).join(" ") + '" preserveAspectRatio="xMidYMid meet">' +
+      '<defs><mask id="mpInked"><rect x="-50" y="-50" width="' + (W + 100) + '" height="' + (H + 100) + '" fill="black"/><g fill="white" filter="url(#mpSoft)">' + holes + "</g></mask></defs>" +
       '<g class="mp-pencil">' + countryLayer("country pencil") + "</g>" +
       '<g class="mp-ink" mask="url(#mpInked)" filter="url(#mpRough)">' + countryLayer("country ink") + "</g>" +
       '<g class="mp-ahead">' + ahead + "</g>" +
-      '<g class="mp-marks" filter="url(#mpRough)">' + fort((legs[0] || {}).title) + marks + furn.ink + tally(map.count) + "</g>" +
-      '<g filter="url(#mpRough)">' + roads + "</g>" + labels + nodes + banner + furn.cart +
+      '<g class="mp-marks" filter="url(#mpRough)">' + marks + fort(l0.title) + "</g>" +
+      '<g filter="url(#mpRough)">' + siege + roads + "</g>" + labels + nodes + banner + "</svg>" +
+      '<g class="mp-marks" filter="url(#mpRough)">' + furn.ink + scale(zoom) + tally(map.count) + (map.destination ? destination() : "") + "</g>" + furn.cart +
       '<rect x="6" y="6" width="' + (W - 12) + '" height="' + (H - 12) + '" rx="6" fill="url(#mpEdge)" pointer-events="none"/>' +
       "</svg>";
   }

@@ -36,6 +36,7 @@ checks = {"camp rendered": bool(r.get("camp_number")), "kept one": r.get("kept")
           "save mirrored to the profile and exported": r.get("save_mirrored") is True and r.get("save_exported") is True,
           "filtered deck on the medic's shelf": r.get("filtered_listed") is True and r.get("filtered_limits") is True,
           "battle sounds rendered in Anki": int(r.get("sound_takes") or 0) >= 30,
+          "recorded battle sounds load in Anki": int(r.get("sound_recorded") or 0) >= 30,
           "no timeouts": not r.get("timeouts"),
           "versions match (no restart notice)": r.get("no_restart_notice") is True,
           "page errors reach error.log": r.get("page_log_written") is True,

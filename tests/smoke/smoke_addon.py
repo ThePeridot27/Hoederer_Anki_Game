@@ -179,6 +179,7 @@ def run():
         js("window.__snd = 0; Sfx.prepare().then(function () { window.__snd = Sfx._count(); })")
         until("window.__snd > 0", 8000)
         js("window.__snd", "sound_takes")
+        js("Sfx._decoded()", "sound_recorded")
         js("document.querySelector('#btnMap').click()"); wait(700); grab("j_map.png")
         js("document.querySelector('.mp-svg') ? document.querySelectorAll('.ep-row').length : 0", "map_rows")
         js("window.__unl = null; Bridge.call('story.unlock', {id: Game._state.camp.story.map.next.id}).then(function (r) { window.__unl = 'opened'; }, function (e) { window.__unl = (e && e.error) || 'err'; })")

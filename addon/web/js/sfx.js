@@ -24,7 +24,7 @@
   var overrides = {}; // kind -> [url]
   var ready = null;
   var amb = { kind: null, src: null, gain: null };
-  var GAIN = { hit: 0.85, heavy: 0.95, rally: 0.7, miss: 0.8, fall: 0.9, complete: 0.75, reveal: 0.6, click: 0.6 };
+  var GAIN = { hit: 0.5, heavy: 0.6, rally: 0.55, miss: 0.55, fall: 0.6, complete: 0.5, reveal: 0.5, click: 0.6 };
 
   function rnd(a, b) { return a + Math.random() * (b - a); }
   function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
@@ -246,10 +246,11 @@
     return c.startRendering();
   }
 
+  var decoded = 0; // recorded takes that loaded (for checks)
   function decodeUrl(url) {
-    return fetch(url).then(function (r) { return r.arrayBuffer(); }).then(function (data) {
+    return fetch(url).then(function (r) { if (!r.ok) throw new Error(url); return r.arrayBuffer(); }).then(function (data) {
       return new Promise(function (resolve, reject) { new OfflineAudioContext(2, SR, SR).decodeAudioData(data, resolve, reject); });
-    });
+    }).then(function (b) { decoded += 1; return b; });
   }
 
   function prepare() {
@@ -259,12 +260,15 @@
     Object.keys(RECIPES).forEach(function (kind) {
       bank[kind] = [];
       var urls = overrides[kind] || [];
-      if (urls.length) {
-        urls.forEach(function (u) { jobs.push(decodeUrl(u).then(function (b) { bank[kind].push(b); }, function () {})); });
+      function synth() {
+        var made = [];
+        for (var i = 0; i < RECIPES[kind].n; i++) made.push(render(kind).then(function (b) { bank[kind].push(b); }));
+        return Promise.all(made);
       }
-      for (var i = 0; i < RECIPES[kind].n; i++) {
-        jobs.push(render(kind).then(function (b) { if (!(overrides[kind] || []).length) bank[kind].push(b); }));
-      }
+      if (!urls.length) { jobs.push(synth()); return; }
+      // recorded takes; if none of them decodes, fall back to the code-made ones
+      jobs.push(Promise.all(urls.map(function (u) { return decodeUrl(u).then(function (b) { bank[kind].push(b); }, function () {}); }))
+        .then(function () { if (!bank[kind].length) return synth(); }));
     });
     ["battle", "tent"].forEach(function (k) {
       var urls = overrides["ambience_" + k] || [];
@@ -327,8 +331,9 @@
     // the game's events
     hit: function (level) {
       level = Number(level) || 0;
-      if (level > 0 && level % 10 === 0) { play("heavy"); play("rally", { delay: 0.18 }); }
-      else play(level >= 5 ? "heavy" : "hit");
+      // a plain cut most of the time; a heavier blow every fifth in a row, and the line joins in every tenth
+      if (level > 0 && level % 10 === 0) { play("heavy"); play("rally", { delay: 0.22 }); }
+      else play(level >= 5 && level % 5 === 0 ? "heavy" : "hit", { gain: 1 + Math.min(level, 20) * 0.01 });
     },
     miss: function () { play("miss"); },
     fall: function () { play("fall"); },
@@ -336,6 +341,7 @@
     click: function () { play("click"); },
     complete: function () { play("complete"); },
     _count: function () { var n = 0; for (var k in bank) n += bank[k].length; return n; },
+    _decoded: function () { return decoded; },
     // for checks: render every kind offline and return the buffers
     _renderAll: function () {
       var out = {};

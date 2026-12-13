@@ -23,7 +23,7 @@ from .story import StoryBook
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.10.0 (the inked campaign map)"
+VERSION = "0.11.0 (recorded battle sounds, clearer map)"
 STAGE_GATES = {  # D45, tuned in M3 (D60): leg opened + Trust, Respect, Bond
     3: {"leg": 4, "trust": 15, "respect": 5, "bond": 0},
     4: {"leg": 8, "trust": 40, "respect": 15, "bond": 30},
@@ -159,11 +159,24 @@ class GameWindow(QDialog):
     SOUND_KINDS = ("hit", "heavy", "rally", "miss", "fall", "complete", "reveal", "click", "ambience_battle", "ambience_tent")
 
     def _sounds(self) -> dict[str, list[str]]:
-        """Files in user_files/sounds named <kind>.ogg, <kind>_2.wav ... replace a kind's built-in sounds."""
-        folder = os.path.join(USER_FILES, "sounds")
-        out: dict[str, list[str]] = {}
-        if not os.path.isdir(folder):
-            return out
+        """Recorded battle sounds: the add-on's own bank in web/sounds (<kind>_NN.ogg), replaced kind by kind
+        by files the player puts in user_files/sounds (<kind>.ogg, <kind>_2.wav ...)."""
+        def scan(folder: str, url: str) -> dict[str, list[str]]:
+            found: dict[str, list[str]] = {}
+            if not os.path.isdir(folder):
+                return found
+            for name in sorted(os.listdir(folder)):
+                stem, ext = os.path.splitext(name)
+                if ext.lower() not in (".ogg", ".wav", ".mp3", ".m4a", ".flac"):
+                    continue
+                kind = next((k for k in sorted(self.SOUND_KINDS, key=len, reverse=True) if stem == k or stem.startswith(k + "_")), None)
+                if kind:
+                    found.setdefault(kind, []).append(f"/_addons/{addon_dir_name()}/{url}/{name}")
+            return found
+
+        out = scan(os.path.join(WEB, "sounds"), "web/sounds")
+        out.update(scan(os.path.join(USER_FILES, "sounds"), "user_files/sounds"))
+        return out
         for name in sorted(os.listdir(folder)):
             stem, ext = os.path.splitext(name)
             if ext.lower() not in (".ogg", ".wav", ".mp3", ".m4a", ".flac"):

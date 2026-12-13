@@ -53,7 +53,7 @@ def maps(story):
     siege = {"started": True, "broken": False, "initial": 1323, "kept": 300, "lost": 250, "today": 0, "cap": 150}
     for name, seen, unlocked, supplies, kept in (
         ("early", 2, 2, 214, 300), ("ready", 2, 3, 184, 300), ("locked", 3, 3, 214, 120), ("short", 2, 2, 12, 300),
-        ("first", 1, 1, 214, 300), ("march", 10, 11, 214, 0), ("far", 14, 14, 214, 0),
+        ("first", 1, 1, 214, 300), ("you", 3, 3, 125, 300), ("march", 10, 11, 214, 0), ("far", 14, 14, 214, 0),
     ):
         with tempfile.TemporaryDirectory() as tmp:
             st = GameState(tmp)

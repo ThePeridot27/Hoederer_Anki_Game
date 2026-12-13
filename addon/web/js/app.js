@@ -3,7 +3,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.10.0"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.11.0"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -903,7 +903,7 @@
     var area = $("#commit");
     G.commitText = area ? area.value.trim() : "";
     G.check = { verdict: "self", typed: "" };
-    G.phase = "scompare"; renderEncounter(); sfx("reveal");
+    G.phase = "scompare"; renderEncounter();
   }
 
   function studyKey(e) {
@@ -934,7 +934,9 @@
     } else if (ph === "sright") {
       if (k === "Enter" || k === " ") finish("good"); else handled = false;
     } else if (ph === "scompare") {
-      if (k === "Enter" || k === " " || k === "2") finish("good"); else if (k === "1") finish("again"); else handled = false;
+      // self-graded: the sound follows the grade (it pays nothing; rewards stay with checked answers)
+      if (k === "Enter" || k === " " || k === "2") { G.soundRun = (G.soundRun || 0) + 1; sfx("hit", G.soundRun); finish("good"); }
+      else if (k === "1") { G.soundRun = 0; sfx("miss"); finish("again"); } else handled = false;
     } else handled = false;
     if (!handled) {
       handled = true;
@@ -1510,7 +1512,7 @@
       "siege-begin": beginSiege, "close-overlay": closeOverlay, "open-settings": openSettings, "fall-back": fallBack,
       "quit": function () { Bridge.call("quit"); }, "open-portraits": function () { Bridge.call("open_portraits").catch(toastError); },
       "to-camp": reloadCamp, "submit": submit, "dont-know": dontKnow, "typo": acceptTypo, "not-typo": markWrong, "override": acceptOverride,
-      "continue-wrong": function () { finish("again"); }, "meaning-yes": function () { finish("good"); }, "meaning-no": function () { finish("again"); },
+      "continue-wrong": function () { finish("again"); }, "meaning-yes": function () { finish("good"); }, "meaning-no": function () { sfx(G.mode === "siege" ? "fall" : "miss"); finish("again"); },
       "continue-right": function () { finish("good"); }, "learn": function () { finish("again", { dossier: true }); },
       "test-now": function () { G.phase = "prompt"; renderEncounter(); },
       "play-word": function () { play(G.card && G.card.word_audio); }, "play-sentence": function () { play(G.card && G.card.sentence_audio); },
@@ -1521,7 +1523,8 @@
       "studies-plan": openStudiesPlan,
       "plan": function () { var v = el.dataset.v; planSet(el.dataset.k, v === "usual" ? "usual" : el.dataset.k === "commit" ? v : Number(v)); },
       "lay": function () { setLayout(el.dataset.field, el.dataset.role); },
-      "s-good": function () { finish("good"); }, "s-again": function () { finish("again"); },
+      "s-good": function () { G.soundRun = (G.soundRun || 0) + 1; sfx("hit", G.soundRun); finish("good"); },
+      "s-again": function () { G.soundRun = 0; sfx("miss"); finish("again"); },
       "play-prompt": function () { play(G.card && G.card.prompt_audio); }, "play-answer": function () { play(G.card && G.card.answer_audio); },
       "noop": function () {},
       "journal": guarded(openJournal), "customize": guarded(openCustomize), "story-now": function () { G.storySnooze = false; closeOverlay(); maybeStory(true); },
@@ -1607,7 +1610,7 @@
         break;
       case "reveal":
         if (k === "Enter" || k === " " || k === "2") finish("good");
-        else if (k === "1") finish("again");
+        else if (k === "1") { sfx(G.mode === "siege" ? "fall" : "miss"); finish("again"); }
         else handled = false;
         break;
       case "final":
