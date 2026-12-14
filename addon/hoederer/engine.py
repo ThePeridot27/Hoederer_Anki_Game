@@ -91,7 +91,9 @@ class Engine:
 
     def select_deck(self, name: str | None = None) -> None:
         did = self.col.decks.id_for_name(name or self.deck_name())
-        if did:
+        # selecting counts as a step in Anki's undo history even when nothing changes, which used to
+        # make the game think the last answer was no longer the latest thing that happened
+        if did and self.col.decks.get_current_id() != did:
             self.col.decks.select(did)
 
     def deck_names(self) -> list[str]:
@@ -365,7 +367,7 @@ class Engine:
                 self.col.tags.bulk_add([card.nid], SIEGE_TAG)
                 self.col.merge_undo_entries(pos)
                 self._current = None
-                self._last_undo_step = self.col.undo_status().last_step
+                self._mark_undo()
                 result = {"leech": False, "reset": True}
         else:
             raise GameError(f"Unknown outcome {outcome!r}")
@@ -628,12 +630,22 @@ class Engine:
         answer = self.col.sched.build_answer(card=cur["card"], states=states, rating=value)
         self.col.sched.answer_card(answer)
         self._current = None
-        self._last_undo_step = self.col.undo_status().last_step
+        self._mark_undo()
         return {"leech": leech, "reset": False}
 
-    def can_undo(self) -> bool:
+    def _mark_undo(self) -> None:
         status = self.col.undo_status()
-        return bool(status.undo) and self._last_undo_step is not None and status.last_step == self._last_undo_step
+        self._last_undo_step, self._last_undo_label = status.last_step, status.undo
+
+    def can_undo(self) -> bool:
+        """True while the game's last answer is still what Anki's Undo would take back. Steps that Anki counts but
+        that can't be undone (showing the next card) may come after it; any undoable change in between can't."""
+        status = self.col.undo_status()
+        if not status.undo or self._last_undo_step is None:
+            return False
+        if status.last_step == self._last_undo_step:
+            return True
+        return status.last_step > self._last_undo_step and status.undo == getattr(self, "_last_undo_label", None)
 
     def undo(self) -> str:
         if not self.can_undo():

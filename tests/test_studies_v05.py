@@ -238,3 +238,34 @@ def test_filtered_deck_on_the_medics_shelf(world):
     assert cid in in_deck  # the shelf serves the filtered deck's own queue
     engine.studies_answer(cid, "good")
     assert col.get_card(cid).reps == 1
+
+
+def test_ctrl_z_after_the_next_card_is_shown(world):
+    """The game shows the next card before you press Ctrl+Z; the answer must still come back (regular and filtered)."""
+    from test_engine import snapshot
+    col, state, engine, _ = world
+    did = col.decks.id("Psihologija")
+    basic = col.models.by_name("Basic")
+    for i in range(12):
+        n = col.new_note(basic)
+        n["Front"], n["Back"] = f"uq{i}", f"ua{i}"
+        col.add_note(n, did)
+    for deck in ("Psihologija", "Exam cram"):
+        if deck == "Exam cram":  # a filtered deck takes the cards out of their home deck, so it comes second
+            fd = col.sched.get_or_create_filtered_deck(deck_id=0)
+            fd.name = "Exam cram"
+            fd.config.search_terms[0].search = "deck:Psihologija"
+            col.sched.add_or_update_filtered_deck(fd)
+        state.settings["studies_deck"] = deck
+        for rating in ("again", "good"):
+            cid = engine.studies_next()["card"]["cid"]
+            before = snapshot(col, cid)
+            engine.studies_answer(cid, rating)
+            engine.studies_next()
+            engine.undo()
+            assert snapshot(col, cid) == before, (deck, rating)
+    # once taken back, a second Ctrl+Z has nothing of the game's to undo
+    cid = engine.studies_next()["card"]["cid"]
+    engine.studies_answer(cid, "good")
+    engine.undo()
+    assert not engine.can_undo()

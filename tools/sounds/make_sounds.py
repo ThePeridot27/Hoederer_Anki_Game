@@ -226,6 +226,6 @@ kind("heavy", 5, heavy, target_rms_db=-15.5, wet=0.2)
 kind("rally", 3, rally, target_rms_db=-17, wet=0.28)
 kind("miss", 8, miss, target_rms_db=-16.5, wet=0.14)
 kind("fall", 5, fall, target_rms_db=-16, wet=0.2)
-kind("complete", 2, complete, target_rms_db=-19, wet=0.2)
+# "complete" (bundles and crates) stays the code-made sound in sfx.js: the player prefers it
 total = sum(os.path.getsize(p) for v in made.values() for p in v)
 print(json.dumps({k: len(v) for k, v in made.items()}), "%d KB" % (total // 1024))

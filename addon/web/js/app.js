@@ -3,7 +3,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.11.0"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.11.1"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -605,6 +605,7 @@
           G.supplies += res.paid; setSupplies();
           s.paid = (s.paid || 0) + res.paid;
           toast("A bundle of supplies: +" + res.paid, 1800);
+          sfx("complete");
         }
       }
       if (studies && res) {
@@ -639,6 +640,7 @@
       if (refund) { G.supplies = Math.max(0, G.supplies - refund); setSupplies(); }
       if (h.paid) G.session.paid = Math.max(0, (G.session.paid || 0) - h.paid);
       if (res && res.today) G.studiesToday = res.today;
+      G.history = []; // one step back, like Anki's own reviewer: the game only takes back the latest answer
       toast("Undone. That card is back.");
       nextCard();
     }, function (err) { G.busy = false; toastError(err); });
