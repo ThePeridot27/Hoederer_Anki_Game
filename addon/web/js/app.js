@@ -3,7 +3,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.12.0"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.12.1"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -204,55 +204,91 @@
     var m = Math.max(10, v), p = Math.pow(10, Math.floor(Math.log10(m))), f = m / p;
     return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
   }
+  // A clerk's page: a slip of ledger paper, ruled and hatched by quill. Every stroke is tapered and drawn on its own,
+  // with its own weight and ink load, so nothing is uniform; rust-red for the counts, iron-gall brown for the ruling.
   function inkChart(days, id, what) {
     days = days || [];
-    var W = 320, H = 138, L = 30, R = 8, T = 20, B = 26, pw = W - L - R, ph = H - T - B, n = days.length || 1;
+    var W = 320, H = 152, L = 36, R = 12, T = 26, B = 30, pw = W - L - R, ph = H - T - B, n = days.length || 1;
     var top = niceMax(Math.max.apply(null, [0].concat(days.map(function (d) { return d.answers; }))));
-    var slot = pw / n, bw = Math.max(3, slot * 0.62), seed = 7;
-    function jit() { seed = (seed * 9301 + 49297) % 233280; return (seed / 233280 - 0.5) * 1.2; }
+    var slot = pw / n, bw = Math.max(3.4, slot * 0.6), base = T + ph;
+    var RUST = "#a3411d", RED = "#7c2812", IRON = "#3a2718";
+    var seed = id.charCodeAt(2) * 97 + 13;
+    function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+    function r(a, b) { return a + (b - a) * rnd(); }
+    function f(v) { return v.toFixed(2); }
     function y(v) { return T + ph - (ph * v) / top; }
-    function box(x0, x1, y0, y1) {
-      return "M" + (x0 + jit()).toFixed(1) + " " + (y1 + jit() * 0.4).toFixed(1) + " L" + (x0 + jit()).toFixed(1) + " " + (y0 + jit()).toFixed(1) +
-        " L" + (x1 + jit()).toFixed(1) + " " + (y0 + jit()).toFixed(1) + " L" + (x1 + jit()).toFixed(1) + " " + (y1 + jit() * 0.4).toFixed(1);
+    // one quill stroke from (x0,y0) to (x1,y1): heavy where the nib lands, thinning out, with a slight bow
+    function quill(x0, y0, x1, y1, w, op, col, blot) {
+      var dx = x1 - x0, dy = y1 - y0, len = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / len, ny = dx / len;
+      var bow = r(-0.5, 0.5) * Math.min(1, len / 20), mx = (x0 + x1) / 2 + nx * bow, my = (y0 + y1) / 2 + ny * bow;
+      var a = w * r(0.55, 0.7), m = w * r(0.42, 0.52), e = w * r(0.1, 0.22);
+      var d = "M" + f(x0 + nx * a) + " " + f(y0 + ny * a) + " Q" + f(mx + nx * m * 2) + " " + f(my + ny * m * 2) + " " + f(x1 + nx * e) + " " + f(y1 + ny * e) +
+        " L" + f(x1 - nx * e) + " " + f(y1 - ny * e) + " Q" + f(mx - nx * m * 2) + " " + f(my - ny * m * 2) + " " + f(x0 - nx * a) + " " + f(y0 - ny * a) + " Z";
+      var out = '<path d="' + d + '" fill="' + col + '" fill-opacity="' + f(op) + '"/>';
+      if (blot) out += '<circle cx="' + f(x0) + '" cy="' + f(y0) + '" r="' + f(a * r(0.9, 1.4)) + '" fill="' + col + '" fill-opacity="' + f(op * 0.85) + '"/>';
+      return out;
     }
-    var grid = "", labels = "", bars = "", hits = "", xl = "";
-    [0, 0.5, 1].forEach(function (f) {
-      var yy = y(top * f);
-      grid += '<path class="ic-rule" d="M' + L + " " + yy.toFixed(1) + " H" + (W - R) + '"/>';
-      labels += '<text class="ic-y" x="' + (L - 5) + '" y="' + (yy + 3.5).toFixed(1) + '">' + Math.round(top * f) + "</text>";
+    var rules = "", grid = "", labels = "", bars = "", hits = "", xl = "";
+    for (var ry = T - 10; ry < H - 6; ry += 11) rules += "M6 " + f(ry) + " H" + (W - 6) + " ";
+    [0, 0.5, 1].forEach(function (fr) {
+      var yy = y(top * fr);
+      if (fr) for (var gx = L; gx < W - R; gx += 4.2) grid += quill(gx, yy, gx + 1.6, yy + r(-0.15, 0.15), 0.55, r(0.25, 0.45), IRON);
+      labels += '<text class="ic-y" x="' + (L - 7) + '" y="' + f(yy + 3.5) + '">' + Math.round(top * fr) + "</text>";
     });
     var sum7 = 0, n7 = 0, any = false;
     days.forEach(function (d, i) {
-      var cx = L + slot * (i + 0.5), x0 = cx - bw / 2, x1 = cx + bw / 2, base = T + ph, today = d.ago === 0;
+      var cx = L + slot * (i + 0.5), x0 = cx - bw / 2, x1 = cx + bw / 2, today = d.ago === 0;
       if (d.answers) any = true;
       if (d.ago < 7) { sum7 += d.answers; n7 += 1; }
       if (d.answers > 0) {
-        var yt = Math.min(base - 1.5, y(d.answers)), yn = Math.min(base - 0.5, y(d.new || 0) + (yt - y(d.answers)));
-        bars += '<path class="ic-bar' + (today ? " today" : "") + '" d="' + box(x0, x1, yt, base) + '"/>';
-        if (d.new) bars += '<path class="ic-new" d="' + box(x0 + 0.6, x1 - 0.6, Math.max(yt, base - (base - y(d.new))), base) + '"/>';
-        if (today) bars += '<circle class="ic-dot" cx="' + cx.toFixed(1) + '" cy="' + (yt - 4).toFixed(1) + '" r="1.8"/>';
+        var yt = Math.min(base - 2, y(d.answers)), col = today ? RED : RUST, k = today ? 1.25 : 1;
+        // hatching first, slanting a little, each line its own weight and ink
+        for (var hy = base - 1.2; hy > yt + 2.4; hy -= r(2.3, 2.9))
+          bars += quill(x0 + r(0.5, 0.9), hy + r(-0.2, 0.2), x1 - r(0.4, 0.8), hy - r(1.9, 2.5), r(0.5, 0.85) * k, r(0.35, 0.7), col);
+        // the new cards: crossed through, in the darker ink
+        if (d.new) {
+          var yn = Math.max(yt + 1, base - (base - y(d.new)));
+          for (var cy = base - 1.0; cy > yn + 1.8; cy -= r(2.2, 2.7))
+            bars += quill(x1 - r(0.5, 0.9), cy + r(-0.2, 0.2), x0 + r(0.4, 0.8), cy - r(1.8, 2.4), r(0.5, 0.75), r(0.5, 0.78), RED);
+        }
+        // the outline: up the left (the nib is loaded), across the top past the corner, down the right (running dry)
+        var o = r(-0.4, 0.4);
+        bars += quill(x0 + o, base - 0.2, x0 + r(-0.3, 0.3), yt, r(1.15, 1.5) * k, r(0.72, 0.92), col, rnd() < 0.12);
+        bars += quill(x0 - r(0.2, 0.9), yt + r(-0.3, 0.3), x1 + r(0.3, 1.1), yt + r(-0.4, 0.4), r(0.9, 1.2) * k, r(0.65, 0.9), col);
+        bars += quill(x1 + r(-0.3, 0.3), yt + r(-0.2, 0.5), x1 + r(-0.4, 0.4), base - r(0.2, 1.2), r(0.7, 1.0) * k, r(0.5, 0.78), col);
+        if (today) bars += '<circle cx="' + f(cx) + '" cy="' + f(yt - 5) + '" r="1.5" fill="' + RED + '" fill-opacity=".85"/>';
       }
-      hits += '<rect class="ic-hit" x="' + (cx - slot / 2).toFixed(1) + '" y="' + T + '" width="' + slot.toFixed(1) + '" height="' + ph + '"><title>' +
+      hits += '<rect class="ic-hit" x="' + f(cx - slot / 2) + '" y="' + T + '" width="' + f(slot) + '" height="' + ph + '"><title>' +
         esc(d.label + " · " + fmt(d.answers) + " " + what + (d.new ? " (" + fmt(d.new) + " new)" : "")) + "</title></rect>";
-      if (d.ago % 7 === 0) xl += '<text class="ic-x' + (today ? " today" : "") + '" x="' + cx.toFixed(1) + '" y="' + (H - 9) + '">' +
+      if (d.ago % 7 === 0) xl += '<text class="ic-x' + (today ? " today" : "") + '" x="' + f(cx) + '" y="' + (H - 11) + '">' +
         esc(today ? "today" : d.label.replace(/^\S+ /, "")) + "</text>";
     });
     var avg = n7 ? sum7 / n7 : 0, avgLine = "";
     if (avg > 0) {
-      var ya = y(avg).toFixed(1);
-      avgLine = '<path class="ic-avg" d="M' + L + " " + ya + " H" + (W - R) + '"/>';
-      labels += '<path class="ic-avg" d="M' + (W - R - 104) + " " + (T - 7) + " h12" + '"/><text class="ic-avg-t" x="' + (W - R) + '" y="' + (T - 4) + '">' +
-        "this week's average: " + Math.round(avg) + "</text>";
+      var ya = y(avg);
+      for (var ax = L + 1; ax < W - R; ax += r(4.2, 5.4)) avgLine += '<circle cx="' + f(ax) + '" cy="' + f(ya + r(-0.35, 0.35)) + '" r="' + f(r(0.45, 0.85)) + '" fill="' + RED + '" fill-opacity="' + f(r(0.45, 0.85)) + '"/>';
+      labels += '<text class="ic-avg-t" x="' + (W - R) + '" y="' + (T - 9) + '">this week, a day: ' + Math.round(avg) + "</text>";
     }
-    var base = "M" + (L - 4) + " " + (T + ph + 0.6) + " Q" + (L + pw / 2) + " " + (T + ph - 0.8) + " " + (W - R + 3) + " " + (T + ph + 0.4);
+    // the base ruled twice with a straight edge, the second pass lighter
+    var baseLine = quill(L - 5, base + 0.4, W - R + 3, base - 0.2, 1.5, 0.85, IRON) + quill(L - 3, base + 1.1, W - R + 1, base + 0.8, 0.7, 0.35, IRON);
+    var paper = '<rect class="ic-paper" x="3" y="3" width="' + (W - 6) + '" height="' + (H - 6) + '" rx="2" filter="url(#' + id + 'e)"/>' +
+      '<rect x="3" y="3" width="' + (W - 6) + '" height="' + (H - 6) + '" rx="2" filter="url(#' + id + 'g)" opacity=".42"/>' +
+      '<ellipse cx="' + f(W * r(0.6, 0.8)) + '" cy="' + f(H * r(0.3, 0.7)) + '" rx="70" ry="38" fill="url(#' + id + 's)"/>' +
+      '<path class="ic-rules" d="' + rules + '"/><path class="ic-margin" d="M' + (L - 14) + " 4 V" + (H - 4) + " M" + (L - 11.5) + " 4 V" + (H - 4) + '"/>' +
+      '<rect x="3" y="3" width="' + (W - 6) + '" height="' + (H - 6) + '" rx="2" fill="url(#' + id + 'v)"/>';
     return '<svg class="inkchart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(what) + ' a day">' +
-      '<defs><pattern id="' + id + 'h" width="3.6" height="3.6" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><path d="M0 0 V3.6"/></pattern>' +
-      '<pattern id="' + id + 'x" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)"><path d="M0 0 V3"/></pattern>' +
-      '<filter id="' + id + 'r" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="4" result="n"/>' +
-      '<feDisplacementMap in="SourceGraphic" in2="n" scale="1.6"/></filter></defs>' +
-      '<g filter="url(#' + id + 'r)">' + grid + '<g class="ic-bars" style="--h:url(#' + id + 'h);--x:url(#' + id + 'x)">' + bars + "</g>" + avgLine +
-      '<path class="ic-base" d="' + base + '"/></g>' + labels + xl + hits +
-      (any ? "" : '<text class="ic-empty" x="' + (L + pw / 2) + '" y="' + (T + ph / 2 + 4) + '">nothing written yet</text>') + "</svg>";
+      "<defs>" +
+      '<filter id="' + id + 'g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="5"/>' +
+      '<feColorMatrix values="0 0 0 0 0.33  0 0 0 0 0.22  0 0 0 0 0.11  0 0 0 0.6 0"/></filter>' +
+      '<filter id="' + id + 'e" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="2" result="n"/>' +
+      '<feDisplacementMap in="SourceGraphic" in2="n" scale="2"/></filter>' +
+      '<filter id="' + id + 'r" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="1" seed="8" result="n"/>' +
+      '<feDisplacementMap in="SourceGraphic" in2="n" scale="0.7"/></filter>' +
+      '<radialGradient id="' + id + 's"><stop offset="0" stop-color="#8a6a3c" stop-opacity=".14"/><stop offset="1" stop-color="#8a6a3c" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="' + id + 'v" cx="50%" cy="50%" r="75%"><stop offset=".6" stop-color="#3a2410" stop-opacity="0"/><stop offset="1" stop-color="#3a2410" stop-opacity=".35"/></radialGradient>' +
+      "</defs>" + paper +
+      '<g filter="url(#' + id + 'r)">' + grid + bars + avgLine + baseLine + "</g>" + labels + xl + hits +
+      (any ? "" : '<text class="ic-empty" x="' + (L + pw / 2) + '" y="' + f(T + ph / 2 + 4) + '">nothing written yet</text>') + "</svg>";
   }
 
   function ledgerPanel() {
@@ -889,9 +925,9 @@
       sprompt: btn("Don't know", "Shift+Enter", "ghost", "s-dontknow") + btn("Answer", "Enter", "primary", "s-submit"),
       stypo: btn("Another valid answer", "V", "ghost", "s-override") + btn("No, I didn't know it", "Enter", "bad", "s-nottypo") + btn("Yes, a typo", "T", "primary", "s-typo"),
       swrong: btn("My answer is also valid", "V", "ghost", "s-override") + btn("Lost — continue", "Enter", "primary", "s-again"),
-      sright: btn("Held — continue", "Enter", "primary", "s-good"),
-      scommit: btn("Reveal", writing ? "Ctrl+Enter" : "Enter", "primary", "s-reveal"),
-      scompare: btn("Missed something — Again", "1", "bad", "s-again") + btn("Had it all — Good", "Enter", "primary", "s-good") +
+      sright: btn("Held — continue", "Enter / Space", "primary", "s-good"),
+      scommit: btn("Reveal", writing ? "Ctrl+Enter" : "Enter / Space", "primary", "s-reveal"),
+      scompare: btn("Missed something — Again", "1", "bad", "s-again") + btn("Had it all — Good", "Enter / Space", "primary", "s-good") +
         '<span class="rule-inline">Anything partly missing counts as Again</span>',
     }[ph] || "";
     $("#screen").innerHTML = '<div class="encounter study">' +
@@ -984,7 +1020,8 @@
       return;
     }
     if (ph === "scommit") {
-      if (k === "Enter" && (e.ctrlKey || e.metaKey || !inCommit)) { e.preventDefault(); studyReveal(); return; }
+      // Enter or Space reveals; while writing in the box, Space types and Ctrl+Enter reveals
+      if ((k === "Enter" && (e.ctrlKey || e.metaKey || !inCommit)) || (k === " " && !inCommit)) { e.preventDefault(); studyReveal(); return; }
       if (!inCommit && lower === "l") { e.preventDefault(); openStudyLayout(); }
       return;
     }
