@@ -43,6 +43,15 @@
     for (var d = 0; d < 14; d++) out.push({ day: 600 - 13 + d, answered: mode === "unstarted" ? 0 : [0, 0, 40, 85, 120, 0, 0, 30, 150, 150, 142, 150, 98, 150][d] });
     return out;
   }
+  function hist(seed, scale, newShare) {
+    var out = [], names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], months = ["Nov", "Dec"];
+    for (var ago = 29; ago >= 0; ago--) {
+      seed = (seed * 9301 + 49297) % 233280; var r = seed / 233280, n = mode === "unstarted" ? 0 : (r < 0.15 ? 0 : Math.round(scale * (0.35 + r)));
+      var dt = new Date(2026, 11, 14 - ago);
+      out.push({ ago: ago, label: names[dt.getDay()] + " " + dt.getDate() + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][dt.getMonth()], answers: n, new: Math.round(n * newShare) });
+    }
+    return out;
+  }
   function camp() {
     var phase = mode === "campaign" ? "campaign" : "siege";
     return {
@@ -52,7 +61,7 @@
       totals: {}, supplies: S.supplies, siege: S.siege, siege_intro: D.lines.siege_intro,
       counts: { new: 20, learning: 6, review: 143 }, settings: S.settings,
       line: mode === "unstarted" ? "" : mode === "capped" ? pick("siege_capped") : mode === "campaign" ? "Your watch. 169 words today, 20 of them new. Start." : "Wall's still standing. Get to work.",
-      portrait: params.get("portrait") ? "test_portrait.png" : null, ledger: ledger(),
+      portrait: params.get("portrait") ? "test_portrait.png" : null, ledger: ledger(), history: { kanji: hist(11, 150, 0.12), studies: hist(5, 240, 0.08) },
       clarity: { value: 100, tier: Number(params.get("clarity") || 0), missed: 0 },
       studies: studiesInfo(),
       portraits: PORTRAITS, player: PLAYER, stage: 1, story: storyPayload(),

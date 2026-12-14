@@ -143,6 +143,29 @@ button { font: inherit; color: inherit; }
 
 .ledger .body { padding: 6px 20px 18px; }
 .ledger-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 10px; }
+.ledger-grid.three { grid-template-columns: repeat(3, 1fr); }
+/* the ledgers' charts: ruled and hatched by hand in ember ink */
+.inkchart { display: block; width: 100%; height: auto; margin-top: 14px; overflow: visible; }
+.inkchart pattern path { stroke: var(--ember); stroke-width: 1.15; }
+.inkchart pattern[id$="x"] path { stroke: var(--ember-2); stroke-width: 1.3; }
+.inkchart .ic-rule { stroke: var(--ink-3); stroke-opacity: .35; stroke-width: .8; stroke-dasharray: 2 3; fill: none; }
+.inkchart .ic-bar { fill: var(--h); stroke: var(--ember); stroke-width: 1.05; stroke-linejoin: round; fill-opacity: .9; }
+.inkchart .ic-bar.today { stroke: var(--ember-2); stroke-width: 1.5; }
+.inkchart .ic-new { fill: var(--x); stroke: none; }
+.inkchart .ic-dot { fill: var(--ember-2); }
+.inkchart .ic-base { stroke: var(--ink-2); stroke-width: 1.3; fill: none; stroke-linecap: round; }
+.inkchart .ic-avg { stroke: var(--ember-2); stroke-opacity: .75; stroke-width: 1; stroke-dasharray: 6 3 1 3; fill: none; }
+.inkchart text { font-family: "IM Fell English", "Cormorant Garamond", Georgia, serif; fill: var(--ink-2); }
+.inkchart .ic-y { font-size: 9.5px; text-anchor: end; fill: var(--ink-3); }
+.inkchart .ic-x { font-size: 10px; text-anchor: middle; font-style: italic; }
+.inkchart .ic-x.today { fill: var(--ember-2); }
+.inkchart .ic-avg-t { font-size: 9.5px; text-anchor: end; font-style: italic; fill: var(--ember-2); }
+.inkchart .ic-empty { font-size: 13px; text-anchor: middle; font-style: italic; fill: var(--ink-3); }
+.inkchart .ic-hit { fill: transparent; cursor: default; }
+.inkchart .ic-hit:hover { fill: rgba(229,100,46,.08); }
+.spark-caption .ic-key { display: inline-block; width: 12px; height: 9px; margin: 0 2px -1px 6px; border: 1px solid var(--ember);
+  background: repeating-linear-gradient(128deg, var(--ember) 0 1px, transparent 1px 3.4px); }
+.spark-caption .ic-key.new { border-color: var(--ember-2); background: repeating-linear-gradient(52deg, var(--ember-2) 0 1.2px, transparent 1.2px 3px); }
 .metric { padding: 12px 14px; border-radius: 8px; background: rgba(0,0,0,.22); border: 1px solid var(--line); }
 .metric .k { font-size: 13px; text-transform: uppercase; letter-spacing: .18em; color: var(--ink-3); }
 .metric .v { font-family: var(--font-story); font-size: 32px; font-weight: 600; margin-top: 2px; }

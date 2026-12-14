@@ -20,11 +20,15 @@
   var SR = 44100;
   var ctx = null, volume = 0.5, ambienceOn = true;
   var bank = {}; // kind -> [AudioBuffer]
+  var melody = null; // the medic's shelf: where the tune is
   var last = {}; // kind -> index played last
   var overrides = {}; // kind -> [url]
   var ready = null;
   var amb = { kind: null, src: null, gain: null };
-  var GAIN = { hit: 0.5, heavy: 0.6, rally: 0.55, miss: 0.55, fall: 0.6, complete: 0.5, reveal: 0.5, click: 0.6 };
+  var GAIN = { hit: 0.5, heavy: 0.6, rally: 0.55, miss: 0.55, fall: 0.6, complete: 0.7, reveal: 0.5, click: 0.6,
+    charge: 0.45, charge_big: 0.5, heal: 0.55, heal_strong: 0.55, fizzle: 0.5, crate: 0.55 };
+  // recorded-only kinds; if their files can't load, the nearest code-made sound plays instead
+  var FALLBACK = { charge: "rally", charge_big: "rally", heal: "reveal", heal_strong: "reveal", fizzle: "miss", crate: "complete" };
 
   function rnd(a, b) { return a + Math.random() * (b - a); }
   function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
@@ -257,18 +261,21 @@
     if (ready) return ready;
     if (!window.OfflineAudioContext) { ready = Promise.resolve(); return ready; }
     var jobs = [];
-    Object.keys(RECIPES).forEach(function (kind) {
+    var kinds = Object.keys(RECIPES).concat(Object.keys(FALLBACK));
+    kinds.forEach(function (kind) {
       bank[kind] = [];
       var urls = overrides[kind] || [];
       function synth() {
+        if (!RECIPES[kind]) return Promise.resolve();
         var made = [];
         for (var i = 0; i < RECIPES[kind].n; i++) made.push(render(kind).then(function (b) { bank[kind].push(b); }));
         return Promise.all(made);
       }
       if (!urls.length) { jobs.push(synth()); return; }
-      // recorded takes; if none of them decodes, fall back to the code-made ones
-      jobs.push(Promise.all(urls.map(function (u) { return decodeUrl(u).then(function (b) { bank[kind].push(b); }, function () {}); }))
-        .then(function () { if (!bank[kind].length) return synth(); }));
+      // recorded takes, kept in file order (the heal notes run low to high); if none decodes, the code-made ones
+      var slots = new Array(urls.length);
+      jobs.push(Promise.all(urls.map(function (u, n) { return decodeUrl(u).then(function (b) { slots[n] = b; }, function () {}); }))
+        .then(function () { bank[kind] = slots.filter(Boolean); if (!bank[kind].length) return synth(); }));
     });
     ["battle", "tent"].forEach(function (k) {
       var urls = overrides["ambience_" + k] || [];
@@ -282,13 +289,14 @@
     var c = ac();
     if (!c || !volume) return;
     var list = bank[kind];
-    if (!list || !list.length) { prepare().then(function () { if (bank[kind] && bank[kind].length) play(kind, opts); }); return; }
-    var i = Math.floor(Math.random() * list.length);
-    if (list.length > 1 && i === last[kind]) i = (i + 1) % list.length;
+    if (ready && list && !list.length && FALLBACK[kind]) return play(FALLBACK[kind], opts);
+    if (!list || !list.length) { prepare().then(function () { if (bank[kind] && (bank[kind].length || FALLBACK[kind])) play(kind, opts); }); return; }
+    var i = opts && opts.take != null ? Math.max(0, Math.min(list.length - 1, opts.take)) : Math.floor(Math.random() * list.length);
+    if (!(opts && opts.take != null) && list.length > 1 && i === last[kind]) i = (i + 1) % list.length;
     last[kind] = i;
     var src = c.createBufferSource(), g = c.createGain(), pan = c.createStereoPanner ? c.createStereoPanner() : null;
     src.buffer = list[i];
-    src.playbackRate.value = rnd(0.94, 1.06);
+    src.playbackRate.value = opts && opts.steady ? 1 : rnd(0.94, 1.06); // notes stay in tune
     g.gain.value = (GAIN[kind] || 0.7) * volume * rnd(0.82, 1.0) * ((opts && opts.gain) || 1);
     src.connect(g);
     if (pan) { pan.pan.value = rnd(-0.28, 0.28); g.connect(pan); pan.connect(c.destination); } else g.connect(c.destination);
@@ -336,6 +344,20 @@
       else play(level >= 5 && level % 5 === 0 ? "heavy" : "hit", { gain: 1 + Math.min(level, 20) * 0.01 });
     },
     miss: function () { play("miss"); },
+    // a bundle of kanji: the cavalry charge, landing on the old bundle sound; the big one when the Siege breaks
+    charge: function (big) { play(big ? "charge_big" : "charge"); play("complete", { delay: big ? 2.6 : 2.0 }); },
+    // the medic's shelf: each right answer is a note, walking up and down the scale, so a streak is a tune
+    heal: function (run) {
+      run = Number(run) || 0;
+      if (run > 0 && run % 5 === 0) { play("heal_strong"); return; }
+      var n = (bank.heal || []).length || 10, steps = [-2, -1, -1, 1, 1, 2];
+      if (melody == null || run <= 1) melody = Math.floor(n / 2) - 1 + Math.floor(Math.random() * 3);
+      else melody += steps[Math.floor(Math.random() * steps.length)];
+      if (melody < 1) melody = 2; else if (melody > n - 2) melody = n - 3; // bounce off the ends
+      play("heal", { take: melody, steady: true });
+    },
+    fizzle: function () { play("fizzle"); },
+    crate: function () { play("crate"); play("complete", { delay: 0.55 }); },
     fall: function () { play("fall"); },
     reveal: function () { play("reveal"); },
     click: function () { play("click"); },

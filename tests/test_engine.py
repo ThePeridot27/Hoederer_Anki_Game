@@ -413,3 +413,15 @@ def test_current_info_reports_kind_before_grading(world):
     info = engine.current_info(cid)
     assert info["kind"] == res["card"]["kind"] and info["leech"] is False
     assert engine.current_info(cid + 1) == {"kind": "review", "leech": False}
+
+
+def test_daily_counts_from_the_review_log(world):
+    """The ledgers' graphs: Anki's own answers per day, today last, new cards counted once."""
+    col, state, engine, _ = world
+    days = engine.daily_counts(DECK, 30)
+    assert len(days) == 30 and days[-1]["ago"] == 0 and days[0]["ago"] == 29
+    total = col.db.scalar(f"select count() from revlog where id >= {(col.sched.day_cutoff - 30 * 86400) * 1000} and ease > 0")
+    assert sum(d["answers"] for d in days) == total > 0
+    assert all(d["new"] <= d["answers"] for d in days)
+    assert engine.daily_counts(None, 7) == [dict(d, answers=0, new=0) for d in engine.daily_counts(None, 7)]
+    assert len(engine.daily_counts("No such deck", 7)) == 7

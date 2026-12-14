@@ -3,7 +3,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.11.1"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.12.0"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -199,25 +199,86 @@
     return (n && n.title) || "the story";
   }
 
-  function ledgerPanel() {
-    var c = G.camp, d = c.day_ledger || {};
-    var ledger = c.ledger || [];
-    var byDay = {};
-    ledger.forEach(function (e) { byDay[e.day] = e.answered; });
-    var max = Math.max.apply(null, [1].concat(ledger.map(function (e) { return e.answered; })));
-    var bars = "";
-    for (var i = 13; i >= 0; i--) {
-      var day = c.today - i, n = byDay[day] || 0;
-      bars += '<i class="' + (i === 0 ? "today" : "") + '" style="height:' + Math.max(3, (100 * n) / max) + '%" title="' + n + ' answered"></i>';
+  // ---------- the ledgers' charts: hand-ruled, hatched in ember ink ----------
+  function niceMax(v) {
+    var m = Math.max(10, v), p = Math.pow(10, Math.floor(Math.log10(m))), f = m / p;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+  }
+  function inkChart(days, id, what) {
+    days = days || [];
+    var W = 320, H = 138, L = 30, R = 8, T = 20, B = 26, pw = W - L - R, ph = H - T - B, n = days.length || 1;
+    var top = niceMax(Math.max.apply(null, [0].concat(days.map(function (d) { return d.answers; }))));
+    var slot = pw / n, bw = Math.max(3, slot * 0.62), seed = 7;
+    function jit() { seed = (seed * 9301 + 49297) % 233280; return (seed / 233280 - 0.5) * 1.2; }
+    function y(v) { return T + ph - (ph * v) / top; }
+    function box(x0, x1, y0, y1) {
+      return "M" + (x0 + jit()).toFixed(1) + " " + (y1 + jit() * 0.4).toFixed(1) + " L" + (x0 + jit()).toFixed(1) + " " + (y0 + jit()).toFixed(1) +
+        " L" + (x1 + jit()).toFixed(1) + " " + (y0 + jit()).toFixed(1) + " L" + (x1 + jit()).toFixed(1) + " " + (y1 + jit() * 0.4).toFixed(1);
     }
+    var grid = "", labels = "", bars = "", hits = "", xl = "";
+    [0, 0.5, 1].forEach(function (f) {
+      var yy = y(top * f);
+      grid += '<path class="ic-rule" d="M' + L + " " + yy.toFixed(1) + " H" + (W - R) + '"/>';
+      labels += '<text class="ic-y" x="' + (L - 5) + '" y="' + (yy + 3.5).toFixed(1) + '">' + Math.round(top * f) + "</text>";
+    });
+    var sum7 = 0, n7 = 0, any = false;
+    days.forEach(function (d, i) {
+      var cx = L + slot * (i + 0.5), x0 = cx - bw / 2, x1 = cx + bw / 2, base = T + ph, today = d.ago === 0;
+      if (d.answers) any = true;
+      if (d.ago < 7) { sum7 += d.answers; n7 += 1; }
+      if (d.answers > 0) {
+        var yt = Math.min(base - 1.5, y(d.answers)), yn = Math.min(base - 0.5, y(d.new || 0) + (yt - y(d.answers)));
+        bars += '<path class="ic-bar' + (today ? " today" : "") + '" d="' + box(x0, x1, yt, base) + '"/>';
+        if (d.new) bars += '<path class="ic-new" d="' + box(x0 + 0.6, x1 - 0.6, Math.max(yt, base - (base - y(d.new))), base) + '"/>';
+        if (today) bars += '<circle class="ic-dot" cx="' + cx.toFixed(1) + '" cy="' + (yt - 4).toFixed(1) + '" r="1.8"/>';
+      }
+      hits += '<rect class="ic-hit" x="' + (cx - slot / 2).toFixed(1) + '" y="' + T + '" width="' + slot.toFixed(1) + '" height="' + ph + '"><title>' +
+        esc(d.label + " · " + fmt(d.answers) + " " + what + (d.new ? " (" + fmt(d.new) + " new)" : "")) + "</title></rect>";
+      if (d.ago % 7 === 0) xl += '<text class="ic-x' + (today ? " today" : "") + '" x="' + cx.toFixed(1) + '" y="' + (H - 9) + '">' +
+        esc(today ? "today" : d.label.replace(/^\S+ /, "")) + "</text>";
+    });
+    var avg = n7 ? sum7 / n7 : 0, avgLine = "";
+    if (avg > 0) {
+      var ya = y(avg).toFixed(1);
+      avgLine = '<path class="ic-avg" d="M' + L + " " + ya + " H" + (W - R) + '"/>';
+      labels += '<path class="ic-avg" d="M' + (W - R - 104) + " " + (T - 7) + " h12" + '"/><text class="ic-avg-t" x="' + (W - R) + '" y="' + (T - 4) + '">' +
+        "this week's average: " + Math.round(avg) + "</text>";
+    }
+    var base = "M" + (L - 4) + " " + (T + ph + 0.6) + " Q" + (L + pw / 2) + " " + (T + ph - 0.8) + " " + (W - R + 3) + " " + (T + ph + 0.4);
+    return '<svg class="inkchart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(what) + ' a day">' +
+      '<defs><pattern id="' + id + 'h" width="3.6" height="3.6" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><path d="M0 0 V3.6"/></pattern>' +
+      '<pattern id="' + id + 'x" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)"><path d="M0 0 V3"/></pattern>' +
+      '<filter id="' + id + 'r" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="4" result="n"/>' +
+      '<feDisplacementMap in="SourceGraphic" in2="n" scale="1.6"/></filter></defs>' +
+      '<g filter="url(#' + id + 'r)">' + grid + '<g class="ic-bars" style="--h:url(#' + id + 'h);--x:url(#' + id + 'x)">' + bars + "</g>" + avgLine +
+      '<path class="ic-base" d="' + base + '"/></g>' + labels + xl + hits +
+      (any ? "" : '<text class="ic-empty" x="' + (L + pw / 2) + '" y="' + (T + ph / 2 + 4) + '">nothing written yet</text>') + "</svg>";
+  }
+
+  function ledgerPanel() {
+    var c = G.camp, d = c.day_ledger || {}, h = c.history || {};
+    var drilled = (d.answered || 0) - (d.studies_answered || 0);
     return '<section class="panel ledger"><div class="panel-h"><div><div class="eyebrow">Your post</div><h2 class="panel-title">The ledger</h2></div>' +
       '<div class="eyebrow">' + esc(c.deck) + "</div></div>" +
-      '<div class="body"><div class="ledger-grid">' +
-      metric("Words drilled today", fmt((d.answered || 0) - (d.studies_answered || 0))) +
-      metric("Readings right", pct(d.readings_right, (d.answered || 0) - (d.studies_answered || 0))) +
-      metric("Studied today", fmt(d.studies_answered)) +
+      '<div class="body"><div class="ledger-grid three">' +
+      metric("Words drilled today", fmt(drilled)) +
+      metric("Readings right", pct(d.readings_right, drilled)) +
       metric("Time today", mins(d.time_ms)) +
-      '</div><div class="spark">' + bars + '</div><div class="spark-caption">Words drilled, last 14 days</div></div></section>';
+      "</div>" + inkChart(h.kanji, "icK", "words") +
+      '<div class="spark-caption">Words answered a day, last 30 days · <span class="ic-key"></span> reviews <span class="ic-key new"></span> new</div></div></section>';
+  }
+
+  function casebookPanel() {
+    var c = G.camp, d = c.day_ledger || {}, h = c.history || {}, st = c.studies || {};
+    if (!st.deck) return "";
+    return '<section class="panel ledger casebook"><div class="panel-h"><div><div class="eyebrow">The medic\'s shelf</div><h2 class="panel-title">The casebook</h2></div>' +
+      '<div class="eyebrow">' + esc(st.deck) + "</div></div>" +
+      '<div class="body"><div class="ledger-grid three">' +
+      metric("Studied today", fmt(d.studies_answered || 0)) +
+      metric("Cards this week", fmt((h.studies || []).filter(function (x) { return x.ago < 7; }).reduce(function (a, x) { return a + x.answers; }, 0))) +
+      metric("Minutes today", fmt((c.study_today || {}).minutes || 0)) +
+      "</div>" + inkChart(h.studies, "icS", "cards") +
+      '<div class="spark-caption">Cards answered a day, last 30 days · <span class="ic-key"></span> reviews <span class="ic-key new"></span> new</div></div></section>';
   }
   function metric(k, v) { return '<div class="metric"><div class="k">' + esc(k) + '</div><div class="v">' + v + "</div></div>"; }
 
@@ -353,7 +414,7 @@
     var line = c.line || (siege && !c.siege.started ? "He has not looked up from the map yet." : "");
     var quiet = !c.line || c.line_kind === "narr";
     $("#screen").innerHTML = '<div class="camp">' + commanderPanel(line, quiet, false, c.line_kind === "jp" ? (c.line_tr || " ") : null) +
-      '<div class="camp-side">' + (siege ? siegePanel() : contractPanel()) + studiesPanel() + ledgerPanel() + "</div></div>";
+      '<div class="camp-side">' + (siege ? siegePanel() : contractPanel()) + studiesPanel() + ledgerPanel() + casebookPanel() + "</div></div>";
     var keys = [["Enter", siege ? (c.siege.started ? "Hold the line" : "Begin") : "Take the watch"]];
     if (studiesTotal()) keys.push(["2", "Open the books"]);
     if (storyDue()) keys.push(["J", "Story"]);
@@ -605,7 +666,7 @@
           G.supplies += res.paid; setSupplies();
           s.paid = (s.paid || 0) + res.paid;
           toast("A bundle of supplies: +" + res.paid, 1800);
-          sfx("complete");
+          sfx("charge");
         }
       }
       if (studies && res) {
@@ -615,7 +676,7 @@
           s.paid = (s.paid || 0) + res.paid;
           G.history[G.history.length - 1].paid = res.paid;
           toast(res.goal ? "Today's goal reached: +" + res.paid + " supplies" : "A crate of supplies: +" + res.paid, 2600);
-          sfx("complete");
+          sfx("crate");
         }
       }
       if (res && res.line) toastLine(res.line);
@@ -679,7 +740,7 @@
     if (window.Unease) Unease.stop();
     if (G.mode === "studies") { renderStudyDebrief(res); return; }
     var s = G.session || { answered: 0 };
-    if (s.answered) sfx("complete");
+    if (res.broken) sfx("charge", true); else if (s.answered) sfx("complete");
     setProgress(null);
     var siege = G.mode === "siege";
     setLocus(siege ? (res.broken ? "The siege is broken" : "End of the day's share") : "End of the watch");
@@ -886,16 +947,16 @@
     G.check = res;
     if (res.verdict === "right") {
       G.momentum += 1; setMomentum();
-      G.phase = "sright"; renderEncounter(); flash("hit"); sfx("hit", G.momentum);
+      G.phase = "sright"; renderEncounter(); flash("hit"); sfx("heal", G.momentum);
     } else if (res.verdict === "typo") {
       G.phase = "stypo"; renderEncounter(); sfx("click");
     } else {
       studyMarkWrong();
     }
   }
-  function studyMarkWrong() { G.momentum = 0; setMomentum(); G.phase = "swrong"; renderEncounter(); flash("miss"); sfx("miss"); }
+  function studyMarkWrong() { G.momentum = 0; setMomentum(); G.phase = "swrong"; renderEncounter(); flash("miss"); sfx("fizzle"); }
   function studyDontKnow() { G.check = { verdict: "wrong", typed: "" }; studyMarkWrong(); }
-  function studyAcceptTypo() { G.check.typo = true; G.phase = "sright"; renderEncounter(); flash("hit"); sfx("hit", G.momentum); }
+  function studyAcceptTypo() { G.check.typo = true; G.phase = "sright"; renderEncounter(); flash("hit"); sfx("heal", G.momentum); }
   function studyOverride() {
     if (!G.check || !G.check.typed) { toast("There is nothing typed to accept."); return; }
     G.check.override = true; G.phase = "sright"; renderEncounter(); sfx("click");
@@ -937,8 +998,8 @@
       if (k === "Enter" || k === " ") finish("good"); else handled = false;
     } else if (ph === "scompare") {
       // self-graded: the sound follows the grade (it pays nothing; rewards stay with checked answers)
-      if (k === "Enter" || k === " " || k === "2") { G.soundRun = (G.soundRun || 0) + 1; sfx("hit", G.soundRun); finish("good"); }
-      else if (k === "1") { G.soundRun = 0; sfx("miss"); finish("again"); } else handled = false;
+      if (k === "Enter" || k === " " || k === "2") { G.soundRun = (G.soundRun || 0) + 1; sfx("heal", G.soundRun); finish("good"); }
+      else if (k === "1") { G.soundRun = 0; sfx("fizzle"); finish("again"); } else handled = false;
     } else handled = false;
     if (!handled) {
       handled = true;
@@ -1039,7 +1100,8 @@
       setting("Sound effects", "Volume of the battle sounds.", vol) +
       setting("Battle ambience", "Distant fighting under the Siege and the watch; a fire at the medic's shelf.", toggle("ambience")) +
       setting("Sound test", "Each press plays a different take.", '<div class="snd-test">' +
-        [["hit", "Hit"], ["heavy", "Streak"], ["rally", "Rally"], ["miss", "Wrong"], ["fall", "Word lost"], ["complete", "Victory"]].map(function (k) {
+        [["hit", "Hit"], ["heavy", "Streak"], ["rally", "Rally"], ["miss", "Wrong"], ["fall", "Word lost"], ["charge", "Bundle"], ["charge_big", "Siege broken"],
+         ["heal", "Heal"], ["heal_strong", "Heal ×5"], ["fizzle", "Fizzle"], ["crate", "Crate"], ["complete", "Victory"]].map(function (k) {
           return '<button class="ep-act" data-action="snd" data-k="' + k[0] + '">' + k[1] + "</button>";
         }).join("") + '<button class="ep-act" data-action="snd-folder">Your sounds…</button></div>') +
       setting("Quick mode", "Skip animations on tired days.", toggle("quick_mode")) +
@@ -1525,15 +1587,17 @@
       "studies-plan": openStudiesPlan,
       "plan": function () { var v = el.dataset.v; planSet(el.dataset.k, v === "usual" ? "usual" : el.dataset.k === "commit" ? v : Number(v)); },
       "lay": function () { setLayout(el.dataset.field, el.dataset.role); },
-      "s-good": function () { G.soundRun = (G.soundRun || 0) + 1; sfx("hit", G.soundRun); finish("good"); },
-      "s-again": function () { G.soundRun = 0; sfx("miss"); finish("again"); },
+      "s-good": function () { G.soundRun = (G.soundRun || 0) + 1; sfx("heal", G.soundRun); finish("good"); },
+      "s-again": function () { G.soundRun = 0; sfx("fizzle"); finish("again"); },
       "play-prompt": function () { play(G.card && G.card.prompt_audio); }, "play-answer": function () { play(G.card && G.card.answer_audio); },
       "noop": function () {},
       "journal": guarded(openJournal), "customize": guarded(openCustomize), "story-now": function () { G.storySnooze = false; closeOverlay(); maybeStory(true); },
       "replay": function () { closeOverlay(); replayScene(el.dataset.id); },
       "map-open": function () { closeOverlay(); openMap(); },
       "save-export": saveExport, "save-import": saveImportAsk, "save-import-go": saveImport,
-      "snd": function () { try { Sfx.play(el.dataset.k); } catch (e) { /* audio is optional */ } },
+      "snd": function () {
+        try { var k = el.dataset.k; if (k === "charge" || k === "charge_big") Sfx.charge(k === "charge_big"); else if (k === "crate") Sfx.crate(); else Sfx.play(k); } catch (e) { /* audio is optional */ }
+      },
       "snd-folder": function () { Bridge.call("open_sounds").catch(toastError); },
       "map-close": function () { renderCamp(true); },
       "map-leg": function () { G.mapLeg = Number(el.dataset.leg); renderMap(); },

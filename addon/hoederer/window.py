@@ -23,7 +23,7 @@ from .story import StoryBook
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.11.1 (Ctrl+Z on the medic's shelf, bundle sound back)"
+VERSION = "0.12.0 (cavalry charges, healing arts, two ledgers)"
 STAGE_GATES = {  # D45, tuned in M3 (D60): leg opened + Trust, Respect, Bond
     3: {"leg": 4, "trust": 15, "respect": 5, "bond": 0},
     4: {"leg": 8, "trust": 40, "respect": 15, "bond": 30},
@@ -156,7 +156,8 @@ class GameWindow(QDialog):
     def _boot_payload(self) -> dict[str, Any]:
         return {"version": VERSION, "sounds": self._sounds(), **self.cmd_camp()}
 
-    SOUND_KINDS = ("hit", "heavy", "rally", "miss", "fall", "complete", "reveal", "click", "ambience_battle", "ambience_tent")
+    SOUND_KINDS = ("hit", "heavy", "rally", "miss", "fall", "complete", "reveal", "click", "charge", "charge_big",
+                   "heal", "heal_strong", "fizzle", "crate", "ambience_battle", "ambience_tent")
 
     def _sounds(self) -> dict[str, list[str]]:
         """Recorded battle sounds: the add-on's own bank in web/sounds (<kind>_NN.ogg), replaced kind by kind
@@ -289,6 +290,8 @@ class GameWindow(QDialog):
             "meters": self._meters_payload(extra),
             "lang_today": self.state.lang_today(today),
             "ledger": self.engine.ledger(14),
+            "history": {"kanji": self.engine.daily_counts(self.engine.deck_name(), 30),
+                        "studies": self.engine.daily_counts(self.engine.studies_deck_name(), 30)},
             "clarity": clarity,
             "studies": self._studies_info(),
             "save": self._save_info(),
