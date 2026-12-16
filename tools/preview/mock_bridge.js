@@ -48,9 +48,19 @@
     for (var ago = 29; ago >= 0; ago--) {
       seed = (seed * 9301 + 49297) % 233280; var r = seed / 233280, n = mode === "unstarted" ? 0 : (r < 0.15 ? 0 : Math.round(scale * (0.35 + r)));
       var dt = new Date(2026, 11, 14 - ago);
-      out.push({ ago: ago, label: names[dt.getDay()] + " " + dt.getDate() + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][dt.getMonth()], answers: n, new: Math.round(n * newShare) });
+      out.push({ ago: ago, label: names[dt.getDay()] + " " + dt.getDate() + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][dt.getMonth()],
+        answers: n, new: Math.round(n * newShare), lost: ago > 25 ? null : Math.round(n * (0.1 + 0.15 * r)), minutes: Math.round(n * 0.25), estimated: ago > 25 });
     }
     return out;
+  }
+  function stats(series) {
+    var week = series.filter(function (x) { return x.ago < 7; }), studied = series.filter(function (x) { return x.answers; });
+    var best = studied.reduce(function (a, x) { return !a || x.answers > a.answers ? x : a; }, null);
+    return { series: series, today: series[series.length - 1], streak: 6, total: 2340,
+      week: { answers: week.reduce(function (a, x) { return a + x.answers; }, 0), days: week.filter(function (x) { return x.answers; }).length,
+              minutes: week.reduce(function (a, x) { return a + x.minutes; }, 0), held_pct: 84 },
+      average: studied.length ? Math.round(studied.reduce(function (a, x) { return a + x.answers; }, 0) / studied.length) : 0,
+      best: best ? { answers: best.answers, ago: best.ago, label: best.label } : null };
   }
   function camp() {
     var phase = mode === "campaign" ? "campaign" : "siege";
@@ -61,7 +71,7 @@
       totals: {}, supplies: S.supplies, siege: S.siege, siege_intro: D.lines.siege_intro,
       counts: { new: 20, learning: 6, review: 143 }, settings: S.settings,
       line: mode === "unstarted" ? "" : mode === "capped" ? pick("siege_capped") : mode === "campaign" ? "Your watch. 169 words today, 20 of them new. Start." : "Wall's still standing. Get to work.",
-      portrait: params.get("portrait") ? "test_portrait.png" : null, ledger: ledger(), history: { kanji: hist(11, 150, 0.12), studies: hist(5, 240, 0.08) },
+      portrait: params.get("portrait") ? "test_portrait.png" : null, ledger: ledger(), history: { kanji: stats(hist(11, 150, 0.12)), studies: stats(hist(5, 240, 0.08)) },
       clarity: { value: 100, tier: Number(params.get("clarity") || 0), missed: 0 },
       studies: studiesInfo(),
       portraits: PORTRAITS, player: PLAYER, stage: 1, story: storyPayload(),
@@ -73,6 +83,16 @@
   }
   function part(field, role, html, auto) { return { field: field, role: role, html: html, auto: auto !== false }; }
   var studyCards = [
+    { cid: 9009, nid: 9009, mode: "studies", kind: "review", leech: true, lapses: 2, flag: 0, card_type: "basic", check: "self", note_type: "Psiho vprašanja",
+      prompt_parts: [part("Tema", "label", "03 Teoretski pristopi"), part("Pomembnost", "badge", "★★"),
+        part("Vprašanje", "question", "Katere so štiri življenjske pozicije v transakcijski analizi?")],
+      prompt: "Katere so štiri življenjske pozicije v transakcijski analizi?",
+      answer: "<table><tr><th>Pozicija</th><th>Kaj pomeni</th></tr><tr><td>Jaz sem OK, ti si OK</td><td>zdrava pozicija: spoštujem sebe in tebe, tudi ko se ne strinjava – blizu brezpogojnemu sprejemanju</td></tr>" +
+        "<tr><td>Jaz nisem OK, ti si OK</td><td>podrejenost, strah pred zavrnitvijo, ne izraža svojih želja in potreb – »žrtev«</td></tr>" +
+        "<tr><td>Jaz sem OK, ti nisi OK</td><td>obsojanje, nezaupanje, vzvišenost; paranoidna drža</td></tr><tr><td>Jaz nisem OK, ti nisi OK</td><td>brezup, »svet je grozen«, ni želje po spremembi</td></tr></table>",
+      extra: "", extra_parts: [{ field: "Zakaj", html: "Koncept pojasnjuje naš pogled na svet in način vstopanja v odnose. Svetovalec naj bo večino časa v poziciji »jaz sem OK, ti si OK«." },
+        { field: "Vir", html: "Teorije, pros. 6; zapiski str. 13–14" }],
+      answers: [], alt_answers: [], prompt_audio: [], answer_audio: [], deck: "Psihologija::Teorije" },
     { cid: 9010, nid: 9010, mode: "studies", kind: "new", leech: false, lapses: 0, flag: 0, card_type: "basic", check: "self", note_type: "Psiho vprašanja",
       prompt_parts: [part("Tema", "label", "03 Teorije razvoja in temeljni pojmi"), part("Pomembnost", "badge", "★★★"),
         part("Vprašanje", "question", "Pojasni razliko med asimilacijo in akomodacijo pri Piagetu ter navedi primer za vsako.")],

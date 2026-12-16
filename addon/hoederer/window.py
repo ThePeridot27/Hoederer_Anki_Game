@@ -23,7 +23,7 @@ from .story import StoryBook
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.12.1 (quill-drawn ledgers, Space to reveal)"
+VERSION = "0.13.0 (ledgers that keep, casebook pages)"
 STAGE_GATES = {  # D45, tuned in M3 (D60): leg opened + Trust, Respect, Bond
     3: {"leg": 4, "trust": 15, "respect": 5, "bond": 0},
     4: {"leg": 8, "trust": 40, "respect": 15, "bond": 30},
@@ -159,6 +159,19 @@ class GameWindow(QDialog):
     SOUND_KINDS = ("hit", "heavy", "rally", "miss", "fall", "complete", "reveal", "click", "charge", "charge_big",
                    "heal", "heal_strong", "fizzle", "crate", "ambience_battle", "ambience_tent")
 
+    def _history(self) -> dict[str, Any]:
+        """The ledger (kanji) and the casebook (medic's shelf): figures frozen when you answered (D72)."""
+        today, dates = self.engine.today(), self.engine.day_dates(30)
+        out = {}
+        for key, track in (("kanji", "language"), ("studies", "studies")):
+            st = self.state.track_stats(track, today, 30)
+            for point, d in zip(st["series"], dates):
+                point.update(date=d["date"], label=d["label"])
+            if st["best"]:
+                st["best"]["label"] = dates[len(dates) - 1 - st["best"]["ago"]]["label"]
+            out[key] = st
+        return out
+
     def _sounds(self) -> dict[str, list[str]]:
         """Recorded battle sounds: the add-on's own bank in web/sounds (<kind>_NN.ogg), replaced kind by kind
         by files the player puts in user_files/sounds (<kind>.ogg, <kind>_2.wav ...)."""
@@ -290,8 +303,7 @@ class GameWindow(QDialog):
             "meters": self._meters_payload(extra),
             "lang_today": self.state.lang_today(today),
             "ledger": self.engine.ledger(14),
-            "history": {"kanji": self.engine.daily_counts(self.engine.deck_name(), 30),
-                        "studies": self.engine.daily_counts(self.engine.studies_deck_name(), 30)},
+            "history": self._history(),
             "clarity": clarity,
             "studies": self._studies_info(),
             "save": self._save_info(),

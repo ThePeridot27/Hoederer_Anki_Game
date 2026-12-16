@@ -110,6 +110,9 @@ DEFAULT_STATE: dict[str, Any] = {
     "lines_recent": {},  # line key -> recently used indexes
 }
 
+TRACK_KEYS = ("answered", "readings_right", "typos_accepted", "overrides", "time_ms", "again", "good", "siege_kept", "siege_lost",
+              "studies_answered", "lang_again", "lang_new", "lang_time_ms", "studies_again", "studies_new", "studies_time_ms")
+
 EMPTY_DAY: dict[str, Any] = {
     "answered": 0,
     "readings_right": 0,
@@ -124,6 +127,11 @@ EMPTY_DAY: dict[str, Any] = {
     "supplies_earned": 0,
     "contract_completed": False,
     "studies_answered": 0,
+    # per deck, frozen when you answer (D72): the ledgers read these, so moving cards or switching decks never
+    # changes the past. "lang" is the kanji deck (Siege and watch), "studies" the medic's shelf.
+    "tracked": False,  # False on days before D72: their per-deck split is derived (see track_day)
+    "lang_again": 0, "lang_new": 0, "lang_time_ms": 0,
+    "studies_again": 0, "studies_new": 0, "studies_time_ms": 0,
     "studies_completed": False,  # today's studies goal reached
     "studies_crates": 0,  # crates of supplies paid today (one per STUDIES_CRATE cards)
     "paid_cards": [],  # card ids that have paid today (each card pays once a day)
@@ -303,6 +311,68 @@ class GameState:
     def settings(self) -> dict:
         return self.data["settings"]
 
+    @staticmethod
+    def _seed_tracks(day: dict) -> None:
+        """First answer on a day recorded before D72: split what that day already has, so today adds up."""
+        split = GameState.track_day(day)
+        for t, pre in (("language", "lang"), ("studies", "studies")):
+            day[pre + "_again"] = split[t]["lost"] or 0
+            day[pre + "_time_ms"] = int(split[t]["minutes"] * 60_000)
+        day["tracked"] = True
+
+    @staticmethod
+    def track_day(day: dict) -> dict:
+        """One day, per deck: answers, lost, new, minutes. Days recorded since D72 are exact. Older days had only
+        totals: a day with one deck is still exact; a day with both splits minutes by answers (marked estimated)
+        and doesn't know lost or new per deck (None)."""
+        studies = day.get("studies_answered", 0)
+        lang = max(0, day.get("answered", 0) - studies)
+        if day.get("tracked"):
+            return {t: {"answers": n, "lost": day.get(pre + "_again", 0), "new": day.get(pre + "_new", 0),
+                        "minutes": day.get(pre + "_time_ms", 0) / 60_000, "estimated": False}
+                    for t, pre, n in (("language", "lang", lang), ("studies", "studies", studies))}
+        total = lang + studies
+        mins = day.get("time_ms", 0) / 60_000
+        out = {}
+        for t, n, other in (("language", lang, studies), ("studies", studies, lang)):
+            out[t] = {"answers": n, "lost": day.get("again", 0) if n and not other else (0 if not n else None),
+                      "new": None, "minutes": mins * n / total if total else 0.0, "estimated": bool(n and other)}
+        return out
+
+    def track_stats(self, track: str, today: int, days: int = 30) -> dict:
+        """What the ledger (track "language") or the casebook ("studies") shows: the last `days` days, oldest first,
+        and the figures above the chart. All from the frozen day records."""
+        series = []
+        for ago in range(days - 1, -1, -1):
+            d = self.data["days"].get(str(today - ago))
+            t = self.track_day(d)[track] if d else {"answers": 0, "lost": 0, "new": 0, "minutes": 0.0, "estimated": False}
+            series.append(dict(t, ago=ago, minutes=round(t["minutes"], 1)))
+        week = [x for x in series if x["ago"] < 7]
+        studied = [x for x in series if x["answers"]]
+        streak = 0
+        for x in reversed(series):
+            if x["answers"]:
+                streak += 1
+            elif x["ago"] == 0:
+                continue  # today not started yet doesn't break the streak
+            else:
+                break
+        best = max(series, key=lambda x: x["answers"]) if studied else None
+        known = [x for x in week if x["answers"] and x["lost"] is not None]
+        week_known = sum(x["answers"] for x in known)
+        total = sum(self.track_day(d)[track]["answers"] for d in self.data["days"].values())
+        return {
+            "series": series,
+            "today": series[-1],
+            "week": {"answers": sum(x["answers"] for x in week), "days": sum(1 for x in week if x["answers"]),
+                     "minutes": round(sum(x["minutes"] for x in week)),
+                     "held_pct": round(100 * (week_known - sum(x["lost"] for x in known)) / week_known) if week_known else None},
+            "average": round(sum(x["answers"] for x in studied) / len(studied)) if studied else 0,
+            "streak": streak,
+            "best": {"answers": best["answers"], "ago": best["ago"]} if best else None,
+            "total": total,
+        }
+
     def day(self, day_number: int) -> dict:
         days = self.data["days"]
         key = str(day_number)
@@ -377,6 +447,8 @@ class GameState:
         cid 0 (tests, old callers) counts every answer as a new card for the day.
         """
         day = self.day(day_number)
+        if not day["tracked"]:
+            self._seed_tracks(day)
         totals = self.data["totals"]
         studies = track == "studies"
         first = not cid or cid not in day["paid_cards"]
@@ -420,14 +492,17 @@ class GameState:
             "siege_kept": int(siege_outcome == "keep"),
             "siege_lost": int(siege_outcome == "lost"),
             "studies_answered": int(studies),
+            ("studies" if studies else "lang") + "_again": int(rating == "again"),
+            ("studies" if studies else "lang") + "_new": int(kind == "new" and first),
+            ("studies" if studies else "lang") + "_time_ms": max(0, min(int(time_ms), 120_000)),
             "studies_crates": int(unit and studies),
             "bundles": int(unit and not studies),
             "studies_goal": int(goal),
             "supplies": paid + (STUDIES_GOAL_BONUS if goal else 0),
             "watch_bonus": 0,
         }
-        for key in ("answered", "readings_right", "typos_accepted", "overrides", "time_ms", "again", "good", "siege_kept", "siege_lost", "studies_answered"):
-            day[key] += delta[key]
+        for key in TRACK_KEYS:
+            day[key] += delta.get(key, 0)
         for key in ("answered", "readings_right", "typos_accepted", "overrides", "time_ms", "studies_answered"):
             totals[key] = totals.get(key, 0) + delta[key]
         day["supplies_earned"] += delta["supplies"]
@@ -455,7 +530,7 @@ class GameState:
         delta = self._undo_stack.pop()
         day = self.day(delta["day"])
         totals = self.data["totals"]
-        for key in ("answered", "readings_right", "typos_accepted", "overrides", "time_ms", "again", "good", "siege_kept", "siege_lost", "studies_answered"):
+        for key in TRACK_KEYS:
             day[key] = max(0, day[key] - delta.get(key, 0))
         for key in ("answered", "readings_right", "typos_accepted", "overrides", "time_ms", "studies_answered"):
             totals[key] = max(0, totals.get(key, 0) - delta.get(key, 0))

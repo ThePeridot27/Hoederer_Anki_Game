@@ -675,31 +675,15 @@ class Engine:
             self._current["card"].set_user_flag(new_flag)
         return new_flag
 
-    def daily_counts(self, deck: str | None, days: int = 30) -> list[dict[str, Any]]:
-        """Cards answered on each of the last `days` Anki days (oldest first, today last) for a deck and its subdecks,
-        from Anki's own review log: answers in the game and outside it. A filtered deck counts the cards in it now.
-        "new" is how many of those were first-time cards (learning steps of new cards)."""
+    def day_dates(self, days: int = 30) -> list[dict[str, Any]]:
+        """The calendar dates of the last `days` Anki days (oldest first, today last), for the ledgers' charts."""
         import datetime
 
         cutoff = int(self.col.sched.day_cutoff)
         out = []
         for ago in range(days - 1, -1, -1):
             start = datetime.datetime.fromtimestamp(cutoff - (ago + 1) * 86400 + 3600)
-            out.append({"ago": ago, "date": start.strftime("%Y-%m-%d"), "label": start.strftime("%a %d %b").replace(" 0", " "),
-                        "answers": 0, "new": 0})
-        did = self.col.decks.id_for_name(deck) if deck else None
-        if not did:
-            return out
-        ids = ids2str(self.col.decks.deck_and_child_ids(did))
-        rows = self.col.db.all(
-            f"select ({cutoff} * 1000 - r.id) / 86400000, count(), count(distinct case when r.type = 0 then r.cid end) "
-            f"from revlog r join cards c on c.id = r.cid "
-            f"where (c.did in {ids} or c.odid in {ids}) and r.id >= {(cutoff - days * 86400) * 1000} "
-            f"and r.ease > 0 and r.type in (0, 1, 2, 3) group by 1"
-        )
-        for ago, n, new in rows:
-            if 0 <= ago < days:
-                out[days - 1 - ago]["answers"], out[days - 1 - ago]["new"] = int(n), int(new)
+            out.append({"ago": ago, "date": start.strftime("%Y-%m-%d"), "label": start.strftime("%a %d %b").replace(" 0", " ")})
         return out
 
     def ledger(self, days: int = 14) -> list[dict[str, Any]]:

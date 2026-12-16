@@ -159,10 +159,15 @@ button { font: inherit; color: inherit; }
 .inkchart .ic-hit:hover { fill: rgba(124,40,18,.08); }
 .spark-caption .ic-key { display: inline-block; width: 12px; height: 9px; margin: 0 2px -1px 6px; border: 1px solid #b4532c;
   background: #ebdfc4 repeating-linear-gradient(140deg, rgba(163,65,29,.75) 0 1px, transparent 1px 2.6px); }
-.spark-caption .ic-key.new { background: #ebdfc4 repeating-linear-gradient(140deg, rgba(163,65,29,.75) 0 1px, transparent 1px 2.6px), repeating-linear-gradient(40deg, rgba(124,40,18,.85) 0 1px, transparent 1px 2.6px); }
+.spark-caption .ic-key.lost { border-color: #7c2812; background: #ebdfc4 repeating-linear-gradient(40deg, rgba(124,40,18,.95) 0 1.2px, transparent 1.2px 2.4px); }
 .metric { padding: 12px 14px; border-radius: 8px; background: rgba(0,0,0,.22); border: 1px solid var(--line); }
 .metric .k { font-size: 13px; text-transform: uppercase; letter-spacing: .18em; color: var(--ink-3); }
 .metric .v { font-family: var(--font-story); font-size: 32px; font-weight: 600; margin-top: 2px; }
+.metric .v .u { font-family: var(--font-ui); font-size: 14px; font-weight: 400; letter-spacing: .08em; color: var(--ink-3); margin-left: 6px; }
+.metric .s { font-size: 13.5px; color: var(--ink-2); margin-top: 2px; letter-spacing: .03em; }
+.ledger .spark-caption { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.inkchart .ic-n { font-size: 10px; text-anchor: middle; fill: #3a2718; fill-opacity: .85; }
+.inkchart .ic-n.today { fill: #7c2812; fill-opacity: 1; }
 .spark { display: flex; align-items: flex-end; gap: 5px; height: 56px; margin-top: 16px; }
 .spark i { flex: 1; min-height: 2px; background: rgba(229,100,46,.55); border-radius: 2px 2px 0 0; }
 .spark i.today { background: var(--ember-2); }
@@ -707,3 +712,56 @@ mark.term { background: rgba(169,196,138,.16); color: var(--good); border-radius
 .mtr.study.done em { color: var(--good); }
 
 .snd-test { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 380px; }
+
+/* ---------- the medic's shelf: each card is a page of the casebook (D72) ----------
+   Aged ruled paper with a red margin, iron-gall ink, rust-red for what matters; one column, never split. */
+.study-plate.page { --pink: #2b1d12; --prust: #8a3015; --pfaint: rgba(43,29,18,.56); --prule: rgba(60,40,25,.28);
+  color: var(--pink); border: none; border-radius: 3px; padding: 30px 56px 30px 92px; overflow: visible;
+  background-color: #ece1c7;
+  background-image:
+    radial-gradient(ellipse at 18% 8%, rgba(255,250,236,.6), transparent 55%),
+    radial-gradient(ellipse at 88% 92%, rgba(120,80,40,.17), transparent 55%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .34 0 0 0 0 .23 0 0 0 0 .12 0 0 0 .2 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"),
+    repeating-linear-gradient(180deg, transparent 0 35px, rgba(80,110,140,.12) 35px 36px);
+  box-shadow: 0 18px 48px rgba(0,0,0,.55), inset 0 0 70px rgba(90,55,20,.26), inset 0 0 0 1px rgba(90,55,20,.22); }
+.study-plate.page::before { content: ""; position: absolute; top: 0; bottom: 0; left: 58px; right: auto; width: 3px; background: none;
+  border-left: 1px solid rgba(160,68,44,.5); border-right: 1px solid rgba(160,68,44,.3); border-radius: 0; }
+.study-plate.page.elite { box-shadow: 0 18px 48px rgba(0,0,0,.55), inset 0 0 70px rgba(90,55,20,.26), inset 0 0 0 2px rgba(138,48,21,.4); }
+.study-plate.page .sq-label { font-family: "EB Garamond", var(--font-story); font-variant: all-small-caps; text-transform: none; font-size: 19px; letter-spacing: .1em; color: var(--pfaint); }
+.study-plate.page .sq-sep { color: var(--prule); }
+.study-plate.page .sq-badge { border: none; background: none; color: var(--prust); font-size: 19px; letter-spacing: .18em; padding: 0; }
+.study-plate.page .sq-question { font-family: "EB Garamond", var(--font-story); font-weight: 600; font-size: 33px; line-height: 1.28; color: #22160d; max-width: 1100px; }
+.study-plate.page .sq-question.short { font-size: 37px; } .study-plate.page .sq-question.long { font-size: 27px; }
+.study-plate.page .hint, .study-plate.page .sq-hint { color: var(--pfaint); font-family: "EB Garamond", var(--font-story); font-style: italic; font-size: 18px; letter-spacing: .02em; text-transform: none; }
+.study-plate.page .sa-wrap { margin-top: 20px; padding-top: 18px; border-top: 3px double rgba(60,40,25,.42); }
+.study-plate.page .sa-main { font-family: "EB Garamond", var(--font-story); font-size: 21px; line-height: 1.5; color: var(--pink); max-width: 1100px; columns: auto; }
+.study-plate.page .sa-main b, .study-plate.page .sa-main strong { color: var(--prust); font-weight: 600; }
+.study-plate.page .sa-main i, .study-plate.page .sa-main em { color: #3d2a1a; }
+.study-plate.page .sa-main li { margin: 0 0 7px; }
+.study-plate.page .sa-main li::marker { color: var(--prust); }
+.study-plate.page .sa-main table { border-collapse: collapse; margin: 6px 0 10px; font-size: 19.5px; max-width: 100%; }
+.study-plate.page .sa-main th { font-variant: all-small-caps; letter-spacing: .08em; font-weight: 600; color: var(--prust); text-align: left; border: none; border-bottom: 2px solid rgba(60,40,25,.5); padding: 4px 22px 5px 0; }
+.study-plate.page .sa-main td { border: none; border-bottom: 1px solid var(--prule); padding: 7px 22px 7px 0; vertical-align: top; }
+.study-plate.page .sa-main td:first-child { font-weight: 600; color: #22160d; white-space: nowrap; }
+.study-plate.page .sa-main tr:last-child td { border-bottom: none; }
+.study-plate.page .sa-extras { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px 36px; margin-top: 20px; padding-top: 14px; border-top: 1px dashed rgba(60,40,25,.38); }
+.study-plate.page .sa-extra { background: none; border: none; border-radius: 0; padding: 0; font-family: "EB Garamond", var(--font-story); font-style: italic; font-size: 18.5px; line-height: 1.45; color: #4a3524; }
+.study-plate.page .sa-extra-h { font-family: "EB Garamond", var(--font-story); font-style: normal; font-variant: all-small-caps; text-transform: none; font-size: 17px; letter-spacing: .14em; color: var(--prust); margin-bottom: 1px; }
+.study-plate.page .verdict { font-family: "EB Garamond", var(--font-story); font-size: 22px; font-style: italic; }
+.study-plate.page .verdict.good { color: #2f5f2a; } .study-plate.page .verdict.bad { color: #9b2d1c; } .study-plate.page .verdict.warn { color: #80590f; }
+.study-plate.page .typed { font-family: "EB Garamond", var(--font-story); font-style: normal; }
+.study-plate.page .typed.good { color: #2f5f2a; background: rgba(47,95,42,.09); } .study-plate.page .typed.bad { color: #9b2d1c; background: rgba(155,45,28,.08); }
+.study-plate.page .study-input { font-family: "EB Garamond", var(--font-story); font-size: 30px; color: var(--pink); border-bottom: 2px solid rgba(60,40,25,.45); letter-spacing: .01em; }
+.study-plate.page .study-input:focus { border-bottom-color: var(--prust); }
+.study-plate.page .study-input::placeholder, .study-plate.page .commit::placeholder { color: rgba(43,29,18,.4); font-style: italic; }
+.study-plate.page .commit { background: rgba(255,250,236,.35) repeating-linear-gradient(180deg, transparent 0 31px, rgba(80,110,140,.16) 31px 32px);
+  border: 1px solid var(--prule); color: var(--pink); font-family: "EB Garamond", var(--font-story); font-size: 21px; line-height: 32px; }
+.study-plate.page .commit:focus { border-color: rgba(138,48,21,.55); }
+.study-plate.page .compare { border-top: 3px double rgba(60,40,25,.42); }
+.study-plate.page .compare .eyebrow { color: var(--prust); }
+.study-plate.page .yours { font-family: "EB Garamond", var(--font-story); font-style: italic; font-size: 20px; color: #4a3a2c; }
+.study-plate.page mark.term { background: rgba(110,150,60,.22); color: #24481a; }
+.study-plate.page .cloze-gap { color: var(--prust); border-bottom-color: rgba(138,48,21,.6); }
+.study-plate.page .cloze-ans { color: #2f5f2a; }
+.study-plate.page .audio-btn { background: transparent; border-color: rgba(60,40,25,.35); color: #4a3524; }
+.study-plate.page img { filter: sepia(.12) contrast(.97); }

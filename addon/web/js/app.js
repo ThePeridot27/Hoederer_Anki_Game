@@ -3,7 +3,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.12.1"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.13.0"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -228,7 +228,8 @@
       if (blot) out += '<circle cx="' + f(x0) + '" cy="' + f(y0) + '" r="' + f(a * r(0.9, 1.4)) + '" fill="' + col + '" fill-opacity="' + f(op * 0.85) + '"/>';
       return out;
     }
-    var rules = "", grid = "", labels = "", bars = "", hits = "", xl = "";
+    var rules = "", grid = "", labels = "", bars = "", hits = "", xl = "", nums = "", bestAgo = -1, bestN = 0;
+    days.forEach(function (d) { if (d.answers > bestN && d.ago !== 0) { bestN = d.answers; bestAgo = d.ago; } });
     for (var ry = T - 10; ry < H - 6; ry += 11) rules += "M6 " + f(ry) + " H" + (W - 6) + " ";
     [0, 0.5, 1].forEach(function (fr) {
       var yy = y(top * fr);
@@ -239,15 +240,15 @@
     days.forEach(function (d, i) {
       var cx = L + slot * (i + 0.5), x0 = cx - bw / 2, x1 = cx + bw / 2, today = d.ago === 0;
       if (d.answers) any = true;
-      if (d.ago < 7) { sum7 += d.answers; n7 += 1; }
+      if (d.answers) { sum7 += d.answers; n7 += 1; }
       if (d.answers > 0) {
         var yt = Math.min(base - 2, y(d.answers)), col = today ? RED : RUST, k = today ? 1.25 : 1;
         // hatching first, slanting a little, each line its own weight and ink
         for (var hy = base - 1.2; hy > yt + 2.4; hy -= r(2.3, 2.9))
           bars += quill(x0 + r(0.5, 0.9), hy + r(-0.2, 0.2), x1 - r(0.4, 0.8), hy - r(1.9, 2.5), r(0.5, 0.85) * k, r(0.35, 0.7), col);
-        // the new cards: crossed through, in the darker ink
-        if (d.new) {
-          var yn = Math.max(yt + 1, base - (base - y(d.new)));
+        // the lost cards: crossed through, in the darker ink
+        if (d.lost) {
+          var yn = Math.max(yt + 1, base - (base - y(d.lost)));
           for (var cy = base - 1.0; cy > yn + 1.8; cy -= r(2.2, 2.7))
             bars += quill(x1 - r(0.5, 0.9), cy + r(-0.2, 0.2), x0 + r(0.4, 0.8), cy - r(1.8, 2.4), r(0.5, 0.75), r(0.5, 0.78), RED);
         }
@@ -256,10 +257,12 @@
         bars += quill(x0 + o, base - 0.2, x0 + r(-0.3, 0.3), yt, r(1.15, 1.5) * k, r(0.72, 0.92), col, rnd() < 0.12);
         bars += quill(x0 - r(0.2, 0.9), yt + r(-0.3, 0.3), x1 + r(0.3, 1.1), yt + r(-0.4, 0.4), r(0.9, 1.2) * k, r(0.65, 0.9), col);
         bars += quill(x1 + r(-0.3, 0.3), yt + r(-0.2, 0.5), x1 + r(-0.4, 0.4), base - r(0.2, 1.2), r(0.7, 1.0) * k, r(0.5, 0.78), col);
-        if (today) bars += '<circle cx="' + f(cx) + '" cy="' + f(yt - 5) + '" r="1.5" fill="' + RED + '" fill-opacity=".85"/>';
+        if (today || d.ago === bestAgo) nums += '<text class="ic-n' + (today ? " today" : "") + '" x="' + f(cx) + '" y="' + f(yt - 4) + '">' + fmt(d.answers) + "</text>";
       }
-      hits += '<rect class="ic-hit" x="' + f(cx - slot / 2) + '" y="' + T + '" width="' + f(slot) + '" height="' + ph + '"><title>' +
-        esc(d.label + " · " + fmt(d.answers) + " " + what + (d.new ? " (" + fmt(d.new) + " new)" : "")) + "</title></rect>";
+      var tip = d.label + ": " + (d.answers ? fmt(d.answers) + " " + what +
+        (d.lost == null ? " (held and lost not recorded that day)" : " · " + fmt(d.answers - d.lost) + " held, " + fmt(d.lost) + " lost") +
+        (d.new ? " · " + fmt(d.new) + " new" : "") + " · " + (d.estimated ? "about " : "") + mins(d.minutes * 60000) : "nothing");
+      hits += '<rect class="ic-hit" x="' + f(cx - slot / 2) + '" y="' + T + '" width="' + f(slot) + '" height="' + ph + '"><title>' + esc(tip) + "</title></rect>";
       if (d.ago % 7 === 0) xl += '<text class="ic-x' + (today ? " today" : "") + '" x="' + f(cx) + '" y="' + (H - 11) + '">' +
         esc(today ? "today" : d.label.replace(/^\S+ /, "")) + "</text>";
     });
@@ -267,7 +270,7 @@
     if (avg > 0) {
       var ya = y(avg);
       for (var ax = L + 1; ax < W - R; ax += r(4.2, 5.4)) avgLine += '<circle cx="' + f(ax) + '" cy="' + f(ya + r(-0.35, 0.35)) + '" r="' + f(r(0.45, 0.85)) + '" fill="' + RED + '" fill-opacity="' + f(r(0.45, 0.85)) + '"/>';
-      labels += '<text class="ic-avg-t" x="' + (W - R) + '" y="' + (T - 9) + '">this week, a day: ' + Math.round(avg) + "</text>";
+      labels += '<text class="ic-avg-t" x="' + (W - R) + '" y="' + (T - 9) + '">a day you study, on average: ' + Math.round(avg) + "</text>";
     }
     // the base ruled twice with a straight edge, the second pass lighter
     var baseLine = quill(L - 5, base + 0.4, W - R + 3, base - 0.2, 1.5, 0.85, IRON) + quill(L - 3, base + 1.1, W - R + 1, base + 0.8, 0.7, 0.35, IRON);
@@ -287,36 +290,44 @@
       '<radialGradient id="' + id + 's"><stop offset="0" stop-color="#8a6a3c" stop-opacity=".14"/><stop offset="1" stop-color="#8a6a3c" stop-opacity="0"/></radialGradient>' +
       '<radialGradient id="' + id + 'v" cx="50%" cy="50%" r="75%"><stop offset=".6" stop-color="#3a2410" stop-opacity="0"/><stop offset="1" stop-color="#3a2410" stop-opacity=".35"/></radialGradient>' +
       "</defs>" + paper +
-      '<g filter="url(#' + id + 'r)">' + grid + bars + avgLine + baseLine + "</g>" + labels + xl + hits +
+      '<g filter="url(#' + id + 'r)">' + grid + bars + avgLine + baseLine + "</g>" + labels + nums + xl + hits +
       (any ? "" : '<text class="ic-empty" x="' + (L + pw / 2) + '" y="' + f(T + ph / 2 + 4) + '">nothing written yet</text>') + "</svg>";
   }
 
+  function mins(ms) {
+    var m = Math.round((ms || 0) / 60000);
+    return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
+  }
+  // The ledger (kanji) and the casebook (medic's shelf) share one layout. Figures are frozen when you answer (D72).
+  function trackPanel(cls, eyebrow, title, deck, st, id, what) {
+    if (!st) return "";
+    var t = st.today || {}, w = st.week || {}, best = st.best;
+    var held = t.answers && t.lost != null ? Math.round(100 * (t.answers - t.lost) / t.answers) + "%" : "—";
+    return '<section class="panel ledger ' + cls + '"><div class="panel-h"><div><div class="eyebrow">' + esc(eyebrow) + '</div><h2 class="panel-title">' + esc(title) + "</h2></div>" +
+      '<div class="eyebrow">' + esc(deck || "") + "</div></div>" +
+      '<div class="body"><div class="ledger-grid">' +
+      metric("Today", fmt(t.answers || 0), fmt(t.answers || 0) === "1" ? what.replace(/s$/, "") : what, (t.new ? fmt(t.new) + " new · " : "") + mins((t.minutes || 0) * 60000)) +
+      metric("Held today", held, t.answers && t.lost != null ? fmt(t.answers - t.lost) + " held · " + fmt(t.lost) + " lost" : "nothing yet") +
+      metric("This week", fmt(w.answers || 0), what, w.days + " of 7 days · " + mins((w.minutes || 0) * 60000)) +
+      metric("Streak", st.streak + (st.streak === 1 ? " day" : " days"), "", best ? "best: " + fmt(best.answers) + ", " + best.label : "no days yet") +
+      "</div>" + inkChart(st.series, id, what) +
+      '<div class="spark-caption"><span><span class="ic-key"></span> held <span class="ic-key lost"></span> lost · last 30 days, hover a day</span>' +
+      "<span>" + fmt(st.total || 0) + " " + what + " in the camp so far" + (w.held_pct != null ? " · this week " + w.held_pct + "% held" : "") + "</span></div></div></section>";
+  }
   function ledgerPanel() {
-    var c = G.camp, d = c.day_ledger || {}, h = c.history || {};
-    var drilled = (d.answered || 0) - (d.studies_answered || 0);
-    return '<section class="panel ledger"><div class="panel-h"><div><div class="eyebrow">Your post</div><h2 class="panel-title">The ledger</h2></div>' +
-      '<div class="eyebrow">' + esc(c.deck) + "</div></div>" +
-      '<div class="body"><div class="ledger-grid three">' +
-      metric("Words drilled today", fmt(drilled)) +
-      metric("Readings right", pct(d.readings_right, drilled)) +
-      metric("Time today", mins(d.time_ms)) +
-      "</div>" + inkChart(h.kanji, "icK", "words") +
-      '<div class="spark-caption">Words answered a day, last 30 days · <span class="ic-key"></span> reviews <span class="ic-key new"></span> new</div></div></section>';
+    var c = G.camp, h = c.history || {};
+    return trackPanel("", "Your post", "The ledger", c.deck, h.kanji, "icK", "words");
+  }
+  function casebookPanel() {
+    var c = G.camp, h = c.history || {}, st = c.studies || {};
+    if (!st.deck && !(h.studies && h.studies.total)) return "";
+    return trackPanel("casebook", "The medic's shelf", "The casebook", st.deck, h.studies, "icS", "cards");
   }
 
-  function casebookPanel() {
-    var c = G.camp, d = c.day_ledger || {}, h = c.history || {}, st = c.studies || {};
-    if (!st.deck) return "";
-    return '<section class="panel ledger casebook"><div class="panel-h"><div><div class="eyebrow">The medic\'s shelf</div><h2 class="panel-title">The casebook</h2></div>' +
-      '<div class="eyebrow">' + esc(st.deck) + "</div></div>" +
-      '<div class="body"><div class="ledger-grid three">' +
-      metric("Studied today", fmt(d.studies_answered || 0)) +
-      metric("Cards this week", fmt((h.studies || []).filter(function (x) { return x.ago < 7; }).reduce(function (a, x) { return a + x.answers; }, 0))) +
-      metric("Minutes today", fmt((c.study_today || {}).minutes || 0)) +
-      "</div>" + inkChart(h.studies, "icS", "cards") +
-      '<div class="spark-caption">Cards answered a day, last 30 days · <span class="ic-key"></span> reviews <span class="ic-key new"></span> new</div></div></section>';
+  function metric(k, v, unit, sub) {
+    return '<div class="metric"><div class="k">' + esc(k) + '</div><div class="v">' + v + (unit ? '<span class="u">' + esc(unit) + "</span>" : "") + "</div>" +
+      (sub ? '<div class="s">' + esc(sub) + "</div>" : "") + "</div>";
   }
-  function metric(k, v) { return '<div class="metric"><div class="k">' + esc(k) + '</div><div class="v">' + v + "</div></div>"; }
 
   function bundleLine(word) {
     var t = G.camp.lang_today || {};
@@ -872,9 +883,7 @@
   }
 
   function studyAnswerBlock(c, narrow) {
-    var items = (String(c.answer).match(/<li/gi) || []).length;
-    var cols = !narrow && (plainLen(c.answer) > 320 || items >= 4);
-    var html = '<div class="sa-main' + (cols ? " cols" : "") + '" id="cardAnswer">' + c.answer + "</div>";
+    var html = '<div class="sa-main" id="cardAnswer">' + c.answer + "</div>"; // one column, never split (D72)
     var extras = c.extra_parts || (c.extra ? [{ field: "", html: c.extra }] : []);
     if (extras.length) {
       html += '<div class="sa-extras">' + extras.map(function (p) {
@@ -934,7 +943,7 @@
       '<div class="enc-head"><span class="badge ' + b[0] + '">' + b[1] + "</span><span>" + esc(meta.join(" · ")) + "</span>" +
       (c.flag === 1 ? '<span class="flagged">● flagged</span>' : "") + '<span class="spacer"></span><span>' + esc(today) + "</span>" +
       '<button class="link-btn" data-action="s-layout" title="Choose which field is the question">Layout</button></div>' +
-      '<section class="panel plate study-plate' + (c.leech ? " elite" : "") + '" id="plate">' + body + "</section>" +
+      '<section class="panel plate study-plate page' + (c.leech ? " elite" : "") + '" id="plate">' + body + "</section>" +
       '<div class="actions study-actions">' + actions + "</div>" +
       '<div class="enc-foot"><span>This sitting: held ' + G.session.good + " · lost " + G.session.again + "</span><span>" +
       (G.history.length ? "Ctrl+Z undo · " : "") + "L layout · E edit · B bury · S suspend · F flag</span></div></div>";
