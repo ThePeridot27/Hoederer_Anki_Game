@@ -5,7 +5,8 @@ Writes are atomic (temp file + replace) after every answer and every story choic
 Anki keeps an add-on's user_files folder through updates, so updates never touch the
 save; a rolling daily copy is kept, and a mirror copy lives in the Anki profile folder
 so even deleting and reinstalling the add-on loses nothing (D65). Export and import
-move a save by hand.
+move a save by hand. A save that can't be written at once (another program holding the
+file) never interrupts play: it is kept in memory and written with the next one (D73).
 """
 
 from __future__ import annotations
@@ -19,6 +20,9 @@ from typing import Any
 
 SCHEMA_VERSION = 1
 BACKUPS_KEPT = 10
+IMPORT_BACKUPS_KEPT = 5  # copies made before an import, kept apart from the daily ones
+WRITE_TRIES = 6  # another program (antivirus, a sync tool) can hold a file for a moment on Windows
+WRITE_WAIT = 0.04  # seconds before the first retry; doubles each time
 
 DEFAULT_SETTINGS: dict[str, Any] = {
     "deck": "",  # empty = auto-detect
@@ -41,6 +45,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "studies_layout": {},  # note type name -> {field name: question | label | badge | hide}
     "portraits": {},  # slot -> {"zoom", "x", "y", "backdrop"}: framing for each portrait image
     "text_size": "m",  # s | m | l: story and speech text
+    "ui_zoom": 100,  # percent: the size of the whole interface
     "text_speed": "normal",  # slow | normal | fast | instant: how story lines appear
     "furigana_woven": "hover",  # hover | always: furigana on known words woven into English lines
 }
@@ -61,6 +66,10 @@ WATCH_BONUS = 10  # finishing the day's watch (or the day's Siege share) pays 10
 SIEGE_BROKEN_BONUS = 25  # breaking the Siege, once
 EPISODE_COST = 30  # one story episode on the campaign map
 STUDY_MINUTES = 30  # a day's work: 30 minutes of answers on any deck (D67)
+FACED_DAYS = 3  # a frayed shelf card met on this many days earns Respect, whatever the grade (D74)
+MARGIN_DAYS = 3  # shelf days for each of Ilse's margin notes (D76)
+SHELF_DAY_CARDS = 10  # a shelf day: at least one crate's worth of cards
+UI_ZOOMS = (90, 100, 110, 125)
 STUDIES_ROLES = ("question", "label", "badge", "hide")
 
 PORTRAIT_FRAME_DEFAULT = {"zoom": 1.0, "x": 50, "y": 15, "backdrop": "dark"}
@@ -95,6 +104,7 @@ DEFAULT_STATE: dict[str, Any] = {
         "lost": 0,
         "broken_day": None,
         "intro_seen": False,
+        "deck_id": None,  # the deck the Siege is fought over, fixed when it begins (D75)
     },
     "story": {
         "seen": {},  # scene id -> anki day it was first played
@@ -108,10 +118,16 @@ DEFAULT_STATE: dict[str, Any] = {
     "campaign": {"pool": None, "pool_day": None},  # the campaign pool, fixed when the Siege breaks
     "alt_readings": {},  # note id (str) -> [extra accepted readings]
     "lines_recent": {},  # line key -> recently used indexes
+    "last_track": None,  # the deck studied last: "language" or "studies" (it comes first at camp)
+    "faced": {},  # frayed shelf cards: card id (str) -> days it was answered on, up to FACED_DAYS
+    "kit": {},  # things traded for the medic's chest: id -> day (chest.py)
+    "last_trade_day": None,  # Dagmar trades once a day
+    "margins_read": [],  # ids of Ilse's margin notes the player has opened
+    "hasty_seen": False,  # the one-time check for grades from a held key (D73)
 }
 
 TRACK_KEYS = ("answered", "readings_right", "typos_accepted", "overrides", "time_ms", "again", "good", "siege_kept", "siege_lost",
-              "studies_answered", "lang_again", "lang_new", "lang_time_ms", "studies_again", "studies_new", "studies_time_ms")
+              "studies_answered", "lang_again", "lang_new", "lang_intro", "lang_time_ms", "studies_again", "studies_new", "studies_time_ms")
 
 EMPTY_DAY: dict[str, Any] = {
     "answered": 0,
@@ -130,7 +146,8 @@ EMPTY_DAY: dict[str, Any] = {
     # per deck, frozen when you answer (D72): the ledgers read these, so moving cards or switching decks never
     # changes the past. "lang" is the kanji deck (Siege and watch), "studies" the medic's shelf.
     "tracked": False,  # False on days before D72: their per-deck split is derived (see track_day)
-    "lang_again": 0, "lang_new": 0, "lang_time_ms": 0,
+    # "lang_intro" is new words being introduced: graded Again in Anki, but neither held nor lost (D74)
+    "lang_again": 0, "lang_new": 0, "lang_intro": 0, "lang_time_ms": 0,
     "studies_again": 0, "studies_new": 0, "studies_time_ms": 0,
     "studies_completed": False,  # today's studies goal reached
     "studies_crates": 0,  # crates of supplies paid today (one per STUDIES_CRATE cards)
@@ -142,14 +159,14 @@ EMPTY_DAY: dict[str, Any] = {
     "studies_tenths": 0,  # studies value not yet paid out
     "watch_done": False,  # today's watch or Siege share finished (Trust, Clarity)
     "watch_bonus": 0,  # the watch bonus paid today
-    "beaten_cards": [],  # frayed words beaten today (Respect)
+    "beaten_cards": [],  # frayed cards that earned Respect today
 }
 
 
 def _merge(defaults: dict, loaded: dict) -> dict:
     out = copy.deepcopy(defaults)
     for key, value in loaded.items():
-        if key in out and isinstance(out[key], dict) and isinstance(value, dict) and key not in ("days", "alt_readings", "lines_recent", "field_overrides", "portraits", "seen", "vars", "studies_layout", "unlocked"):
+        if key in out and isinstance(out[key], dict) and isinstance(value, dict) and key not in ("days", "alt_readings", "lines_recent", "field_overrides", "portraits", "seen", "vars", "studies_layout", "unlocked", "faced", "kit"):
             out[key] = _merge(out[key], value)
         else:
             out[key] = value
@@ -167,6 +184,7 @@ class GameState:
         self.backup_dir = os.path.join(folder, "save_backups")
         self.mirror = mirror  # a second copy outside the add-on (the Anki profile folder)
         self.restored_from_mirror = False
+        self.save_error: str | None = None
         os.makedirs(self.folder, exist_ok=True)
         self.data = self._load()
         self._migrate()
@@ -174,28 +192,35 @@ class GameState:
 
     # persistence -----------------------------------------------------------
 
+    @staticmethod
+    def _read(path: str) -> dict | None:
+        """A save file's contents, or None if it is missing, damaged or not a save."""
+        try:
+            with open(path, encoding="utf-8") as f:
+                loaded = json.load(f)
+        except (OSError, ValueError):
+            return None
+        return loaded if isinstance(loaded, dict) and isinstance(loaded.get("days", {}), dict) else None
+
     def _load(self) -> dict:
         mirror_path = os.path.join(self.mirror, "save.json") if self.mirror else None
-        if not os.path.exists(self.path) and mirror_path and os.path.exists(mirror_path):
-            # the add-on was removed and reinstalled: the profile folder kept a copy
-            try:
-                with open(mirror_path, encoding="utf-8") as f:
-                    loaded = json.load(f)
-                self.restored_from_mirror = True
-                return _merge(DEFAULT_STATE, loaded)
-            except (OSError, ValueError):
-                pass
         if os.path.exists(self.path):
-            try:
-                with open(self.path, encoding="utf-8") as f:
-                    loaded = json.load(f)
+            loaded = self._read(self.path)
+            if loaded is not None:
                 return _merge(DEFAULT_STATE, loaded)
-            except (OSError, ValueError):
-                # keep the broken file for inspection, start from the newest backup
+            # keep the broken file for inspection, then take the newest good copy: a daily backup or the mirror
+            try:
                 shutil.copy(self.path, self.path + f".broken-{int(time.time())}")
-                restored = self._newest_backup()
-                if restored is not None:
-                    return _merge(DEFAULT_STATE, restored)
+            except OSError:
+                pass
+        copies = self._backup_paths()
+        if mirror_path and os.path.exists(mirror_path):
+            copies.append(mirror_path)
+        for path in sorted(copies, key=os.path.getmtime, reverse=True):
+            loaded = self._read(path)
+            if loaded is not None:
+                self.restored_from_mirror = path == mirror_path
+                return _merge(DEFAULT_STATE, loaded)
         data = copy.deepcopy(DEFAULT_STATE)
         data["created"] = int(time.time())
         return data
@@ -227,6 +252,17 @@ class GameState:
             if story.get("last_unlock_day") is None:
                 story["last_unlock_day"] = story.get("last_paced_day")
             done.append("campaign_map")
+        if "no_old_paid_cards" not in done:
+            # v0.14: which cards have paid only matters on the day itself; older lists just grow the file
+            newest = max((int(k) for k in self.data["days"]), default=0)
+            for key, day in self.data["days"].items():
+                if int(key) < newest:
+                    day.pop("paid_cards", None)
+            done.append("no_old_paid_cards")
+        if self.data.get("last_track") is None and self.data["days"]:
+            day = self.data["days"][max(self.data["days"], key=int)]
+            studies = day.get("studies_answered", 0)
+            self.data["last_track"] = "studies" if studies > day.get("answered", 0) - studies else "language"
         # older saves kept one portrait framing in flat settings; move it to the hoederer slot
         if "hoederer" not in st["portraits"] and (
             st.get("portrait_zoom", 1.0) != 1.0 or st.get("portrait_focus_y", 15) != 15 or st.get("portrait_backdrop", "dark") != "dark"
@@ -238,25 +274,42 @@ class GameState:
                 "backdrop": st.get("portrait_backdrop", "dark"),
             }
 
-    def _newest_backup(self) -> dict | None:
+    def _backup_paths(self, prefix: str = "save-") -> list[str]:
+        """Backups whose name starts with `prefix`, oldest first (the names carry the date)."""
         if not os.path.isdir(self.backup_dir):
-            return None
-        files = sorted(f for f in os.listdir(self.backup_dir) if f.endswith(".json"))
-        for name in reversed(files):
-            try:
-                with open(os.path.join(self.backup_dir, name), encoding="utf-8") as f:
-                    return json.load(f)
-            except (OSError, ValueError):
-                continue
-        return None
+            return []
+        return [os.path.join(self.backup_dir, f) for f in sorted(os.listdir(self.backup_dir)) if f.startswith(prefix) and f.endswith(".json")]
 
-    def save(self) -> None:
+    @staticmethod
+    def _replace(src: str, dst: str) -> None:
+        """os.replace, patient with a file another program is holding (common on Windows)."""
+        for attempt in range(WRITE_TRIES):
+            try:
+                os.replace(src, dst)
+                return
+            except OSError:
+                if attempt == WRITE_TRIES - 1:
+                    raise
+                time.sleep(WRITE_WAIT * 2 ** attempt)
+
+    def save(self) -> bool:
+        """Write the save. If the file can't be written now, play goes on: everything is still in memory and
+        the next save writes it. Returns whether it worked; save_error says why not."""
         tmp = self.path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(self.data, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, self.path)
-        self._rolling_backup()
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self.data, f, ensure_ascii=False, indent=1)
+            self._replace(tmp, self.path)
+        except OSError as err:
+            self.save_error = f"{type(err).__name__}: {err.strerror or err}"
+            return False
+        self.save_error = None
+        try:
+            self._rolling_backup()
+        except OSError:
+            pass  # tomorrow's backup, or the next answer's, will do
         self._mirror_copy()
+        return True
 
     def _mirror_copy(self) -> None:
         if not self.mirror:
@@ -286,9 +339,17 @@ class GameState:
             raise SaveError("That file isn't a readable save.") from err
         if not isinstance(loaded, dict) or not isinstance(loaded.get("version"), int) or not isinstance(loaded.get("days"), dict):
             raise SaveError("That file isn't a save from this game.")
+        # what is in memory now, not the file: it may be newer
         os.makedirs(self.backup_dir, exist_ok=True)
-        if os.path.exists(self.path):
-            shutil.copy(self.path, os.path.join(self.backup_dir, time.strftime("before-import-%Y%m%d-%H%M%S.json")))
+        try:
+            self.export_to(os.path.join(self.backup_dir, time.strftime("before-import-%Y%m%d-%H%M%S.json")))
+        except OSError as err:
+            raise SaveError("Your current save couldn't be backed up, so nothing was imported.") from err
+        for old in self._backup_paths("before-import-")[:-IMPORT_BACKUPS_KEPT]:
+            try:
+                os.remove(old)
+            except OSError:
+                pass
         self.data = _merge(DEFAULT_STATE, loaded)
         self._migrate()
         self._undo_stack.clear()
@@ -298,10 +359,9 @@ class GameState:
         os.makedirs(self.backup_dir, exist_ok=True)
         name = time.strftime("save-%Y%m%d.json")
         shutil.copy(self.path, os.path.join(self.backup_dir, name))
-        files = sorted(f for f in os.listdir(self.backup_dir) if f.endswith(".json"))
-        for old in files[:-BACKUPS_KEPT]:
+        for old in self._backup_paths()[:-BACKUPS_KEPT]:  # daily copies only: never the ones made before an import
             try:
-                os.remove(os.path.join(self.backup_dir, old))
+                os.remove(old)
             except OSError:
                 pass
 
@@ -328,14 +388,14 @@ class GameState:
         studies = day.get("studies_answered", 0)
         lang = max(0, day.get("answered", 0) - studies)
         if day.get("tracked"):
-            return {t: {"answers": n, "lost": day.get(pre + "_again", 0), "new": day.get(pre + "_new", 0),
-                        "minutes": day.get(pre + "_time_ms", 0) / 60_000, "estimated": False}
+            return {t: {"answers": n, "intro": day.get(pre + "_intro", 0), "lost": max(0, day.get(pre + "_again", 0) - day.get(pre + "_intro", 0)),
+                        "new": day.get(pre + "_new", 0), "minutes": day.get(pre + "_time_ms", 0) / 60_000, "estimated": False}
                     for t, pre, n in (("language", "lang", lang), ("studies", "studies", studies))}
         total = lang + studies
         mins = day.get("time_ms", 0) / 60_000
         out = {}
         for t, n, other in (("language", lang, studies), ("studies", studies, lang)):
-            out[t] = {"answers": n, "lost": day.get("again", 0) if n and not other else (0 if not n else None),
+            out[t] = {"answers": n, "intro": 0, "lost": day.get("again", 0) if n and not other else (0 if not n else None),
                       "new": None, "minutes": mins * n / total if total else 0.0, "estimated": bool(n and other)}
         return out
 
@@ -345,8 +405,8 @@ class GameState:
         series = []
         for ago in range(days - 1, -1, -1):
             d = self.data["days"].get(str(today - ago))
-            t = self.track_day(d)[track] if d else {"answers": 0, "lost": 0, "new": 0, "minutes": 0.0, "estimated": False}
-            series.append(dict(t, ago=ago, minutes=round(t["minutes"], 1)))
+            t = self.track_day(d)[track] if d else {"answers": 0, "intro": 0, "lost": 0, "new": 0, "minutes": 0.0, "estimated": False}
+            series.append(dict(t, ago=ago, minutes=round(t["minutes"], 1), done=bool(d) and self._finished(d)))
         week = [x for x in series if x["ago"] < 7]
         studied = [x for x in series if x["answers"]]
         streak = 0
@@ -359,7 +419,7 @@ class GameState:
                 break
         best = max(series, key=lambda x: x["answers"]) if studied else None
         known = [x for x in week if x["answers"] and x["lost"] is not None]
-        week_known = sum(x["answers"] for x in known)
+        week_known = sum(x["answers"] - x["intro"] for x in known)
         total = sum(self.track_day(d)[track]["answers"] for d in self.data["days"].values())
         return {
             "series": series,
@@ -378,6 +438,9 @@ class GameState:
         key = str(day_number)
         if key not in days:
             days[key] = copy.deepcopy(EMPTY_DAY)
+            for other, d in days.items():
+                if int(other) < day_number:
+                    d.pop("paid_cards", None)  # only today's matter
         else:
             for k, v in EMPTY_DAY.items():
                 if k not in days[key]:
@@ -388,7 +451,7 @@ class GameState:
         if key not in DEFAULT_SETTINGS:
             raise KeyError(key)
         if key == "siege_daily_cap":
-            value = max(100, min(250, int(value)))
+            value = max(20, min(250, int(value)))
         if key == "sfx_volume":
             value = max(0.0, min(1.0, float(value)))
         if key == "portrait_zoom":
@@ -409,6 +472,10 @@ class GameState:
             raise ValueError("Use set_studies_layout")
         if key == "text_size" and value not in ("s", "m", "l"):
             raise ValueError("Unknown text size")
+        if key == "ui_zoom":
+            value = int(value)
+            if value not in UI_ZOOMS:
+                raise ValueError("Unknown interface size")
         if key == "text_speed" and value not in ("slow", "normal", "fast", "instant"):
             raise ValueError("Unknown text speed")
         if key == "furigana_woven" and value not in ("hover", "always"):
@@ -436,6 +503,7 @@ class GameState:
         cid: int = 0,
         kind: str = "review",
         leech: bool = False,
+        intro: bool = False,
     ) -> dict:
         """Write one answer into the ledger; returns the delta so it can be undone.
 
@@ -445,6 +513,9 @@ class GameState:
         reviews). A numeric studies goal pays STUDIES_GOAL_BONUS once. Nothing is lost by
         stopping halfway: the day's progress is saved after every answer.
         cid 0 (tests, old callers) counts every answer as a new card for the day.
+        Respect: a frayed card answered right in a typed check. A self-grade never earns it (D74); on the
+        shelf, meeting the same frayed card on FACED_DAYS different days does, whatever the grade.
+        intro: a new word being introduced (the dossier), which is neither held nor lost.
         """
         day = self.day(day_number)
         if not day["tracked"]:
@@ -470,7 +541,17 @@ class GameState:
                 paid = day[prefix + "_tenths"] // 10
                 day[prefix + "_tenths"] -= paid * 10
         goal = studies and first and studies_goal > 0 and not day["studies_completed"] and day["studies_cards"] >= studies_goal
-        beaten = bool(leech and rating == "good" and (reading_right or studies) and cid and cid not in day["beaten_cards"])
+        beaten = bool(leech and rating == "good" and reading_right and cid and cid not in day["beaten_cards"])
+        faced_before = None
+        if leech and studies and cid and not beaten and cid not in day["beaten_cards"]:
+            faced = self.data["faced"].get(str(cid), [])
+            if day_number not in faced:
+                faced_before = list(faced)
+                if len(faced) + 1 >= FACED_DAYS:
+                    beaten = True
+                    self.data["faced"].pop(str(cid), None)
+                else:
+                    self.data["faced"][str(cid)] = faced + [day_number]
         if beaten:
             day["beaten_cards"].append(cid)
         delta = {
@@ -482,6 +563,8 @@ class GameState:
             "paid": paid,
             "track": track,
             "beaten": int(beaten),
+            "faced_before": faced_before,
+            "prev_track": self.data.get("last_track"),
             "answered": 1,
             "readings_right": int(reading_right),
             "typos_accepted": int(typo),
@@ -494,6 +577,7 @@ class GameState:
             "studies_answered": int(studies),
             ("studies" if studies else "lang") + "_again": int(rating == "again"),
             ("studies" if studies else "lang") + "_new": int(kind == "new" and first),
+            "lang_intro": int(bool(intro) and not studies and rating == "again"),
             ("studies" if studies else "lang") + "_time_ms": max(0, min(int(time_ms), 120_000)),
             "studies_crates": int(unit and studies),
             "bundles": int(unit and not studies),
@@ -519,6 +603,7 @@ class GameState:
         if self.data.get("last_day_played") != day_number:
             self.data["prev_day_played"] = self.data.get("last_day_played")
         self.data["last_day_played"] = day_number
+        self.data["last_track"] = track
         self._undo_stack.append(delta)
         del self._undo_stack[:-50]
         self.save()
@@ -547,6 +632,15 @@ class GameState:
                 day["paid_cards"].remove(cid)
         if delta.get("beaten") and delta.get("cid") in day["beaten_cards"]:
             day["beaten_cards"].remove(delta["cid"])
+        if delta.get("faced_before") is not None:
+            if delta["faced_before"]:
+                self.data["faced"][str(delta["cid"])] = delta["faced_before"]
+            else:
+                self.data["faced"].pop(str(delta["cid"]), None)
+        if delta.get("prev_track"):
+            self.data["last_track"] = delta["prev_track"]
+        if delta.get("broke_siege"):
+            self._mend_siege()
         if delta.get("studies_goal"):
             day["studies_completed"] = False
             totals["studies_sessions"] = max(0, totals.get("studies_sessions", 0) - 1)
@@ -579,6 +673,47 @@ class GameState:
         self.save()
         return STUDIES_GOAL_BONUS
 
+    def break_siege(self, day_number: int) -> int:
+        """The last word is counted. Pays SIEGE_BROKEN_BONUS once and ties the break to the last answer,
+        so taking that answer back takes the break back too. Returns the bonus paid."""
+        siege = self.data["siege"]
+        if siege["broken_day"] is not None:
+            return 0
+        siege["broken_day"] = day_number
+        self.data["phase"] = "campaign"
+        self.day(day_number)["supplies_earned"] += SIEGE_BROKEN_BONUS
+        self.data["supplies"] += SIEGE_BROKEN_BONUS
+        last = self._undo_stack[-1] if self._undo_stack else None
+        if last and last["day"] == day_number and (last["siege_kept"] or last["siege_lost"]):
+            last["supplies"] += SIEGE_BROKEN_BONUS
+            last["broke_siege"] = True
+        self.save()
+        return SIEGE_BROKEN_BONUS
+
+    def _mend_siege(self) -> None:
+        self.data["siege"]["broken_day"] = None
+        self.data["phase"] = "siege"
+        self.data["campaign"] = {"pool": None, "pool_day": None}
+
+    # the medic's chest (D76) ------------------------------------------------------
+
+    def shelf_days(self) -> int:
+        """Days with at least a crate's worth of shelf cards. Showing up is what counts, not the grades."""
+        return sum(1 for d in self.data["days"].values()
+                   if max(d.get("studies_cards", 0), 0 if d.get("tracked") else d.get("studies_answered", 0)) >= SHELF_DAY_CARDS)
+
+    def buy(self, item: str, price: int, day_number: int) -> None:
+        if item in self.data["kit"]:
+            raise ValueError("You already have that.")
+        if self.data.get("last_trade_day") == day_number:
+            raise ValueError("Dagmar trades once a day. Come back tomorrow.")
+        if price > self.data["supplies"]:
+            raise ValueError("Not enough supplies.")
+        self.data["supplies"] -= price
+        self.data["kit"][item] = day_number
+        self.data["last_trade_day"] = day_number
+        self.save()
+
     def studies_today(self, day_number: int) -> dict:
         day = self.day(day_number)
         answered = day["studies_cards"]
@@ -592,6 +727,9 @@ class GameState:
             "goal": int(self.settings.get("studies_goal", 0)),
             "goal_bonus": STUDIES_GOAL_BONUS,
             "completed": bool(day["studies_completed"]),
+            "minutes": int(day["time_ms"] // 60_000),  # any deck: the day's half hour (D67)
+            "needed": STUDY_MINUTES,
+            "worked": self._finished(day),
         }
 
     def lang_today(self, day_number: int) -> dict:
@@ -670,8 +808,9 @@ class GameState:
         share finished). After 3 or more
         missed days in a row it drops by one per day beyond the second, and the first
         finished day back counts double. Never below zero.
-        Respect: 5 for breaking the Siege, +1 for each frayed word beaten (once per card
-        per day). Never falls. Never from speed or card counts.
+        Respect: 5 for breaking the Siege, +1 for each frayed word beaten in a typed check (once
+        per card per day), +1 for a frayed shelf card met on three days. Never falls. Never from
+        speed, card counts or self-grades.
         Bond: the story's own bond variable (time with him, replies, choices).
         """
         days = sorted(int(k) for k, d in self.data["days"].items() if int(k) <= today and self._finished(d))
@@ -700,7 +839,7 @@ class GameState:
     def clarity(self, today: int, share_done: bool = False) -> dict:
         """Luke's clarity (0-100) from how regularly the player studies.
 
-        Drops 15 per missed day; a finished day's work brings it back to 92 or
+        Drops 15 per missed day; a finished day's work (D67, or the shelf's goal) brings it back to 92 or
         more, a solid partial session to 75 or more. Tier 0 = clear, 3 = worst.
         Volume does not matter, regularity does.
         """
@@ -716,7 +855,7 @@ class GameState:
         value = 100 - 15 * missed
         if last == today:
             day = self.day(today)
-            if share_done or day["contract_completed"] or day.get("studies_completed"):
+            if share_done or self._finished(day) or day.get("studies_completed"):  # a day's work on any deck (D67)
                 value = max(value, 92)
             elif day["answered"] >= 20:
                 value = max(value, 75)

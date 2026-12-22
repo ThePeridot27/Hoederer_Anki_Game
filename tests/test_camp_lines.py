@@ -12,17 +12,22 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "addon"))
 
 from anki.collection import Collection  # noqa: E402,F401  (first, avoids a circular import)
 
+from hoederer import chest  # noqa: E402
 from hoederer.lines import Lines, part_of_day  # noqa: E402
+from hoederer.seal import read_sealed  # noqa: E402
 from hoederer.state import GameState  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
-POOL = json.load(open(os.path.join(ROOT, "addon", "content", "camp_lines.json"), encoding="utf-8"))["camp"]
+LINES = os.path.join(ROOT, "addon", "content", "camp_lines.sealed")
+POOL = json.loads(read_sealed(LINES))["camp"]
 ACT1 = ["prologue", "a1_night", "a1_ledger", "a1_sentry", "a1_test", "a1_envoy", "a1_lost_hour", "a1_plan", "a1_breakout"]
 # who may be named in a Siege line only after their scene (march lines come after the whole Siege)
 MET_IN = {"Marthe": "a1_night", "Pim": "a1_night", "Hugo": "a1_night", "Benno": "a1_night", "Rolf": "a1_night",
           "Wenzel": "a1_night", "Mirka": "a1_night", "Dagmar": "a1_ledger", "Erich": "a1_test", "Mercer": "a1_envoy"}
-GONE = {"Rolf": ("before", "a1_sentry"), "Benno": ("before", "a1_breakout")}
-GONE_LEG = {"Marthe": 3, "Pim": 3, "Mirka": 5, "Wenzel": 9}
+# who leaves the story, and when, is sealed: this file is readable, so it must never say
+_GATES = json.loads(read_sealed(os.path.join(ROOT, "story", "sealed", "cast_gates.json.sealed")))
+GONE = {name: ("before", scene) for name, scene in _GATES["gone"].items()}
+GONE_LEG = {name: int(leg) for name, leg in _GATES["gone_leg"].items()}
 
 
 def ctx(**kw):
@@ -48,13 +53,13 @@ def test_nobody_is_named_before_they_are_met_or_after_they_are_gone():
         for name, scene in MET_IN.items():
             if not re.search(r"\b" + name + r"\b", text) or e.get("phase") == "march":
                 continue
-            assert e.get("after") and order[e["after"]] >= order[scene], (name, text)
+            assert e.get("after") and order[e["after"]] >= order[scene], name  # names only: a failure must not print the line
         for name, (_, scene) in GONE.items():
             if re.search(r"\b" + name + r"\b", text) and not text.startswith("The space by the door"):
-                assert e.get("before") and order[e["before"]] <= order[scene], (name, text)
+                assert e.get("before") and order[e["before"]] <= order[scene], name
         for name, leg in GONE_LEG.items():
             if re.search(r"\b" + name + r"\b", text) and e.get("phase") != "siege":
-                assert e.get("before_leg") is not None and int(e["before_leg"]) <= leg, (name, text)
+                assert e.get("before_leg") is not None and int(e["before_leg"]) <= leg, name
 
 
 def test_lines_are_short_and_the_tongue_has_translations():
@@ -72,7 +77,7 @@ def test_lines_are_short_and_the_tongue_has_translations():
 def test_pick_varies_and_avoids_repeats(tmp_path):
     state = GameState(str(tmp_path))
     lines = Lines(os.path.join(ROOT, "addon", "content", "lines_m1.json"), state,
-                  os.path.join(ROOT, "addon", "content", "camp_lines.json"))
+                  LINES)
     picks = [lines.camp(ctx(seen=set(ACT1[:5]), time="day"))["text"] for _ in range(12)]
     assert len(set(picks)) >= 10
     for when in ("back", "back_long", "done"):
@@ -83,3 +88,23 @@ def test_pick_varies_and_avoids_repeats(tmp_path):
 
 def test_parts_of_day():
     assert [part_of_day(h) for h in (2, 5, 12, 18, 23)] == ["night", "dawn", "day", "evening", "night"]
+
+
+def test_lines_about_the_chest_wait_for_the_thing_itself():
+    known = {i["id"] for i in chest.ITEMS}
+    about = [e for e in POOL if e.get("kit")]
+    assert {e["kit"] for e in about} == known  # one for each thing
+    everything = set(ACT1)
+    for e in about:
+        assert not Lines.fits(e, ctx(seen=everything))
+        assert Lines.fits(e, ctx(seen=everything, kit={e["kit"]}))
+
+
+def test_no_readable_file_says_who_leaves_the_story():
+    """The names and when they go live only in sealed files."""
+    for folder in ("tests", "tools", "addon/hoederer", "addon/content"):
+        for name in os.listdir(os.path.join(ROOT, folder)):
+            if name.endswith((".py", ".json")):
+                source = open(os.path.join(ROOT, folder, name), encoding="utf-8").read()
+                for who, leg in GONE_LEG.items():
+                    assert not re.search(r"[\"']" + who + r"[\"']\s*:\s*" + str(leg) + r"\b", source), name

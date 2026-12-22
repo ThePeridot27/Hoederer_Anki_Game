@@ -68,6 +68,27 @@ def maps(story):
     return out
 
 
+def chests():
+    """Real chest payloads (?chest=empty | some | full), so the preview can't drift from the add-on."""
+    import tempfile
+    from anki.collection import Collection  # noqa: F401  (import order)
+    from hoederer import chest
+    from hoederer.state import GameState
+    margins = chest.load_margins(os.path.join(ROOT, "addon", "story", "margins.sealed"))
+    out = {}
+    for name, days, kit, supplies in (("empty", 1, [], 35), ("some", 11, ["ribbon", "lamp", "kettle"], 214), ("full", 60, [i["id"] for i in chest.ITEMS], 640)):
+        with tempfile.TemporaryDirectory() as tmp:
+            st = GameState(tmp)
+            st.data["supplies"] = supplies
+            st.data["kit"] = {k: 1 for k in kit}
+            for d in range(days):
+                st.day(500 + d).update(studies_cards=30, studies_answered=30, answered=30, tracked=True)
+            for m in margins[: max(0, days // 3 - 1)]:
+                st.data["margins_read"].append(m["id"])
+            out[name] = chest.payload(st, 600, margins)
+    return out
+
+
 def main():
     web = "../../addon/web/"
     with open(os.path.join(ROOT, "addon", "web", "body.html"), encoding="utf-8") as f:
@@ -78,13 +99,13 @@ def main():
     story = json.loads(read_sealed(story_path)) if os.path.exists(story_path) else None
     with open(os.path.join(ROOT, "addon", "hoederer", "window.py"), encoding="utf-8") as f:
         version = re.search(r'VERSION = "([^"]+)"', f.read()).group(1)
-    data = {"cards": payloads(), "lines": lines, "story": story, "version": version, "maps": maps(story)}
+    data = {"cards": payloads(), "lines": lines, "story": story, "version": version, "maps": maps(story), "chests": chests()}
     with open(os.path.join(ROOT, "tools", "preview", "mock_data.js"), "w", encoding="utf-8") as f:
         f.write("window.MOCK_DATA = " + json.dumps(data, ensure_ascii=False) + ";\n")
     css = "".join(f'<link rel="stylesheet" href="{web}css/{n}">' for n in ("fonts.css", "game.css"))
     js = "".join(f'<script src="{p}"></script>' for p in (
         "mock_data.js", "mock_bridge.js", web + "vendor/wanakana.min.js", web + "vendor/ink.js", web + "js/bridge.js", web + "js/checker.js",
-        web + "js/sfx.js", web + "js/embers.js", web + "js/unease.js", web + "js/tiers.js", web + "js/scene.js", web + "js/map.js", web + "js/app.js"))
+        web + "js/sfx.js", web + "js/embers.js", web + "js/unease.js", web + "js/tiers.js", web + "js/scene.js", web + "js/map.js", web + "js/chest.js", web + "js/app.js"))
     html = f"<!doctype html><html><head><meta charset='utf-8'><title>Preview</title>{css}</head><body>{body}{js}" \
            "<script>window.addEventListener('load',function(){Game.boot(window.__mockBoot())});</script></body></html>"
     with open(os.path.join(ROOT, "tools", "preview", "index.html"), "w", encoding="utf-8") as f:

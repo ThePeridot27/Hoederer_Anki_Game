@@ -1,7 +1,7 @@
-/* Battle sounds (D68): synthesized, no sound files needed.
+/* The game's sounds. Most kinds are recorded takes from web/sounds (D70, D71); the recipes below make the rest in
+ * code, and stand in for any recording that can't load.
  *
- * Every sound is a small recipe rendered offline (OfflineAudioContext) into several variants
- * when the game starts. Playing one picks a variant (never the same twice in a row) and nudges
+ * Every recipe is rendered offline (OfflineAudioContext) into several variants when the game starts. Playing one picks a variant (never the same twice in a row) and nudges
  * its pitch, level and stereo position, so a long session never hears the same clash twice.
  *   hit      right answer: a blade swing into steel, flesh or a shield
  *   heavy    right answer on a streak of 5+: the same, harder, with a drum under it
@@ -25,7 +25,8 @@
   var overrides = {}; // kind -> [url]
   var ready = null;
   var amb = { kind: null, src: null, gain: null };
-  var GAIN = { hit: 0.5, heavy: 0.6, rally: 0.55, miss: 0.55, fall: 0.6, complete: 0.7, reveal: 0.5, click: 0.6,
+  var kit = {}; // things in the medic's chest that make a sound: bell, kettle
+  var GAIN = { hit: 0.5, heavy: 0.6, rally: 0.55, miss: 0.55, fall: 0.6, complete: 0.7, reveal: 0.5, click: 0.6, bell: 0.5,
     charge: 0.45, charge_big: 0.5, heal: 0.55, heal_strong: 0.55, fizzle: 0.5, crate: 0.55 };
   // recorded-only kinds; if their files can't load, the nearest code-made sound plays instead
   var FALLBACK = { charge: "rally", charge_big: "rally", heal: "reveal", heal_strong: "reveal", fizzle: "miss", crate: "complete" };
@@ -213,6 +214,12 @@
       noise(c, out, 0.02, rnd(0.28, 0.38), "bandpass", rnd(1800, 2400), rnd(4200, 5600), 3, 0.25, 0.08);
       sine(c, out, 0.3, rnd(1900, 2300), null, 0.5, 0.04); sine(c, out, 0.3, rnd(5100, 5600), null, 0.3, 0.02);
     } },
+    // the brass bell from the medic's chest: small, struck once, on the fifth of the old crate sound's key
+    bell: { n: 2, dur: 2.4, wet: 0.22, make: function (c, out) {
+      var f0 = 1174.7 * rnd(0.998, 1.002);
+      [[1, 1.5, 0.16], [2.01, 0.9, 0.07], [2.98, 0.55, 0.045], [4.2, 0.3, 0.025]].forEach(function (p) { sine(c, out, 0.01, f0 * p[0], null, p[1], p[2]); });
+      noise(c, out, 0.008, 0.012, "highpass", 5200, null, 0.7, 0.08, 0.001);
+    } },
     click: { n: 3, dur: 0.2, wet: 0.05, make: function (c, out) {
       noise(c, out, 0.005, 0.03, "bandpass", rnd(1600, 2200), null, 6, 0.6, 0.001);
       sine(c, out, 0.005, rnd(700, 900), 500, 0.04, 0.2);
@@ -226,7 +233,7 @@
     return c.startRendering();
   }
 
-  function renderAmbience(kind) {
+  function renderAmbience(kind, withKettle) {
     var dur = 16, c = new OfflineAudioContext(2, SR * dur, SR), out = bus(c, 0.5);
     // wind: low noise breathing slowly
     var s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
@@ -246,6 +253,11 @@
       // a fire: crackles and a low rumble
       sine(c, out, 0, 55, null, dur, 0.02);
       for (var k = 0.1; k < dur - 0.2; k += rnd(0.04, 0.35)) noise(c, out, k, rnd(0.004, 0.015), "bandpass", rnd(1800, 5200), null, 3, rnd(0.05, 0.2), 0.001);
+      if (withKettle) {
+        // a kettle at the simmer: small bubbles low down, and the lid ticking now and then
+        for (var b = 0.2; b < dur - 0.3; b += rnd(0.05, 0.16)) sine(c, out, b, rnd(210, 420), rnd(480, 760), rnd(0.02, 0.05), rnd(0.006, 0.02));
+        for (var l = rnd(1, 2.5); l < dur - 0.5; l += rnd(1.6, 4)) for (var n = 0; n < 2 + Math.floor(rnd(0, 3)); n++) noise(c, out, l + n * rnd(0.05, 0.09), 0.014, "bandpass", rnd(2600, 3400), null, 9, rnd(0.03, 0.07), 0.001);
+      }
     }
     return c.startRendering();
   }
@@ -279,7 +291,7 @@
     });
     ["battle", "tent"].forEach(function (k) {
       var urls = overrides["ambience_" + k] || [];
-      jobs.push((urls.length ? decodeUrl(urls[0]) : renderAmbience(k)).then(function (b) { bank["ambience_" + k] = [b]; }, function () {}));
+      jobs.push((urls.length ? decodeUrl(urls[0]) : renderAmbience(k, kit.kettle)).then(function (b) { bank["ambience_" + k] = [b]; }, function () {}));
     });
     ready = Promise.all(jobs);
     return ready;
@@ -332,6 +344,17 @@
       if (amb.gain && ctx) amb.gain.gain.setTargetAtTime(0.32 * volume, ctx.currentTime, 0.3);
     },
     setAmbienceOn: function (on) { ambienceOn = !!on; if (!ambienceOn) setAmbience(null); },
+    /** What the medic's chest holds. The kettle joins the fire the next time it is heard. */
+    setKit: function (owned) {
+      var kettle = !!(owned && owned.kettle), changed = kettle !== !!kit.kettle;
+      kit = { bell: !!(owned && owned.bell), kettle: kettle };
+      if (changed && ready && !(overrides.ambience_tent || []).length) {
+        ready.then(function () { return renderAmbience("tent", kettle); }).then(function (b) {
+          bank.ambience_tent = [b];
+          if (amb.kind === "tent") { setAmbience(null); setAmbience("tent"); }
+        }, function () {});
+      }
+    },
     setOverrides: function (map) { overrides = map || {}; ready = null; bank = {}; },
     prepare: prepare,
     play: play,
@@ -357,7 +380,8 @@
       play("heal", { take: melody, steady: true });
     },
     fizzle: function () { play("fizzle"); },
-    crate: function () { play("crate"); play("complete", { delay: 0.55 }); },
+    crate: function () { if (kit.bell) play("bell", { steady: true, gain: 0.8 }); play("crate", { delay: kit.bell ? 0.28 : 0 }); play("complete", { delay: kit.bell ? 0.83 : 0.55 }); },
+    bell: function () { play("bell", { steady: true }); },
     fall: function () { play("fall"); },
     reveal: function () { play("reveal"); },
     click: function () { play("click"); },

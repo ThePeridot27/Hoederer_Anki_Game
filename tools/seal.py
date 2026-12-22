@@ -1,7 +1,8 @@
 """Open or close the sealed story sources.
 
-    python tools/seal.py open    # story/sealed/*.sealed -> .story_work/ (plain text, git-ignored)
-    python tools/seal.py close   # .story_work/* -> story/sealed/*.sealed
+    python tools/seal.py open    # sealed files -> .story_work/ (plain text, git-ignored)
+    python tools/seal.py open --all   # the archived review reports too (278,000 characters: rarely worth reading)
+    python tools/seal.py close   # .story_work/* -> their sealed files
     python tools/seal.py status  # which files differ
 
 Only Claude works in .story_work/. The player never needs to run this.
@@ -19,13 +20,23 @@ from hoederer.seal import read_sealed, write_sealed  # noqa: E402
 
 SEALED = os.path.join(ROOT, "story", "sealed")
 WORK = os.path.join(ROOT, ".story_work")
-EXTS = (".md", ".ink")
+EXTS = (".md", ".ink", ".json")
+ARCHIVE = {"review_reports.md"}  # decided long ago; review_log.md keeps the decisions
+# story text the game reads directly: one sealed copy, inside the add-on
+SHIPPED = {
+    "camp_lines.json": os.path.join(ROOT, "addon", "content", "camp_lines.sealed"),
+    "margins.json": os.path.join(ROOT, "addon", "story", "margins.sealed"),
+}
+
+
+def target_of(name: str) -> str:
+    return SHIPPED.get(name, os.path.join(SEALED, name + ".sealed"))
 
 
 def sealed_files() -> list[str]:
-    if not os.path.isdir(SEALED):
-        return []
-    return sorted(f for f in os.listdir(SEALED) if f.endswith(".sealed"))
+    """Plain names of everything that is sealed."""
+    names = [f[: -len(".sealed")] for f in os.listdir(SEALED) if f.endswith(".sealed")] if os.path.isdir(SEALED) else []
+    return sorted(names + [n for n, path in SHIPPED.items() if os.path.exists(path)])
 
 
 def work_files() -> list[str]:
@@ -37,10 +48,11 @@ def work_files() -> list[str]:
 def open_all() -> None:
     os.makedirs(WORK, exist_ok=True)
     for name in sealed_files():
-        plain = name[: -len(".sealed")]
-        with open(os.path.join(WORK, plain), "w", encoding="utf-8", newline="\n") as f:
-            f.write(read_sealed(os.path.join(SEALED, name)))
-        print("opened", plain)
+        if name in ARCHIVE and "--all" not in sys.argv:
+            continue
+        with open(os.path.join(WORK, name), "w", encoding="utf-8", newline="\n") as f:
+            f.write(read_sealed(target_of(name)))
+        print("opened", name)
 
 
 def close_all() -> None:
@@ -48,7 +60,7 @@ def close_all() -> None:
     for name in work_files():
         with open(os.path.join(WORK, name), encoding="utf-8") as f:
             text = f.read()
-        target = os.path.join(SEALED, name + ".sealed")
+        target = target_of(name)
         if os.path.exists(target) and read_sealed(target) == text:
             continue
         write_sealed(target, text)
@@ -57,7 +69,7 @@ def close_all() -> None:
 
 def status() -> None:
     for name in work_files():
-        target = os.path.join(SEALED, name + ".sealed")
+        target = target_of(name)
         with open(os.path.join(WORK, name), encoding="utf-8") as f:
             text = f.read()
         if not os.path.exists(target):

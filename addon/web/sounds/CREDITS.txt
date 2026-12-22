@@ -22,4 +22,4 @@ CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/):
   https://opengameart.org/content/damage-sounds-male-audio-pack
   The files that contain these grunts (miss_*, fall_*, fizzle_*) are shared under CC BY-SA 4.0, credited to
   VoiceBosch, with the changes made here: trimmed, filtered, layered with other sounds, pitch and loudness changed.
-  Every other file here is CC0.
+  Every other file here is CC0, except charge_* (see the Pixabay recording above).

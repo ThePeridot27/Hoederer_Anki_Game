@@ -144,8 +144,16 @@ def tag_tiers(name: str, text: str, deck: dict[str, str], core: set[str]) -> tup
     return "\n".join(out_lines), errors, outside_all
 
 
+def story_order(name: str) -> tuple[int, int, str]:
+    """Act I, the chapters by number (10 after 9, not after 1), then the finale and what follows it."""
+    chapter = re.match(r"ch(\d+)", name)
+    if chapter:
+        return (1, int(chapter.group(1)), name)
+    return (0 if name.startswith("act") else 2, 0, name)
+
+
 def sources() -> list[tuple[str, str]]:
-    names = sorted(n for n in os.listdir(SEALED) if n.endswith(".ink.sealed"))
+    names = sorted((n for n in os.listdir(SEALED) if n.endswith(".ink.sealed")), key=story_order)
     return [(n[: -len(".sealed")], read_sealed(os.path.join(SEALED, n))) for n in names]
 
 

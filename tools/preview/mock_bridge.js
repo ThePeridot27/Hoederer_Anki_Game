@@ -1,5 +1,8 @@
 /* Mock of the Python bridge, for previewing the UI in a plain browser.
- * ?state=unstarted (default) | siege | campaign | capped  ·  &new=1 makes contract cards new */
+ * ?state=unstarted (default) | siege | campaign | capped  ·  &new=1 makes contract cards new
+ * &first=studies puts the shelf in front  ·  &chest=empty | some | full  ·  &hasty=8 shows the held-key notice
+ * &fail=1 makes the first answer fail the way a Python error does (Anki has graded, the page hears an error)
+ * tests/test_bridge.py checks that every command and camp field here also exists in the add-on. */
 (function () {
   var params = new URLSearchParams(location.search);
   var mode = params.get("state") || "unstarted";
@@ -13,6 +16,9 @@
   var idx = 0;
   var ST = D.story;
   var seenParam = (params.get("seen") || "").split(",").filter(Boolean);
+  var CHEST = (D.chests || {})[params.get("chest") || "some"];
+  var fails = params.get("fail") === "1" ? 1 : 0;
+  function failOnce() { if (!fails) return null; fails--; return { error: "Something went wrong (PermissionError). Details saved to error.log." }; }
   var SP = { seen: {}, vars: {}, met: (params.get("met") || "hoederer,ilse").split(","), due: params.get("due") || "" };
   seenParam.forEach(function (id) { SP.seen[id] = 1; });
   var PORTRAITS = {};
@@ -38,18 +44,13 @@
   };
   if (mode === "siege" || mode === "capped") { S.siege.initial = 1323; S.siege.kept = 61; S.siege.lost = 89; S.siege.remaining = 1173; S.siege.days_left = 8; }
   function pick(key) { var l = D.lines[key] || [""]; return l[0]; }
-  function ledger() {
-    var out = [];
-    for (var d = 0; d < 14; d++) out.push({ day: 600 - 13 + d, answered: mode === "unstarted" ? 0 : [0, 0, 40, 85, 120, 0, 0, 30, 150, 150, 142, 150, 98, 150][d] });
-    return out;
-  }
   function hist(seed, scale, newShare) {
     var out = [], names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], months = ["Nov", "Dec"];
     for (var ago = 29; ago >= 0; ago--) {
       seed = (seed * 9301 + 49297) % 233280; var r = seed / 233280, n = mode === "unstarted" ? 0 : (r < 0.15 ? 0 : Math.round(scale * (0.35 + r)));
       var dt = new Date(2026, 11, 14 - ago);
       out.push({ ago: ago, label: names[dt.getDay()] + " " + dt.getDate() + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][dt.getMonth()],
-        answers: n, new: Math.round(n * newShare), lost: ago > 25 ? null : Math.round(n * (0.1 + 0.15 * r)), minutes: Math.round(n * 0.25), estimated: ago > 25 });
+        answers: n, new: Math.round(n * newShare), intro: 0, done: n > 90, lost: ago > 25 ? null : Math.round(n * (0.1 + 0.15 * r)), minutes: Math.round(n * 0.25), estimated: ago > 25 });
     }
     return out;
   }
@@ -65,13 +66,13 @@
   function camp() {
     var phase = mode === "campaign" ? "campaign" : "siege";
     return {
-      phase: phase, deck: S.settings.deck, decks: ["Default", "KANJI::Core 2000 kanji vocab", "KANJI::Reading vocab"], today: 600,
-      day_ledger: mode === "unstarted" ? { answered: 0, readings_right: 0, time_ms: 0, supplies_earned: 0 }
-        : { answered: 172, readings_right: 71, time_ms: 1980000, supplies_earned: 160, studies_answered: 22 },
-      totals: {}, supplies: S.supplies, siege: S.siege, siege_intro: D.lines.siege_intro,
+      phase: phase, deck: S.settings.deck, decks: ["Default", "KANJI::Core 2000 kanji vocab", "KANJI::Reading vocab"], 
+      supplies: S.supplies, siege: S.siege, siege_intro: D.lines.siege_intro,
       counts: { new: 20, learning: 6, review: 143 }, settings: S.settings,
       line: mode === "unstarted" ? "" : mode === "capped" ? pick("siege_capped") : mode === "campaign" ? "Your watch. 169 words today, 20 of them new. Start." : "Wall's still standing. Get to work.",
-      portrait: params.get("portrait") ? "test_portrait.png" : null, ledger: ledger(), history: { kanji: stats(hist(11, 150, 0.12)), studies: stats(hist(5, 240, 0.08)) },
+      line_kind: "speech", line_tr: "", past_siege: false,
+      study_today: { minutes: 12, needed: 30, done: false },
+      first: params.get("first") || "language", chest: CHEST, hasty: Number(params.get("hasty") || 0), history: { kanji: stats(hist(11, 150, 0.12)), studies: stats(hist(5, 240, 0.08)) },
       clarity: { value: 100, tier: Number(params.get("clarity") || 0), missed: 0 },
       studies: studiesInfo(),
       portraits: PORTRAITS, player: PLAYER, stage: 1, story: storyPayload(),
@@ -122,13 +123,22 @@
   ];
   var STUD = { answered: Number(params.get("sanswered") || 15), crates: 1, goal: 0, completed: false };
   var LIM = { new_today: null, review_today: null, new_usual: 9999, review_usual: 9999, preset: "Psiho izpit" };
-  function today() { return { answered: STUD.answered, crates: Math.floor(STUD.answered / 10), to_next_crate: 10 - STUD.answered % 10, crate_size: 10, crate_pay: 10, goal: Number(S.settings.studies_goal || 0), goal_bonus: 10, completed: STUD.completed }; }
+  function today() { return { minutes: 12 + sidx, needed: 30, worked: false, crate_pay_review: 5, answered: STUD.answered, crates: Math.floor(STUD.answered / 10), to_next_crate: 10 - STUD.answered % 10, crate_size: 10, crate_pay: 10, goal: Number(S.settings.studies_goal || 0), goal_bonus: 10, completed: STUD.completed }; }
   function studiesInfo() {
     return params.get("studies") === "0" ? { deck: null, counts: null } :
       { deck: "Psihologija", counts: { new: LIM.new_today != null ? Math.min(252, LIM.new_today) : 252, learning: 3, review: 20 }, today: today(), limits: LIM, commit: S.settings.studies_commit || "think" };
   }
+  var LANG = { cards: 57, tenths: 0 };
+  function pay() { // what every kanji answer gets back from the add-on
+    LANG.cards++;
+    var paid = LANG.cards % 10 === 0 ? 2 : 0;
+    S.supplies += paid;
+    return { leech: false, reset: false, paid: paid, bundle: !!paid, lang_today: Object.assign(camp().lang_today, { cards: LANG.cards, to_next_bundle: 10 - LANG.cards % 10 }) };
+  }
+  function dayLedger() { return { answered: 172, supplies_earned: 48, bundles: 5, siege_kept: S.siege.kept, siege_lost: S.siege.lost }; }
   var sidx = 0, studiesDone = 0;
   window.__mockBoot = function () { return Object.assign({ version: params.get("pyversion") || D.version || "preview" }, camp()); };
+  function G_MODE() { return window.Game && Game._state.mode; }
   window.__mockBridge = function (cmd, a) {
     switch (cmd) {
       case "camp": return camp();
@@ -137,22 +147,23 @@
       case "contract.next":
         if (idx >= cards.length || (cmd === "siege.next" && S.siege.today >= 6)) {
           return cmd === "siege.next"
-            ? { done: true, broken: false, status: S.siege, line: pick("siege_debrief_mostly_lost") }
-            : { done: true, counts: { new: 0, learning: 0, review: 0 }, later: 3, line: pick("contract_debrief") };
+            ? { done: true, broken: false, status: S.siege, line: pick("siege_debrief_mostly_lost"), watch_bonus: 10, day_ledger: dayLedger() }
+            : { done: true, counts: { new: 0, learning: 0, review: 0 }, later: 3, line: pick("contract_debrief"), watch_bonus: 10, day_ledger: dayLedger() };
         }
         var c = cards[idx]; c.mode = cmd.split(".")[0];
         return { done: false, card: c, status: S.siege, counts: { new: 20 - Math.min(idx, 20), learning: 6, review: 143 - idx } };
       case "siege.answer":
         idx++; S.siege.today++; S.siege.remaining--; if (a.outcome === "keep") S.siege.kept++; else S.siege.lost++;
-        return { leech: false, reset: a.outcome === "lost" };
-      case "contract.answer": idx++; return { leech: false };
+        return failOnce() || Object.assign(pay(), { reset: a.outcome === "lost" });
+      case "contract.answer": idx++; return failOnce() || pay();
       case "studies.next":
         if (sidx >= studyCards.length) { var n = studiesDone; studiesDone = 0; return { done: true, counts: { new: 0, learning: 0, review: 0 }, later: 0, bonus: n ? 10 : 0, cards: n, today: today(), line: n ? "Good. Put the books back where you found them." : "Nothing left on the shelf for today." }; }
         return { done: false, card: studyCards[sidx], counts: { new: 252, learning: 3, review: 20 - sidx }, today: today() };
       case "studies.answer":
         sidx++; studiesDone++; STUD.answered++;
         var paid = STUD.answered % 10 === 0 ? 10 : 0;
-        return { leech: false, paid: paid, crate: !!paid, goal: false, today: today() };
+        return failOnce() || { leech: false, reset: false, paid: paid, crate: !!paid, goal: false, today: today() };
+      case "studies.rebuild": return { studies: studiesInfo(), count: 40 };
       case "studies.plan":
         if (a.goal != null) S.settings.studies_goal = a.goal;
         if (a.commit) S.settings.studies_commit = a.commit;
@@ -163,9 +174,24 @@
         var cur = studyCards[sidx];
         cur.prompt_parts.forEach(function (p) { if (p.field === a.field) { if (a.role === "auto") { p.auto = true; } else { p.role = a.role; p.auto = false; } } });
         return { card: cur };
-      case "undo": idx = Math.max(0, idx - 1); return { undone: "Answer Card", refund: 0, today: today() };
+      case "undo":
+        if (sidx && G_MODE() === "studies") { sidx--; STUD.answered--; } else { idx = Math.max(0, idx - 1); S.siege.today = Math.max(0, S.siege.today - 1); }
+        return { undone: "Answer Card", refund: 0, today: today() };
       case "settings.set": S.settings[a.key] = a.value; return { settings: S.settings };
-      case "fell_back": return { line: pick("fell_back"), today: today() };
+      case "fell_back": return { line: pick("fell_back"), today: today(), day_ledger: dayLedger(), status: S.siege };
+      case "card.bury": case "card.suspend": idx++; return { ok: true };
+      case "card.edit": case "open_portraits": case "open_sounds": case "quit": case "hasty": return { ok: true };
+      case "save.export": return { path: "C:/Users/you/a_spared_life_save.json" };
+      case "save.import": return { camp: camp() };
+      case "chest.trade":
+        var it = CHEST.items.filter(function (i) { return i.id === a.item; })[0];
+        if (CHEST.traded_today) return { error: "Dagmar trades once a day. Come back tomorrow." };
+        it.owned = true; CHEST.traded_today = true; S.supplies -= it.price;
+        CHEST.items.forEach(function (i) { i.afford = i.price <= S.supplies; });
+        return { chest: CHEST, supplies: S.supplies };
+      case "chest.read":
+        CHEST.notes.forEach(function (n) { if (n.id === a.id && !n.read) { n.read = true; CHEST.unread--; } });
+        return { chest: CHEST };
       case "card.flag": return { flag: 1 };
       case "card.refresh": return { card: cards[idx] };
       case "story.unlock": mapName = "ready"; S.supplies -= 30; return { story: storyPayload(), supplies: S.supplies };
@@ -179,7 +205,7 @@
       case "portrait.frame": var fr = a.frame || { zoom: 1, x: 50, y: 15, backdrop: "dark" }; if (PORTRAITS[a.slot]) PORTRAITS[a.slot].frame = fr; return { frame: fr };
       case "player.set": PLAYER = { name: a.name, name_jp: a.name_jp }; return { player: PLAYER };
       case "log": (window.__logged = window.__logged || []).push(a); return { ok: true };
-      default: return { ok: true };
+      default: return { error: "The preview doesn't know the command " + cmd };
     }
   };
 })();

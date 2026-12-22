@@ -1,15 +1,19 @@
-/* A Spared Life — game screens and flow (M1: camp, Siege, contracts, debrief). */
+/* A Spared Life — game screens and flow: camp, Siege, watch, shelf, summaries, settings, map, Customize.
+ * Keys: a held key never answers (onKey ignores repeats), and long cards scroll from the keyboard (D73). */
 (function () {
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.13.0"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.14.0"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
   function fmt(n) { return Number(n || 0).toLocaleString("en-US"); }
   function pct(a, b) { return b ? Math.round((100 * a) / b) + "%" : "—"; }
-  function mins(ms) { var m = Math.round((ms || 0) / 60000); return m < 1 && ms > 0 ? "<1 min" : m + " min"; }
+  function mins(ms) {
+    var m = Math.round((ms || 0) / 60000);
+    return m < 1 && ms > 0 ? "<1 min" : m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
+  }
   function kbd(k) { return '<span class="kbd">' + esc(k) + "</span>"; }
   function btn(label, key, cls, action) {
     return '<button class="btn ' + (cls || "") + '" data-action="' + action + '">' + (key ? kbd(key) : "") + "<span>" + esc(label) + "</span></button>";
@@ -28,6 +32,8 @@
   function setSupplies() { $("#supplies").textContent = fmt(G.supplies); }
   function setMomentum() {
     $("#momentum").textContent = G.momentum;
+    // momentum counts checked answers in a row, so it shows only where answers are checked
+    $("#momentumBox").hidden = !G.mode || (G.mode === "studies" && (G.settings.studies_commit || "think") === "think");
     $("#momentumBox").classList.toggle("hot", G.momentum >= 5);
     if (window.Embers) Embers.setIntensity(G.momentum);
   }
@@ -136,12 +142,14 @@
     document.addEventListener("keydown", onKey, true);
     document.addEventListener("click", onClick);
     window.addEventListener("focus", function () { if (G.pendingRefresh) refreshCard(); });
+    window.addEventListener("resize", showMore);
     $("#overlay").addEventListener("change", onSettingChange);
     $("#overlay").addEventListener("input", function (e) {
       var key = e.target.dataset.setting;
       if (key === "siege_daily_cap") $("#capVal").textContent = e.target.value;
       if (e.target.dataset.cz === "zoom") czZoom(Number(e.target.value), false);
     });
+    $("#screen").addEventListener("scroll", showMore, { passive: true });
     $("#overlay").addEventListener("pointerdown", czDragStart);
     $("#overlay").addEventListener("wheel", czWheel, { passive: false });
     renderCamp(G.restart);
@@ -153,6 +161,18 @@
     G.settings = data.settings || {};
     G.supplies = data.supplies || 0;
     setSupplies();
+    applyKit();
+  }
+
+  // what is in the medic's chest shows and sounds at the shelf
+  function owns(id) { return !!(G.kit && G.kit[id]); }
+  function applyKit() {
+    G.kit = {};
+    ((G.camp.chest || {}).items || []).forEach(function (i) {
+      if (i.owned) G.kit[i.id] = 1;
+      document.body.classList.toggle("kit-" + i.id, !!i.owned);
+    });
+    try { if (window.Sfx) Sfx.setKit(G.kit); } catch (e) { /* audio is optional */ }
   }
 
   function reloadCamp() {
@@ -228,7 +248,7 @@
       if (blot) out += '<circle cx="' + f(x0) + '" cy="' + f(y0) + '" r="' + f(a * r(0.9, 1.4)) + '" fill="' + col + '" fill-opacity="' + f(op * 0.85) + '"/>';
       return out;
     }
-    var rules = "", grid = "", labels = "", bars = "", hits = "", xl = "", nums = "", bestAgo = -1, bestN = 0;
+    var rules = "", grid = "", labels = "", bars = "", hits = "", xl = "", nums = "", seals = "", bestAgo = -1, bestN = 0;
     days.forEach(function (d) { if (d.answers > bestN && d.ago !== 0) { bestN = d.answers; bestAgo = d.ago; } });
     for (var ry = T - 10; ry < H - 6; ry += 11) rules += "M6 " + f(ry) + " H" + (W - 6) + " ";
     [0, 0.5, 1].forEach(function (fr) {
@@ -259,9 +279,10 @@
         bars += quill(x1 + r(-0.3, 0.3), yt + r(-0.2, 0.5), x1 + r(-0.4, 0.4), base - r(0.2, 1.2), r(0.7, 1.0) * k, r(0.5, 0.78), col);
         if (today || d.ago === bestAgo) nums += '<text class="ic-n' + (today ? " today" : "") + '" x="' + f(cx) + '" y="' + f(yt - 4) + '">' + fmt(d.answers) + "</text>";
       }
+      if (d.done && owns("wax")) seals += '<circle cx="' + f(cx + r(-0.3, 0.3)) + '" cy="' + f(base + 6.6) + '" r="' + f(Math.min(3.1, slot * 0.36)) + '" fill="#a02a1c"/><circle cx="' + f(cx) + '" cy="' + f(base + 6.6) + '" r="' + f(Math.min(1.7, slot * 0.2)) + '" fill="none" stroke="#5e1a10" stroke-width=".5"/>';
       var tip = d.label + ": " + (d.answers ? fmt(d.answers) + " " + what +
-        (d.lost == null ? " (held and lost not recorded that day)" : " · " + fmt(d.answers - d.lost) + " held, " + fmt(d.lost) + " lost") +
-        (d.new ? " · " + fmt(d.new) + " new" : "") + " · " + (d.estimated ? "about " : "") + mins(d.minutes * 60000) : "nothing");
+        (d.lost == null ? " (held and lost not recorded that day)" : " · " + fmt(d.answers - (d.intro || 0) - d.lost) + " held, " + fmt(d.lost) + " lost") +
+        (d.new ? " · " + fmt(d.new) + " new" : "") + " · " + (d.estimated ? "about " : "") + mins(d.minutes * 60000) + (d.done && owns("wax") ? " · a day's work, sealed" : "") : "nothing");
       hits += '<rect class="ic-hit" x="' + f(cx - slot / 2) + '" y="' + T + '" width="' + f(slot) + '" height="' + ph + '"><title>' + esc(tip) + "</title></rect>";
       if (d.ago % 7 === 0) xl += '<text class="ic-x' + (today ? " today" : "") + '" x="' + f(cx) + '" y="' + (H - 11) + '">' +
         esc(today ? "today" : d.label.replace(/^\S+ /, "")) + "</text>";
@@ -290,28 +311,25 @@
       '<radialGradient id="' + id + 's"><stop offset="0" stop-color="#8a6a3c" stop-opacity=".14"/><stop offset="1" stop-color="#8a6a3c" stop-opacity="0"/></radialGradient>' +
       '<radialGradient id="' + id + 'v" cx="50%" cy="50%" r="75%"><stop offset=".6" stop-color="#3a2410" stop-opacity="0"/><stop offset="1" stop-color="#3a2410" stop-opacity=".35"/></radialGradient>' +
       "</defs>" + paper +
-      '<g filter="url(#' + id + 'r)">' + grid + bars + avgLine + baseLine + "</g>" + labels + nums + xl + hits +
+      '<g filter="url(#' + id + 'r)">' + grid + bars + avgLine + baseLine + seals + "</g>" + labels + nums + xl + hits +
       (any ? "" : '<text class="ic-empty" x="' + (L + pw / 2) + '" y="' + f(T + ph / 2 + 4) + '">nothing written yet</text>') + "</svg>";
   }
 
-  function mins(ms) {
-    var m = Math.round((ms || 0) / 60000);
-    return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
-  }
   // The ledger (kanji) and the casebook (medic's shelf) share one layout. Figures are frozen when you answer (D72).
   function trackPanel(cls, eyebrow, title, deck, st, id, what) {
     if (!st) return "";
     var t = st.today || {}, w = st.week || {}, best = st.best;
-    var held = t.answers && t.lost != null ? Math.round(100 * (t.answers - t.lost) / t.answers) + "%" : "—";
+    var tested = (t.answers || 0) - (t.intro || 0); // a word met for the first time is neither held nor lost
+    var held = tested && t.lost != null ? Math.round(100 * (tested - t.lost) / tested) + "%" : "—";
     return '<section class="panel ledger ' + cls + '"><div class="panel-h"><div><div class="eyebrow">' + esc(eyebrow) + '</div><h2 class="panel-title">' + esc(title) + "</h2></div>" +
       '<div class="eyebrow">' + esc(deck || "") + "</div></div>" +
       '<div class="body"><div class="ledger-grid">' +
       metric("Today", fmt(t.answers || 0), fmt(t.answers || 0) === "1" ? what.replace(/s$/, "") : what, (t.new ? fmt(t.new) + " new · " : "") + mins((t.minutes || 0) * 60000)) +
-      metric("Held today", held, t.answers && t.lost != null ? fmt(t.answers - t.lost) + " held · " + fmt(t.lost) + " lost" : "nothing yet") +
+      metric("Held today", held, "", tested && t.lost != null ? fmt(tested - t.lost) + " held · " + fmt(t.lost) + " lost" : "nothing yet") +
       metric("This week", fmt(w.answers || 0), what, w.days + " of 7 days · " + mins((w.minutes || 0) * 60000)) +
       metric("Streak", st.streak + (st.streak === 1 ? " day" : " days"), "", best ? "best: " + fmt(best.answers) + ", " + best.label : "no days yet") +
       "</div>" + inkChart(st.series, id, what) +
-      '<div class="spark-caption"><span><span class="ic-key"></span> held <span class="ic-key lost"></span> lost · last 30 days, hover a day</span>' +
+      '<div class="spark-caption"><span><span class="ic-key"></span> held <span class="ic-key lost"></span> lost' + (owns("wax") ? ' <span class="ic-key seal"></span> a day\'s work' : "") + ' · last 30 days, hover a day</span>' +
       "<span>" + fmt(st.total || 0) + " " + what + " in the camp so far" + (w.held_pct != null ? " · this week " + w.held_pct + "% held" : "") + "</span></div></div></section>";
   }
   function ledgerPanel() {
@@ -371,6 +389,47 @@
       '<div class="row">' + (total ? btn("Take the watch", "Enter", "primary", "contract-start") : btn("Nothing due", "", "ghost", "noop")) + "</div></div></section>";
   }
 
+  // The deck that isn't in front today: one line and its button, so both fit on a small screen.
+  function slimSiege() {
+    var s = G.camp.siege, past = !!G.camp.past_siege, open = !s.started || s.today < s.cap;
+    return slim(past ? "Luke's ledger" : "Phase 1", past ? "The unfinished count" : "The Siege",
+      "<b>" + fmt(s.remaining) + "</b> words unaccounted for" + (s.started ? " · today " + fmt(s.today) + " / " + fmt(s.cap) : ""),
+      open ? btn(!s.started ? "Begin" : past ? "Count" : "Hold the line", "1", "", s.started ? "siege-start" : "siege-intro") : '<span class="slim-done">Done for today</span>');
+  }
+  function slimContract() {
+    var k = G.camp.counts || {}, total = (k.new || 0) + (k.learning || 0) + (k.review || 0);
+    return slim("The campaign", "Your watch", "<b>" + fmt(total) + "</b> words · " + fmt(k.new || 0) + " new",
+      total ? btn("Take the watch", "1", "", "contract-start") : '<span class="slim-done">Nothing due</span>');
+  }
+  function slimStudies() {
+    var st = G.camp.studies || {}, t = st.today || {}, total = studiesTotal();
+    if (!st.deck) return slim("Studies", "The medic's shelf", "Choose a deck for your studies: psychology, or any other subject.", btn("Choose a deck", "", "", "open-settings"));
+    return slim("Studies · " + st.deck, "The medic's shelf", "<b>" + fmt(total) + "</b> cards on the shelf · today " + fmt(t.answered || 0),
+      total ? btn(t.answered ? "Back to the books" : "Open the books", "2", "", "studies-start") : '<span class="slim-done">Shelf clear</span>');
+  }
+  function slim(eyebrow, title, line, action) {
+    return '<section class="panel slim"><div><div class="eyebrow">' + esc(eyebrow) + '</div><h2 class="panel-title">' + esc(title) + '</h2><div class="slim-line">' + line + "</div></div><div>" + action + "</div></section>";
+  }
+
+  // Which deck is in front: the one studied last, unless there is nothing left to do there today.
+  function lead() {
+    var c = G.camp, siege = c.phase === "siege", k = c.counts || {}, st = c.studies || {};
+    var langOpen = siege ? !c.siege.started || c.siege.today < c.siege.cap : (k.new || 0) + (k.learning || 0) + (k.review || 0) > 0;
+    if (!st.deck) return "language";
+    if (c.first === "studies") return studiesTotal() || !langOpen ? "studies" : "language";
+    return langOpen || !studiesTotal() ? "language" : "studies";
+  }
+
+  // Before v0.14 a held key could grade card after card. Asked about once, never acted on without the player.
+  function hastyNotice() {
+    var n = G.camp.hasty || 0;
+    if (!n) return "";
+    return '<section class="panel notice"><h2 class="panel-title">' + fmt(n) + " card" + (n === 1 ? "" : "s") + " to look at</h2>" +
+      "<p>Until now, holding Space or Enter could grade cards you never read. That's fixed. " + (n === 1 ? "This one was" : "These were") +
+      " graded Good less than half a second after appearing, so you may want to set " + (n === 1 ? "it" : "them") + " to be shown again.</p>" +
+      '<div class="row">' + btn("Show in Anki", "", "", "hasty-show") + btn("Leave them", "", "ghost", "hasty-leave") + "</div></section>";
+  }
+
   function studiesPanel() {
     var st = G.camp.studies || {};
     if (!st.deck) {
@@ -386,17 +445,18 @@
     var pct = t.goal ? Math.min(100, Math.round((t.answered / t.goal) * 100)) : (t.answered + total ? Math.round((t.answered / (t.answered + total)) * 100) : 0);
     var limitsText = lim.filtered ? "Filtered deck: shows what its search gathered" : (lim.new_today != null ? "<b>" + fmt(lim.new_today) + "</b> new today" : fmt(lim.new_usual) + " new a day") + " · " +
       (lim.review_today != null ? "<b>" + fmt(lim.review_today) + "</b> reviews today" : fmt(lim.review_usual) + " reviews a day");
+    var day = t.worked ? '<b class="good">a day\'s work done</b>' : "<b>" + fmt(t.minutes || 0) + "</b> of " + (t.needed || 30) + " min today";
     var styles = { think: "Reveal, no typing", short: "Type short answers", type: "Write everything" };
-    return '<section class="panel order medic"><div class="panel-h"><div><div class="eyebrow">Studies</div><h2 class="panel-title">The medic\'s shelf</h2></div>' +
+    return '<section class="panel order medic">' + (owns("herbs") ? Chest.garland() : "") + '<div class="panel-h"><div><div class="eyebrow">Studies</div><h2 class="panel-title">The medic\'s shelf</h2></div>' +
       '<div class="eyebrow">' + esc(st.deck) + "</div></div>" +
       '<div class="body"><div class="big-number">' + fmt(total) + "<small>cards on the shelf</small></div>" +
       '<div class="chips"><span class="chip new"><b>' + fmt(k.new) + '</b>New</span><span class="chip learn"><b>' + fmt(k.learning) +
       '</b>Unsteady</span><span class="chip review"><b>' + fmt(k.review) + "</b>Held</span></div>" +
       '<div class="medic-today"><div class="mt-bar"><span style="width:' + pct + '%"></span></div>' +
       '<div class="mt-line"><span>Today <b>' + fmt(t.answered) + "</b> answered" + (t.crates ? " · " + t.crates + " crate" + (t.crates === 1 ? "" : "s") : "") +
-      (t.completed ? ' · <b class="good">goal reached</b>' : " · next crate in <b>" + t.to_next_crate + "</b>") + "</span><span>Goal: " + esc(goalText) + "</span></div>" +
-      '<div class="mt-line muted"><span>' + limitsText + "</span><span>" + esc(styles[st.commit] || styles.think) + "</span></div></div>" +
-      '<div class="row">' + (total ? btn(t.answered ? "Back to the books" : "Open the books", "2", "", "studies-start") : btn("Nothing on the shelf today", "", "ghost", "noop")) +
+      (t.completed ? ' · <b class="good">goal reached</b>' : " · next crate in <b>" + t.to_next_crate + "</b>") + "</span><span>" + day + "</span></div>" +
+      '<div class="mt-line muted"><span>Goal: ' + esc(goalText) + " · " + limitsText + "</span><span>" + esc(styles[st.commit] || styles.think) + "</span></div></div>" +
+      '<div class="row">' + (total ? btn(t.answered ? "Back to the books" : "Open the books", "Enter", "primary", "studies-start") : btn("Nothing on the shelf today", "", "ghost", "noop")) +
       btn("Plan today", "P", "ghost", "studies-plan") + "</div></div></section>";
   }
 
@@ -420,9 +480,11 @@
     var styleRow = chip("commit", "think", "Reveal, no typing", commit === "think") + chip("commit", "short", "Type short answers", commit === "short") + chip("commit", "type", "Write everything", commit === "type");
     openOverlay('<section class="panel dialog plan"><div class="eyebrow">The medic\'s shelf · ' + esc(st.deck) + "</div><h2>Plan today</h2>" +
       '<div class="plan-now">On the shelf now: <b>' + fmt(k.new + k.learning + k.review) + "</b> cards (" + fmt(k.new) + " new, " + fmt(k.learning) + " unsteady, " + fmt(k.review) + " held) · answered today: <b>" + fmt(t.answered || 0) + "</b></div>" +
+      '<div class="plan-row"><span class="plan-k">Deck</span><div class="plan-chips">' + studyDeckSelect() +
+      (lim.filtered ? '<button class="plan-chip" data-action="studies-rebuild">Rebuild</button>' : "") + "</div></div>" +
       '<h3 class="cz-h">Cards today</h3>' +
       (lim.filtered
-        ? '<p class="muted small">This is a <b>filtered deck</b>: it holds whatever its search gathered, and has no daily limits of its own. To study more or fewer cards, change its search or its card limit in Anki and press Rebuild.</p>'
+        ? '<p class="muted small">This is a <b>filtered deck</b>: it holds whatever its search gathered, and has no daily limits of its own. Rebuild gathers it again, the same as in Anki. To study more or fewer cards, change its search or its card limit in Anki first.</p>'
         : '<div class="plan-row"><span class="plan-k">New cards</span><div class="plan-chips">' + newRow + "</div></div>" +
           '<div class="plan-row"><span class="plan-k">Reviews</span><div class="plan-chips">' + revRow + "</div></div>" +
           '<p class="muted small">These are Anki\'s own <b>Today only</b> limits for this deck, the same setting as Deck options → Daily limits → Today only. Tomorrow the usual limits come back by themselves. Edit → Undo in Anki reverses a change.</p>') +
@@ -431,6 +493,23 @@
       '<h3 class="cz-h">Answers</h3><div class="plan-row"><span class="plan-k">Style</span><div class="plan-chips">' + styleRow + "</div></div>" +
       '<p class="muted small">Reveal: think of the answer, reveal, mark it. Type short answers: one-word answers are typed and checked. Write everything: long answers are written out first, then compared.</p>' +
       '<div class="row">' + btn("Done", "Esc", "primary", "close-overlay") + "</div></section>", function () {});
+  }
+
+  function studyDeckSelect() {
+    var s = G.settings, decks = (G.camp && G.camp.decks) || [];
+    return '<select data-setting="studies_deck"><option value="">None</option>' + ((G.camp && G.camp.study_decks) || decks).filter(function (d) { return d !== s.deck; }).map(function (d) {
+      return '<option value="' + esc(d) + '"' + (d === s.studies_deck ? " selected" : "") + ">" + esc(d) + (decks.indexOf(d) < 0 ? " (filtered)" : "") + "</option>";
+    }).join("") + "</select>";
+  }
+  function rebuildShelf() {
+    if (G.busy) return;
+    G.busy = true;
+    Bridge.call("studies.rebuild").then(function (res) {
+      G.busy = false;
+      G.camp.studies = res.studies;
+      toast(res.count ? "Rebuilt: " + fmt(res.count) + " card" + (res.count === 1 ? "" : "s") + " on the shelf." : "Rebuilt: nothing matches its search right now.");
+      openStudiesPlan();
+    }, function (err) { G.busy = false; toastError(err); });
   }
 
   function planSet(key, value) {
@@ -451,7 +530,7 @@
 
   function renderCamp(skipStory) {
     ambience(null);
-    G.screen = "camp"; G.mode = null; G.card = null; G.momentum = 0; setMomentum();
+    G.screen = "camp"; G.mode = null; G.card = null; G.session = null; G.history = []; G.momentum = 0; setMomentum();
     setLocus("The war table");
     setProgress(null);
     var c = G.camp;
@@ -460,20 +539,29 @@
     var siege = c.phase === "siege";
     var line = c.line || (siege && !c.siege.started ? "He has not looked up from the map yet." : "");
     var quiet = !c.line || c.line_kind === "narr";
+    var studies = lead() === "studies", chest = c.chest && (c.studies || {}).deck ? Chest.strip(c.chest, btn("Open", "C", "", "chest-open")) : "";
+    var lang = siege ? siegePanel : contractPanel, langSlim = siege ? slimSiege : slimContract;
     $("#screen").innerHTML = '<div class="camp">' + commanderPanel(line, quiet, false, c.line_kind === "jp" ? (c.line_tr || " ") : null) +
-      '<div class="camp-side">' + (siege ? siegePanel() : contractPanel()) + studiesPanel() + ledgerPanel() + casebookPanel() + "</div></div>";
-    var keys = [["Enter", siege ? (c.siege.started ? "Hold the line" : "Begin") : "Take the watch"]];
-    if (studiesTotal()) keys.push(["2", "Open the books"]);
+      '<div class="camp-side">' + hastyNotice() + (studies ? studiesPanel() + chest + langSlim() + casebookPanel() + ledgerPanel() : lang() + slimStudies() + chest + ledgerPanel() + casebookPanel()) + "</div></div>";
+    $("#screen").scrollTop = 0;
+    var keys = [["Enter", studies ? "Open the books" : siege ? (c.siege.started ? "Hold the line" : "Begin") : "Take the watch"]];
+    if (studies) keys.push(["1", siege ? "The Siege" : "The watch"]);
+    else if (studiesTotal()) keys.push(["2", "Open the books"]);
+    if (studies) keys.push(["P", "Plan today"]);
+    if (chest) keys.push(["C", "Chest"]);
     if (storyDue()) keys.push(["J", "Story"]);
     else if (episodeOpen()) keys.push(["J", "New episode"]);
     if (storyReady()) keys.push(["M", "Map"]);
-    keys.push(["Esc", "Menu"], ["Ctrl+Shift+H", "Open camp from Anki"]);
+    keys.push(["Esc", "Menu"]);
     setHotkeys(keys);
     if (window.Unease) Unease.start(c.clarity ? c.clarity.tier : 0, G.settings.horror_effects || "full");
     if (!skipStory) maybeStory();
   }
 
   function campPrimary() {
+    if (lead() === "studies") { if (studiesTotal()) startSession("studies"); } else startLanguage();
+  }
+  function startLanguage() {
     var c = G.camp;
     if (c.phase === "siege") {
       if (!c.siege.started) openSiegeIntro();
@@ -487,7 +575,7 @@
   // ---------- sessions ----------
   function startSession(mode) {
     G.mode = mode;
-    G.session = { answered: 0, right: 0, checked: 0, again: 0, good: 0, kept: 0, lost: 0, typos: 0, overrides: 0, timeMs: 0, bestMomentum: 0 };
+    G.session = { answered: 0, right: 0, checked: 0, again: 0, good: 0, met: 0, kept: 0, lost: 0, typos: 0, overrides: 0, timeMs: 0, bestMomentum: 0 };
     G.history = [];
     G.momentum = 0; setMomentum();
     nextCard();
@@ -507,6 +595,7 @@
       if (G.mode === "studies" && res.today) G.studiesToday = res.today;
       else G.phase = G.mode === "contract" && G.card.kind === "new" ? "dossier" : "prompt";
       G.shownAt = performance.now();
+      $("#screen").scrollTop = 0; // a long card before this one may have been read to its end
       renderEncounter();
       if (G.phase === "dossier") autoplay();
     }, function (err) { G.busy = false; toastError(err); reloadCamp(); });
@@ -686,6 +775,7 @@
       typo: !!ck.typo,
       override: !!ck.override,
       accept_reading: ck.override ? ck.typed : "",
+      dossier: !!opts.dossier,
       nid: G.card.nid,
       time_ms: Math.round(performance.now() - G.shownAt),
       momentum: G.momentum,
@@ -702,11 +792,12 @@
       s.answered += 1; s.timeMs += meta.time_ms;
       if (meta.reading_right) s.right += 1;
       if (rating === "good") { s.good += 1; s.kept += G.mode === "siege" ? 1 : 0; } else { s.again += 1; s.lost += G.mode === "siege" ? 1 : 0; }
+      if (opts.dossier) { s.again -= 1; s.met += 1; } // introduced, not lost
       if (ck.typo) s.typos += 1;
       if (ck.override) s.overrides += 1;
       s.bestMomentum = Math.max(s.bestMomentum, G.momentum);
       if (studies && meta.checked) s.checked += 1;
-      G.history.push({ rating: rating, reading_right: meta.reading_right, typo: !!ck.typo, override: !!ck.override, time: meta.time_ms, studies: studies, checked: !!meta.checked });
+      G.history.push({ rating: rating, reading_right: meta.reading_right, typo: !!ck.typo, override: !!ck.override, time: meta.time_ms, studies: studies, checked: !!meta.checked, dossier: !!opts.dossier });
       if (!studies && res) {
         if (res.lang_today) G.langToday = res.lang_today;
         if (res.paid) {
@@ -728,7 +819,10 @@
       }
       if (res && res.line) toastLine(res.line);
       nextCard();
-    }, function (err) { G.busy = false; toastError(err); });
+    }, function (err) {
+      // whatever went wrong, never leave the player on a card that can't be answered: show what Anki has next
+      G.busy = false; toastError(err); nextCard();
+    });
   }
 
   // ---------- card tools ----------
@@ -741,12 +835,13 @@
       s.answered -= 1; s.timeMs -= h.time;
       if (h.reading_right) s.right -= 1;
       if (h.rating === "good") { s.good -= 1; if (G.mode === "siege") s.kept -= 1; } else { s.again -= 1; if (G.mode === "siege") s.lost -= 1; }
+      if (h.dossier) { s.again += 1; s.met -= 1; }
       if (h.typo) s.typos -= 1;
       if (h.override) s.overrides -= 1;
       if (h.checked) s.checked -= 1;
       var refund = res && res.refund != null ? res.refund : (h.studies ? 0 : 1);
       if (refund) { G.supplies = Math.max(0, G.supplies - refund); setSupplies(); }
-      if (h.paid) G.session.paid = Math.max(0, (G.session.paid || 0) - h.paid);
+      if (refund) G.session.paid = Math.max(0, (G.session.paid || 0) - refund);
       if (res && res.today) G.studiesToday = res.today;
       G.history = []; // one step back, like Anki's own reviewer: the game only takes back the latest answer
       toast("Undone. That card is back.");
@@ -787,10 +882,10 @@
     if (window.Unease) Unease.stop();
     if (G.mode === "studies") { renderStudyDebrief(res); return; }
     var s = G.session || { answered: 0 };
-    if (res.broken) sfx("charge", true); else if (s.answered) sfx("complete");
+    if (res.broken) sfx("charge", true); else if (s.answered && !res.fell) sfx("complete");
     setProgress(null);
     var siege = G.mode === "siege";
-    setLocus(siege ? (res.broken ? "The siege is broken" : "End of the day's share") : "End of the watch");
+    setLocus(res.fell ? "Fallen back" : siege ? (res.broken ? "The siege is broken" : "End of the day's share") : "End of the watch");
     var lines = res.lines || (res.line ? [res.line] : []);
     var speech = lines.map(esc).join("<br><br>") || "…";
     var st = res.status || {};
@@ -798,9 +893,9 @@
       metric("Readings right", pct(s.right, s.answered)) +
       metric("Time", mins(s.timeMs)) +
       (siege ? metric("Held", fmt(s.kept)) + metric("Lost", fmt(s.lost)) + metric("Unaccounted for", fmt(st.remaining))
-             : metric("Held", fmt(s.good)) + metric("Lost", fmt(s.again)) + metric("Best momentum", fmt(s.bestMomentum)));
-    var extra = "";
-    if (siege && !res.broken && st.remaining) extra = '<div class="facts">About <b>' + fmt(st.days_left) + "</b> more day" + (st.days_left === 1 ? "" : "s") + " at <b>" + fmt(st.cap) + "</b> a day.</div>";
+             : metric("Held", fmt(s.good)) + metric("Lost", fmt(s.again)) + (s.met ? metric("Met for the first time", fmt(s.met)) : metric("Best momentum", fmt(s.bestMomentum))));
+    var extra = res.waiting ? '<div class="facts">' + esc(res.waiting) + "</div>" : "";
+    if (siege && !res.broken && st.remaining) extra += '<div class="facts">About <b>' + fmt(st.days_left) + "</b> more day" + (st.days_left === 1 ? "" : "s") + " at <b>" + fmt(st.cap) + "</b> a day.</div>";
     if (!siege && res.later) extra = '<div class="facts"><b>' + fmt(res.later) + "</b> unsteady word" + (res.later === 1 ? "" : "s") + " need you again later today. Open the camp again then.</div>";
     if (s.typos || s.overrides) extra += '<div class="facts">Slips accepted: <b>' + s.typos + "</b> · Readings you added: <b>" + s.overrides + "</b></div>";
     var wb = res.watch_bonus || 0;
@@ -809,22 +904,27 @@
     extra += '<div class="facts">Supplies today: <b>' + fmt(dl.supplies_earned || 0) + "</b>" +
       (dl.bundles ? " · " + fmt(dl.bundles) + " bundle" + (dl.bundles === 1 ? "" : "s") : "") +
       (wb ? " · <b>+" + wb + "</b> for finishing the " + (siege ? "day's share" : "watch") : "") +
-      (res.broken ? " · <b>+25</b> for " + (G.camp.past_siege ? "finishing the count" : "breaking the Siege") : "") + "</div>";
-    if (res.broken) { G.supplies += 25; setSupplies(); }
+      (res.siege_bonus ? " · <b>+" + res.siege_bonus + "</b> for " + (G.camp.past_siege ? "finishing the count" : "breaking the Siege") : "") + "</div>";
+    if (res.siege_bonus) { G.supplies += res.siege_bonus; setSupplies(); }
     $("#screen").innerHTML = '<div class="debrief">' + commanderPanel(speech, false) +
       '<section class="panel debrief-stats"><div class="eyebrow">' + (siege ? (G.camp.past_siege ? "The unfinished count" : "The Siege") : "The watch") + '</div><h2 class="panel-title">' +
-      (siege ? (G.camp.past_siege ? (res.broken ? "The book balances" : "Counted for today") : (res.broken ? "The siege is broken" : "The wall holds")) : "Watch done") + "</h2>" +
+      (res.fell ? "Enough for now" : siege ? (G.camp.past_siege ? (res.broken ? "The book balances" : "Counted for today") : (res.broken ? "The siege is broken" : "The wall holds")) : "Watch done") + "</h2>" +
       '<div class="ledger-grid">' + grid + "</div>" + extra +
-      '<div class="row">' + btn("Back to camp", "Enter", "primary", "to-camp") + "</div></section></div>";
-    setHotkeys([["Enter", "Back to camp"], ["Esc", "Menu"]]);
+      debriefRow() + "</section></div>";
     G.card = null;
+  }
+  // The last answer can still be taken back from the summary, like any other.
+  function debriefRow() {
+    var can = G.history.length > 0;
+    setHotkeys([["Enter", "Back to camp"]].concat(can ? [["Ctrl+Z", "Take back the last answer"]] : [], [["Esc", "Menu"]]));
+    return '<div class="row">' + btn("Back to camp", "Enter", "primary", "to-camp") + (can ? btn("Undo the last answer", "Ctrl+Z", "ghost", "undo") : "") + "</div>";
   }
 
   function fallBack() {
     closeOverlay();
     if (G.screen !== "encounter") return;
     Bridge.call("fell_back").then(function (res) {
-      renderDebrief({ line: res.line, status: G.status, later: 0, today: res.today });
+      renderDebrief({ line: res.line, status: res.status || G.status, later: 0, today: res.today, day_ledger: res.day_ledger, fell: true });
     }, toastError);
   }
 
@@ -903,7 +1003,7 @@
     if (c.check === "typed" && style !== "think") meta.push("typed answer");
     if (c.lapses) meta.push("slipped " + c.lapses + "×");
     var t = G.studiesToday;
-    var today = t ? "Today " + t.answered + (t.completed ? " · goal reached" : " · crate in " + t.to_next_crate) : "";
+    var today = t ? "Today " + t.answered + (t.completed ? " · goal reached" : " · crate in " + t.to_next_crate) + (t.worked ? " · a day's work done" : " · " + (t.minutes || 0) + " of " + (t.needed || 30) + " min") : "";
     var body = studyFront(c);
     if (ph === "sprompt" || ph === "stypo") {
       body += '<div class="answer-wrap wide"><input id="answer" class="answer study-input" autocomplete="off" spellcheck="false" ' +
@@ -941,15 +1041,17 @@
     }[ph] || "";
     $("#screen").innerHTML = '<div class="encounter study">' +
       '<div class="enc-head"><span class="badge ' + b[0] + '">' + b[1] + "</span><span>" + esc(meta.join(" · ")) + "</span>" +
-      (c.flag === 1 ? '<span class="flagged">● flagged</span>' : "") + '<span class="spacer"></span><span>' + esc(today) + "</span>" +
+      (c.flag === 1 ? '<span class="flagged">● flagged</span>' : "") + '<span class="spacer"></span><span>' + esc(today) + "</span>" + (t && owns("glass") ? Chest.glass(t.minutes || 0, t.needed || 30, t.worked) : "") +
       '<button class="link-btn" data-action="s-layout" title="Choose which field is the question">Layout</button></div>' +
-      '<section class="panel plate study-plate page' + (c.leech ? " elite" : "") + '" id="plate">' + body + "</section>" +
-      '<div class="actions study-actions">' + actions + "</div>" +
+      '<section class="panel plate study-plate page' + (c.leech ? " elite" : "") + '" id="plate">' + (t && owns("ribbon") ? Chest.ribbon((t.crate_size || 10) - t.to_next_crate, t.crate_size || 10) : "") + body + "</section>" +
+      '<div class="actions study-actions">' + actions + '<button class="more-below" data-action="read-on" hidden>' + kbd("Space") + " read on</button></div>" +
       '<div class="enc-foot"><span>This sitting: held ' + G.session.good + " · lost " + G.session.again + "</span><span>" +
-      (G.history.length ? "Ctrl+Z undo · " : "") + "L layout · E edit · B bury · S suspend · F flag</span></div></div>";
-    setHotkeys([["Esc", "Pause"]]);
+      (G.history.length ? "Ctrl+Z undo · " : "") + "L layout · E edit · B bury · S suspend · F flag · Esc pause</span></div></div>";
+    setHotkeys([]);
     var scr = $("#screen"), bar = $(".study-actions");
     if (scr && bar) bar.classList.toggle("stuck", scr.scrollHeight > scr.clientHeight + 4);
+    showMore();
+    G.phaseAt = performance.now();
     if (ph === "scompare" && G.commitText) {
       var marked = markTerms($("#cardAnswer"), G.commitText);
       markTerms($("#yours"), $("#cardAnswer") ? $("#cardAnswer").textContent : "");
@@ -1014,6 +1116,32 @@
     G.phase = "scompare"; renderEncounter();
   }
 
+  // ---------- reading long cards from the keyboard ----------
+  // How much of the card is still hidden below (behind the grade buttons counts as hidden).
+  function below() {
+    var scr = $("#screen"), end = $("#plate .sa-wrap") || $("#plate .compare"), bar = $(".actions");
+    if (!scr || !end || !bar) return 0;
+    return end.getBoundingClientRect().bottom - Math.min(bar.getBoundingClientRect().top + (bar.classList.contains("stuck") ? 14 : 0), scr.getBoundingClientRect().bottom);
+  }
+  function showMore() { var m = $(".more-below"); if (m) m.hidden = !(G.phase === "scompare" || G.phase === "sright" || G.phase === "swrong") || below() < 10; }
+  function readOn(dir, small) {
+    var scr = $("#screen"), step = small ? 70 : Math.max(120, scr.clientHeight * 0.62);
+    scr.scrollBy({ top: dir * step, behavior: small || document.body.classList.contains("reduce") || document.body.classList.contains("quick") ? "auto" : "smooth" });
+  }
+  // Arrows, Page Up/Down, Home and End move the page; typing in a box keeps its own arrows and Home/End.
+  function scrollKey(e) {
+    var k = e.key, tag = e.target && e.target.tagName, typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (k === "PageDown" || k === "PageUp") readOn(k === "PageDown" ? 1 : -1);
+    else if (typing) return false;
+    else if (k === "ArrowDown" || k === "ArrowUp") readOn(k === "ArrowDown" ? 1 : -1, true);
+    else if (k === "Home") $("#screen").scrollTop = 0;
+    else if (k === "End") $("#screen").scrollTop = $("#screen").scrollHeight;
+    else return false;
+    e.preventDefault();
+    return true;
+  }
+
   function studyKey(e) {
     var k = e.key, lower = k.length === 1 ? k.toLowerCase() : k, ph = G.phase;
     var active = document.activeElement || {};
@@ -1041,8 +1169,12 @@
     } else if (ph === "swrong") {
       if (k === "Enter") finish("again"); else if (lower === "v") studyOverride(); else handled = false;
     } else if (ph === "sright") {
-      if (k === "Enter" || k === " ") finish("good"); else handled = false;
+      if (k === " " && below() >= 10) readOn(1);
+      else if (k === "Enter" || k === " ") finish("good"); else handled = false;
     } else if (ph === "scompare") {
+      // the key that reveals also grades, so a bounce or a double tap must not reach the grade
+      if (performance.now() - (G.phaseAt || 0) < 250) { e.preventDefault(); return; }
+      if (k === " " && below() >= 10) { e.preventDefault(); readOn(1); return; } // more to read: Space reads on first
       // self-graded: the sound follows the grade (it pays nothing; rewards stay with checked answers)
       if (k === "Enter" || k === " " || k === "2") { G.soundRun = (G.soundRun || 0) + 1; sfx("heal", G.soundRun); finish("good"); }
       else if (k === "1") { G.soundRun = 0; sfx("fizzle"); finish("again"); } else handled = false;
@@ -1080,9 +1212,7 @@
     if (res.later) extra += '<div class="facts"><b>' + fmt(res.later) + "</b> card" + (res.later === 1 ? "" : "s") + " come back later today.</div>";
     $("#screen").innerHTML = '<div class="debrief">' + commanderPanel(res.line || "…", false) +
       '<section class="panel debrief-stats"><div class="eyebrow">Studies</div><h2 class="panel-title">' + (bonus ? "The shelf is clear" : "The books are closed") + "</h2>" +
-      '<div class="ledger-grid">' + grid + "</div>" + extra +
-      '<div class="row">' + btn("Back to camp", "Enter", "primary", "to-camp") + "</div></section></div>";
-    setHotkeys([["Enter", "Back to camp"], ["Esc", "Menu"]]);
+      '<div class="ledger-grid">' + grid + "</div>" + extra + debriefRow() + "</section></div>";
     G.card = null;
   }
 
@@ -1095,10 +1225,11 @@
   }
   function closeOverlay() {
     var o = $("#overlay");
-    var wasCustomize = !!o.querySelector(".customize, .plan");
+    var wasCustomize = !!o.querySelector(".customize, .plan, .ch-page");
     o.hidden = true; o.innerHTML = "";
     G.overlay = null;
     if (wasCustomize && G.screen === "camp") renderCamp(true);
+    if (wasCustomize && G.screen === "chest") renderChest();
     var input = $("#answer");
     if (input && !input.disabled) input.focus();
   }
@@ -1126,36 +1257,38 @@
     var deckSel = '<select data-setting="deck">' + decks.map(function (d) {
       return "<option" + (d === s.deck ? " selected" : "") + ">" + esc(d) + "</option>";
     }).join("") + "</select>";
-    var cap = '<input type="range" min="100" max="250" step="10" value="' + s.siege_daily_cap + '" data-setting="siege_daily_cap"> <span class="range-val" id="capVal">' + s.siege_daily_cap + "</span>";
+    var cap = '<input type="range" min="20" max="250" step="10" value="' + s.siege_daily_cap + '" data-setting="siege_daily_cap"> <span class="range-val" id="capVal">' + s.siege_daily_cap + "</span>";
     var vol = '<input type="range" min="0" max="1" step="0.05" value="' + s.sfx_volume + '" data-setting="sfx_volume">';
-    openOverlay('<section class="panel dialog"><div class="eyebrow">Settings</div><h2>Orders and comforts</h2>' +
-      setting("Language deck", "The Japanese deck the camp works from.", deckSel) +
-      setting("Siege share per day", "Words you account for per day in the Siege (100 to 250).", cap) +
-      setting("Context sentence on the prompt", "Show the example sentence (no furigana) under the word.", toggle("context_on_prompt")) +
-      setting("Studies deck", "Psychology or any other subject, studied at the medic's shelf.", '<select data-setting="studies_deck"><option value="">None</option>' +
-        ((G.camp && G.camp.study_decks) || decks).filter(function (d) { return d !== s.deck; }).map(function (d) {
-          var filtered = decks.indexOf(d) < 0;
-          return '<option value="' + esc(d) + '"' + (d === s.studies_deck ? " selected" : "") + ">" + esc(d) + (filtered ? " (filtered)" : "") + "</option>";
-        }).join("") + "</select>") +
-      setting("Studies answers", "How you answer on the medic's shelf (also in Plan today).", '<select data-setting="studies_commit">' +
-        [["think", "Reveal, no typing"], ["short", "Type short answers"], ["type", "Write everything"]].map(function (o) {
-          return '<option value="' + o[0] + '"' + ((s.studies_commit || "think") === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
-        }).join("") + "</select>") +
-      setting("Play word audio", "When the answer is shown.", toggle("autoplay_word_audio")) +
-      setting("Play sentence audio", "After the word audio.", toggle("autoplay_sentence_audio")) +
-      setting("Sound effects", "Volume of the battle sounds.", vol) +
-      setting("Battle ambience", "Distant fighting under the Siege and the watch; a fire at the medic's shelf.", toggle("ambience")) +
-      setting("Sound test", "Each press plays a different take.", '<div class="snd-test">' +
-        [["hit", "Hit"], ["heavy", "Streak"], ["rally", "Rally"], ["miss", "Wrong"], ["fall", "Word lost"], ["charge", "Bundle"], ["charge_big", "Siege broken"],
-         ["heal", "Heal"], ["heal_strong", "Heal ×5"], ["fizzle", "Fizzle"], ["crate", "Crate"], ["complete", "Victory"]].map(function (k) {
-          return '<button class="ep-act" data-action="snd" data-k="' + k[0] + '">' + k[1] + "</button>";
-        }).join("") + '<button class="ep-act" data-action="snd-folder">Your sounds…</button></div>') +
-      setting("Quick mode", "Skip animations on tired days.", toggle("quick_mode")) +
-      setting("Reduce motion", "No embers, no sway.", toggle("reduce_motion")) +
-      setting("Horror effects", "How far the camp can unsettle you when Luke's mind is slipping.", '<select data-setting="horror_effects">' +
-        [["full", "Full"], ["reduced", "Reduced"], ["off", "Off"]].map(function (o) { return '<option value="' + o[0] + '"' + ((s.horror_effects || "full") === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>") +
-      setting("Portraits, names and reading", "Faces for Hoederer and the cast, your name, text size and speed.", btn("Customize", "", "", "customize")) +
-      saveSection() +
+    var pickOne = function (key, opts, cur) {
+      return '<select data-setting="' + key + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(cur) === String(o[0]) ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>";
+    };
+    function group(name, open, rows) { return "<details" + (open ? " open" : "") + '><summary>' + name + "</summary>" + rows.join("") + "</details>"; }
+    openOverlay('<section class="panel dialog settings"><div class="eyebrow">Settings</div><h2>Orders and comforts</h2>' +
+      group("Decks and study", true, [
+        setting("Language deck", "The Japanese deck the camp works from. A Siege already begun stays with its own deck.", deckSel),
+        setting("Siege share per day", "Words you account for per day in the Siege (20 to 250). Finishing the share counts as a day's work.", cap),
+        setting("Studies deck", "Psychology or any other subject, studied at the medic's shelf (also in Plan today).", studyDeckSelect()),
+        setting("Studies answers", "How you answer on the medic's shelf (also in Plan today).", pickOne("studies_commit", [["think", "Reveal, no typing"], ["short", "Type short answers"], ["type", "Write everything"]], s.studies_commit || "think")),
+        setting("Context sentence on the prompt", "Show the example sentence (no furigana) under the word.", toggle("context_on_prompt")),
+      ]) +
+      group("Look and comfort", true, [
+        setting("Interface size", "Everything in the camp, cards included.", pickOne("ui_zoom", [[90, "Smaller"], [100, "Normal"], [110, "Larger"], [125, "Largest"]], s.ui_zoom || 100)),
+        setting("Horror effects", "How far the camp can unsettle you when Luke's mind is slipping.", pickOne("horror_effects", [["full", "Full"], ["reduced", "Reduced"], ["off", "Off"]], s.horror_effects || "full")),
+        setting("Quick mode", "Skip animations on tired days.", toggle("quick_mode")),
+        setting("Reduce motion", "No embers, no sway.", toggle("reduce_motion")),
+        setting("Portraits, names and reading", "Faces for Hoederer and the cast, your name, story text size and speed.", btn("Customize", "", "", "customize")),
+      ]) +
+      group("Sound", false, [
+        setting("Sound effects", "Volume.", vol),
+        setting("Ambience", "Distant fighting under the Siege and the watch; a fire at the medic's shelf.", toggle("ambience")),
+        setting("Play word audio", "When the answer is shown.", toggle("autoplay_word_audio")),
+        setting("Play sentence audio", "After the word audio.", toggle("autoplay_sentence_audio")),
+        setting("Sound test", "Each press plays a different take.", '<div class="snd-test">' +
+          [["hit", "Hit"], ["heavy", "Streak"], ["miss", "Wrong"], ["charge", "Bundle"], ["heal", "Heal"], ["fizzle", "Fizzle"], ["crate", "Crate"], ["complete", "Victory"]].map(function (k) {
+            return '<button class="ep-act" data-action="snd" data-k="' + k[0] + '">' + k[1] + "</button>";
+          }).join("") + '<button class="ep-act" data-action="snd-folder">Your sounds…</button></div>'),
+      ]) +
+      group("Your save", false, [saveSection()]) +
       '<div class="row">' + btn("Done", "Esc", "primary", "close-overlay") + "</div></section>", function () {});
   }
 
@@ -1163,8 +1296,7 @@
   function saveSection() {
     var sv = (G.camp && G.camp.save) || {};
     var where = sv.episodes ? "Episodes played: <b>" + fmt(sv.episodes) + "</b> · latest: <b>" + esc(sv.latest) + "</b>" + (sv.latest_part ? " (" + esc(sv.latest_part) + ")" : "") : "No episodes played yet.";
-    return '<h3 class="cz-h">Your save</h3>' +
-      '<p class="muted small">Saved after every answer and every story choice: supplies, your ledger, the Siege, every episode you\'ve opened and played, your choices, Hoederer\'s stage and the meters behind it, and your settings. ' +
+    return '<p class="muted small">Saved after every answer and every story choice: supplies, your ledger, the Siege, every episode you\'ve opened and played, your choices, Hoederer\'s stage and the meters behind it, and your settings. ' +
       "Updates never touch it, ten daily backups are kept" + (sv.mirror ? ", and a copy lives in your Anki profile folder, so even removing and reinstalling the add-on loses nothing" : "") + ".</p>" +
       '<p class="small">' + where + "</p>" +
       '<div class="row">' + btn("Export save…", "", "ghost", "save-export") + btn("Import save…", "", "ghost", "save-import") + "</div>";
@@ -1174,7 +1306,7 @@
   }
   function saveImportAsk() {
     openOverlay('<section class="panel dialog"><div class="eyebrow">Your save</div><h2>Import a save?</h2>' +
-      "<p>The file you pick replaces your current progress: supplies, episodes, choices, everything. Your current save is copied to the backups folder first, so you can go back.</p>" +
+      "<p>The file you pick replaces your current progress: supplies, episodes, choices, everything. Your current save is copied to the backups folder first (save_backups, a file starting with before-import), so you can go back.</p>" +
       "<p class=\"muted small\">Your Anki cards are not touched either way.</p>" +
       '<div class="row">' + btn("Choose a file…", "", "primary", "save-import-go") + btn("Cancel", "Esc", "ghost", "close-overlay") + "</div></section>", function () {});
   }
@@ -1191,13 +1323,15 @@
       G.settings = res.settings;
       if (G.camp) G.camp.settings = res.settings;
       applySettings();
-      if (key === "deck" || key === "siege_daily_cap" || key === "studies_deck") reloadCampQuiet();
+      if (key === "deck" || key === "siege_daily_cap" || key === "studies_deck") {
+        reloadCampQuiet().then(function () { if (key === "studies_deck" && $("#overlay .plan")) openStudiesPlan(); });
+      }
       else if (key === "horror_effects" && G.screen === "camp") renderCamp(true);
     }, toastError);
   }
 
   function reloadCampQuiet() {
-    Bridge.call("camp").then(function (data) { applyCamp(data); if (G.screen === "camp") renderCamp(); });
+    return Bridge.call("camp").then(function (data) { applyCamp(data); if (G.screen === "camp") renderCamp(); }, toastError);
   }
 
   function onSettingChange(e) {
@@ -1454,6 +1588,64 @@
       '<div class="row">' + btn("Done", "Esc", "primary", "close-overlay") + "</div></section>", function () {});
   }
 
+  // ---------- the medic's chest ----------
+  function openChest() {
+    if (!G.camp.chest) return;
+    var ch = G.camp.chest;
+    G.chest = { tab: ch.unread ? "margins" : "stores", sel: ((ch.items.filter(function (i) { return !i.owned; })[0] || ch.items[0]) || {}).id };
+    renderChest();
+  }
+  function renderChest() {
+    if (window.Unease) Unease.stop();
+    ambience("tent");
+    G.screen = "chest"; G.card = null; G.mode = null; setMomentum();
+    setLocus("The medic's chest");
+    setProgress(null);
+    $("#screen").innerHTML = Chest.screen(G.camp.chest, { tab: G.chest.tab, selected: G.chest.sel, supplies: fmt(G.supplies), button: btn });
+    $("#screen").scrollTop = 0;
+    setHotkeys([["↑↓", "Choose"], ["←→", "Stores or margins"], ["Enter", G.chest.tab === "stores" ? "Trade" : "Read"], ["C", "Back to camp"]]);
+  }
+  function chestSel() { return G.camp.chest.items.filter(function (i) { return i.id === G.chest.sel; })[0]; }
+  function chestTrade() {
+    var it = chestSel();
+    if (G.busy || !it || it.owned) return;
+    G.busy = true;
+    Bridge.call("chest.trade", { item: it.id }).then(function (res) {
+      G.busy = false;
+      G.camp.chest = res.chest; G.supplies = res.supplies; G.camp.supplies = res.supplies; setSupplies();
+      applyKit();
+      sfx(it.id === "bell" ? "bell" : "crate");
+      renderChest();
+      var piece = $(".chest-svg .pc-" + it.id);
+      if (piece) piece.classList.add("fresh");
+      toast("Traded: " + esc(it.name.toLowerCase()) + ". −" + it.price + " supplies", 2600);
+    }, function (err) { G.busy = false; toastError(err); });
+  }
+  function chestRead(id) {
+    var ch = G.camp.chest, n = ch.notes.filter(function (x) { return x.id === id; })[0];
+    if (!n) return;
+    G.chest = G.chest || {}; G.chest.note = id; G.chest.tab = "margins";
+    openOverlay(Chest.page(n) + '<div class="row chp-row">' + btn("Close the book", "Enter", "primary", "close-overlay") + "</div>", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); closeOverlay(); } });
+    if (!n.read) Bridge.call("chest.read", { id: id }).then(function (res) { G.camp.chest = res.chest; }, toastError);
+  }
+  function chestKey(e) {
+    var k = e.key, ch = G.camp.chest, stores = G.chest.tab === "stores";
+    if (k === "c" || k === "C") { e.preventDefault(); renderCamp(true); return; }
+    if (k === "ArrowLeft" || k === "ArrowRight") { e.preventDefault(); G.chest.tab = stores ? "margins" : "stores"; renderChest(); return; }
+    var list = stores ? ch.items : ch.notes, key = stores ? "sel" : "note", ids = list.map(function (i) { return i.id; }), at = ids.indexOf(G.chest[key]);
+    if (k === "ArrowDown" || k === "ArrowUp") {
+      e.preventDefault();
+      if (!ids.length) return;
+      G.chest[key] = ids[Math.max(0, Math.min(ids.length - 1, at < 0 ? 0 : at + (k === "ArrowDown" ? 1 : -1)))];
+      renderChest();
+      if (!stores) { var row = $('.ch-row[data-id="' + G.chest.note + '"]'); if (row) row.classList.add("on"); }
+    } else if (k === "Enter") {
+      e.preventDefault();
+      if (stores) chestTrade();
+      else { var fresh = ch.notes.filter(function (n) { return !n.read; })[0]; if (ids.length) chestRead(at >= 0 ? G.chest.note : fresh ? fresh.id : ids[0]); }
+    }
+  }
+
   // ---------- customize ----------
   var CZ = [
     { who: "Hoederer", role: "Commander", always: true, slots: [["hoederer", "Neutral"], ["hoederer_stern", "Stern"], ["hoederer_soft", "Soft"], ["hoederer_smile", "Smiling"], ["hoederer_troubled", "Troubled"]] },
@@ -1630,7 +1822,11 @@
       "studies-start": function () { startSession("studies"); },
       "s-submit": studySubmit, "s-dontknow": studyDontKnow, "s-typo": studyAcceptTypo, "s-nottypo": studyMarkWrong,
       "s-override": studyOverride, "s-reveal": studyReveal, "s-layout": openStudyLayout,
-      "studies-plan": openStudiesPlan,
+      "studies-plan": openStudiesPlan, "studies-rebuild": rebuildShelf, "undo": undo, "read-on": function () { readOn(1); },
+      "chest-open": openChest, "chest-pick": function () { G.chest.tab = "stores"; G.chest.sel = el.dataset.id; renderChest(); },
+      "chest-tab": function () { G.chest.tab = el.dataset.tab; renderChest(); }, "chest-trade": chestTrade, "chest-read": function () { chestRead(el.dataset.id); },
+      "hasty-show": function () { G.camp.hasty = 0; Bridge.call("hasty", { show: true }).catch(toastError); renderCamp(true); },
+      "hasty-leave": function () { G.camp.hasty = 0; Bridge.call("hasty", { show: false }).catch(toastError); renderCamp(true); },
       "plan": function () { var v = el.dataset.v; planSet(el.dataset.k, v === "usual" ? "usual" : el.dataset.k === "commit" ? v : Number(v)); },
       "lay": function () { setLayout(el.dataset.field, el.dataset.role); },
       "s-good": function () { G.soundRun = (G.soundRun || 0) + 1; sfx("heal", G.soundRun); finish("good"); },
@@ -1664,6 +1860,12 @@
     if (window.Scene && Scene.active()) { Scene.onKey(e); return; }
     if (G.storyPlaying) { e.preventDefault(); return; }
     var tag = e.target && e.target.tagName;
+    // A held key must never answer, grade or open anything: only typing and scrolling may repeat.
+    if (e.repeat) {
+      var typed = (tag === "INPUT" || tag === "TEXTAREA") && e.key !== "Enter";
+      if (!typed && !((G.screen === "encounter" || G.screen === "camp" || G.screen === "debrief") && !G.overlay && scrollKey(e))) e.preventDefault();
+      return;
+    }
     if (G.overlay && (tag === "INPUT" || tag === "TEXTAREA") && e.target.type !== "range" && e.key !== "Escape") return; // let text fields type
     if (e.key === "Escape") {
       e.preventDefault(); e.stopPropagation();
@@ -1672,8 +1874,11 @@
     }
     if (G.overlay) { if (G.overlay.onKey) G.overlay.onKey(e); return; }
     if (G.busy) return;
+    if (G.screen !== "map" && G.screen !== "chest" && scrollKey(e)) return;
     if (G.screen === "camp") {
       if (e.key === "Enter") { e.preventDefault(); campPrimary(); }
+      else if (e.key === "1") { e.preventDefault(); startLanguage(); }
+      else if ((e.key === "c" || e.key === "C") && G.camp.chest && (G.camp.studies || {}).deck) { e.preventDefault(); openChest(); }
       else if (e.key === "2" && studiesTotal()) { e.preventDefault(); startSession("studies"); }
       else if ((e.key === "p" || e.key === "P") && G.camp.studies && G.camp.studies.deck) { e.preventDefault(); openStudiesPlan(); }
       else if ((e.key === "j" || e.key === "J") && storyDue()) { e.preventDefault(); G.storySnooze = false; maybeStory(true); }
@@ -1683,7 +1888,12 @@
       return;
     }
     if (G.screen === "map") { mapKey(e); return; }
-    if (G.screen === "debrief") { if (e.key === "Enter") { e.preventDefault(); reloadCamp(); } return; }
+    if (G.screen === "chest") { chestKey(e); return; }
+    if (G.screen === "debrief") {
+      if (e.key === "Enter") { e.preventDefault(); reloadCamp(); }
+      else if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z")) { e.preventDefault(); undo(); }
+      return;
+    }
     if (G.screen === "encounter" || G.card) encounterKey(e);
   }
 
@@ -1744,5 +1954,8 @@
     if (handled) e.preventDefault();
   }
 
-  window.Game = { boot: boot, _state: G, _playScene: playScene, _reload: reloadCamp };
+  // The save couldn't be written just now (bridge.js passes this on): nothing is lost, and the next answer writes it.
+  function saveWarning() { toast("Your save couldn't be written just now. Nothing is lost: it's kept, and written with your next answer.", 5200); }
+
+  window.Game = { boot: boot, saveWarning: saveWarning, _state: G, _playScene: playScene, _reload: reloadCamp };
 })();

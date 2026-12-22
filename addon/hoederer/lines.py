@@ -1,8 +1,9 @@
 """Hoederer's lines outside the story scenes.
 
 lines_m1.json holds the short lines for briefings, debriefs and other moments.
-camp_lines.json holds the camp pool (D62): many lines, each with conditions (phase,
-time of day, story progress, stage, mood), one picked at random from those that fit.
+camp_lines.sealed holds the camp pool (D62): many lines, each with conditions (phase,
+time of day, story progress, stage, mood, things in the medic's chest), one picked at
+random from those that fit. It is sealed because the conditions follow the story.
 Picks avoid repeating recent choices.
 """
 
@@ -12,6 +13,7 @@ import json
 import os
 import random
 
+from .seal import SealError, read_sealed
 from .state import GameState
 
 
@@ -32,13 +34,15 @@ class Lines:
         self.state = state
         self.camp_pool: list[dict] = []
         if camp_path and os.path.exists(camp_path):
-            with open(camp_path, encoding="utf-8") as f:
-                self.camp_pool = json.load(f).get("camp", [])
+            try:
+                self.camp_pool = json.loads(read_sealed(camp_path)).get("camp", [])
+            except (OSError, SealError, ValueError):
+                pass  # he says nothing at camp; everything else works
 
     @staticmethod
     def fits(entry: dict, ctx: dict) -> bool:
         """Whether a camp line fits now. ctx: phase (siege|march), when, time, stage,
-        seen (set of scene ids), legs (set of legs begun)."""
+        seen (set of scene ids), legs (set of legs begun), kit (set of things in the chest)."""
         if entry.get("when", "fresh") != ctx["when"]:
             return False
         if entry.get("phase") and entry["phase"] != ctx["phase"]:
@@ -48,6 +52,8 @@ class Lines:
         if entry.get("after") and entry["after"] not in ctx["seen"]:
             return False
         if entry.get("before") and entry["before"] in ctx["seen"]:
+            return False
+        if entry.get("kit") and entry["kit"] not in ctx.get("kit", ()):
             return False
         if "after_leg" in entry and int(entry["after_leg"]) not in ctx["legs"]:
             return False
@@ -90,13 +96,3 @@ class Lines:
     def sequence(self, key: str) -> list[str]:
         return list(self.lines.get(key, []))
 
-
-def portrait_file(user_files: str) -> str | None:
-    folder = os.path.join(user_files, "portraits")
-    if not os.path.isdir(folder):
-        return None
-    for name in sorted(os.listdir(folder)):
-        stem, ext = os.path.splitext(name)
-        if stem.lower() == "hoederer" and ext.lower() in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
-            return name
-    return None

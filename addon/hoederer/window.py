@@ -11,19 +11,21 @@ from typing import Any
 import aqt
 from aqt import mw as _mw
 from aqt.qt import QDialog, QFileDialog, Qt, QVBoxLayout
-from aqt.utils import tooltip
+from aqt.utils import restoreGeom, saveGeom, tooltip
 from aqt.webview import AnkiWebView
 
-from . import portraits
+from . import chest, portraits
 from .engine import Engine, GameError
 from .lines import Lines, part_of_day
-from .state import SIEGE_BROKEN_BONUS, GameState, SaveError
+from .state import GameState, SaveError
 from .story import StoryBook
 
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.13.0 (ledgers that keep, casebook pages)"
+VERSION = "0.14.0 (the medic's chest, a safer shelf)"
+MIN_SIZE = (820, 520)  # fits a 1366 x 768 laptop at 125% scaling
+GEOMETRY_KEY = "hoederer_camp"
 STAGE_GATES = {  # D45, tuned in M3 (D60): leg opened + Trust, Respect, Bond
     3: {"leg": 4, "trust": 15, "respect": 5, "bond": 0},
     4: {"leg": 8, "trust": 40, "respect": 15, "bond": 30},
@@ -43,8 +45,7 @@ class GameWindow(QDialog):
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.mw = mw
         self.setWindowTitle("A Spared Life — Hoederer's camp")
-        self.setMinimumSize(960, 680)
-        self.resize(1280, 860)
+        self.setMinimumSize(*MIN_SIZE)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.web = AnkiWebView(self, title="hoederer_camp")
@@ -60,10 +61,13 @@ class GameWindow(QDialog):
             self.state.save()
         self.engine = Engine(mw.col, self.state)
         self.lines = Lines(os.path.join(ADDON_ROOT, "content", "lines_m1.json"), self.state,
-                           os.path.join(ADDON_ROOT, "content", "camp_lines.json"))
+                           os.path.join(ADDON_ROOT, "content", "camp_lines.sealed"))
         self.story = StoryBook(os.path.join(ADDON_ROOT, "story", "story.sealed"), self.state)
+        self.margins = chest.load_margins(os.path.join(ADDON_ROOT, "story", "margins.sealed"))
+        self._hasty_ids: list[int] | None = None
         self._last_dir = os.path.expanduser("~")
         self._studies_session = 0  # cards answered in the current studies session
+        self._save_warned: str | None = None
         if self.state.data["phase"] == "unset":
             self.state.data["phase"] = "siege" if self.engine.siege_pool() else "campaign"
             self.state.save()
@@ -86,13 +90,28 @@ class GameWindow(QDialog):
                 base + "js/tiers.js",
                 base + "js/scene.js",
                 base + "js/map.js",
+                base + "js/chest.js",
                 base + "js/app.js",
             ],
             context=self,
             default_css=False,
         )
+        self._place_window()
+        self._apply_zoom()
         # AnkiWebView queues eval() until the page reports domDone, then runs it.
         self.web.eval(f"Game.boot({json.dumps(self._boot_payload())})")
+
+    def _place_window(self) -> None:
+        """Where the player left the window, or as large as is comfortable on this screen; never larger than it."""
+        screen = self.mw.screen() or self.screen()
+        room = screen.availableGeometry() if screen else None
+        width, height = 1280, 860
+        if room is not None:
+            width, height = min(width, room.width()), min(height, room.height() - 40)  # 40: the title bar
+        restoreGeom(self, GEOMETRY_KEY, default_size=(max(width, MIN_SIZE[0]), max(height, MIN_SIZE[1])))
+
+    def _apply_zoom(self) -> None:
+        self.web.setZoomFactor(int(self.state.settings.get("ui_zoom", 100)) / 100)
 
     # lifecycle -------------------------------------------------------------
 
@@ -102,7 +121,13 @@ class GameWindow(QDialog):
             return
         self._shut_done = True
         try:
-            self.state.save()
+            saveGeom(self, GEOMETRY_KEY)
+        except Exception:
+            pass  # a lost window position is not worth an error on the way out
+        try:
+            if not self.state.save():
+                tooltip("A Spared Life couldn't write its save. Another program may be holding the file. "
+                        "A copy from your last saved answer is in save_backups.", period=8000, parent=self.mw)
         finally:
             GameWindow.instance = None
             try:
@@ -134,7 +159,16 @@ class GameWindow(QDialog):
         try:
             request = json.loads(message)
             handler = getattr(self, "cmd_" + request.pop("cmd").replace(".", "_"))
-            return handler(**request)
+            result = handler(**request)
+            if self.state.save_error and isinstance(result, dict):
+                # nothing is lost: it is all in memory, and the next answer writes it
+                if self.state.save_error != self._save_warned:
+                    self._save_warned = self.state.save_error
+                    self._log_line("save not written: " + self.state.save_error)
+                    result["save_warning"] = True
+            else:
+                self._save_warned = None
+            return result
         except GameError as err:
             return {"error": str(err)}
         except Exception as err:  # keep the window alive, log the details
@@ -145,6 +179,13 @@ class GameWindow(QDialog):
         with open(os.path.join(USER_FILES, "error.log"), "a", encoding="utf-8") as f:
             f.write(f"\n--- {time.strftime('%Y-%m-%d %H:%M:%S')} v{VERSION} {message[:300]}\n")
             f.write(traceback.format_exc())
+
+    def _log_line(self, text: str) -> None:
+        try:
+            with open(os.path.join(USER_FILES, "error.log"), "a", encoding="utf-8") as f:
+                f.write(f"\n--- {time.strftime('%Y-%m-%d %H:%M:%S')} v{VERSION} {text}\n")
+        except OSError:
+            pass
 
     def cmd_log(self, message: str = "", stack: str = "", where: str = "") -> dict[str, Any]:
         """Errors from the page itself (JavaScript), so they end up in error.log too."""
@@ -190,14 +231,6 @@ class GameWindow(QDialog):
 
         out = scan(os.path.join(WEB, "sounds"), "web/sounds")
         out.update(scan(os.path.join(USER_FILES, "sounds"), "user_files/sounds"))
-        return out
-        for name in sorted(os.listdir(folder)):
-            stem, ext = os.path.splitext(name)
-            if ext.lower() not in (".ogg", ".wav", ".mp3", ".m4a", ".flac"):
-                continue
-            kind = next((k for k in sorted(self.SOUND_KINDS, key=len, reverse=True) if stem == k or stem.startswith(k + "_")), None)
-            if kind:
-                out.setdefault(kind, []).append(f"/_addons/{addon_dir_name()}/user_files/sounds/{name}")
         return out
 
     def cmd_open_sounds(self) -> dict[str, Any]:
@@ -271,6 +304,7 @@ class GameWindow(QDialog):
         else:
             when = "fresh"
         ctx = {
+            "kit": set(self.state.data["kit"]),
             "phase": "march" if "a1_breakout" in seen else "siege",
             "when": when,
             "time": part_of_day(time.localtime().tm_hour),
@@ -285,9 +319,6 @@ class GameWindow(QDialog):
             "deck": self.engine.deck_name(),
             "decks": self.engine.deck_names(),
             "study_decks": self.engine.study_deck_names(),
-            "today": today,
-            "day_ledger": self.state.day(today),
-            "totals": self.state.data["totals"],
             "supplies": self.state.data["supplies"],
             "siege": siege,
             "siege_intro": self.lines.sequence("siege_intro"),
@@ -302,14 +333,52 @@ class GameWindow(QDialog):
             "story": self.story.payload(today, siege, extra),
             "meters": self._meters_payload(extra),
             "lang_today": self.state.lang_today(today),
-            "ledger": self.engine.ledger(14),
             "history": self._history(),
             "clarity": clarity,
             "studies": self._studies_info(),
             "save": self._save_info(),
             "past_siege": self.story.seen("a1_breakout"),
             "study_today": self.state.study_today(today),
+            "first": self.state.data.get("last_track") or "language",  # the deck studied last comes first
+            "chest": chest.payload(self.state, today, self.margins),
+            "hasty": self._hasty(),
         }
+
+    def _hasty(self) -> int:
+        """How many cards a held key may have graded before v0.14; asked about once, then never again."""
+        if self.state.data.get("hasty_seen"):
+            return 0
+        if self._hasty_ids is None:
+            self._hasty_ids = self.engine.hasty_grades(int(self.state.data.get("created") or 0) * 1000)
+            if not self._hasty_ids:
+                self.state.data["hasty_seen"] = True
+        return len(self._hasty_ids)
+
+    def cmd_hasty(self, show: bool = False) -> dict[str, Any]:
+        ids = self._hasty_ids or []
+        self.state.data["hasty_seen"] = True
+        self.state.save()
+        if show and ids:
+            aqt.dialogs.open("Browser", self.mw, search=("cid:" + ",".join(str(i) for i in ids),))
+        return {"ok": True}
+
+    # commands: the medic's chest ---------------------------------------------------
+
+    def cmd_chest_trade(self, item: str) -> dict[str, Any]:
+        """One thing a day from Dagmar's stores, for supplies. Never for Trust, Respect, Bond or story (D76)."""
+        today = self.engine.today()
+        try:
+            chest.trade(self.state, str(item), today)
+        except ValueError as err:
+            raise GameError(str(err)) from err
+        return {"chest": chest.payload(self.state, today, self.margins), "supplies": self.state.data["supplies"]}
+
+    def cmd_chest_read(self, id: str) -> dict[str, Any]:  # noqa: A002
+        try:
+            chest.mark_read(self.state, str(id), self.margins)
+        except ValueError as err:
+            raise GameError(str(err)) from err
+        return {"chest": chest.payload(self.state, self.engine.today(), self.margins)}
 
     def cmd_settings_set(self, key: str, value: Any) -> dict[str, Any]:
         if key == "deck" and value and value not in self.engine.deck_names():
@@ -319,6 +388,8 @@ class GameWindow(QDialog):
         if key == "studies_deck" and value and value == self.engine.deck_name():
             raise GameError("That is your language deck. Pick another deck for your studies.")
         self.state.set_setting(key, value)
+        if key == "ui_zoom":
+            self._apply_zoom()
         return {"settings": self.state.settings}
 
     # commands: story -------------------------------------------------------------
@@ -454,7 +525,6 @@ class GameWindow(QDialog):
                 past = self.story.seen("a1_breakout")
                 res["lines"] = self.lines.sequence("count_finished" if past else "siege_broken")
                 res["past_siege"] = past
-                self.state.add_bonus(self.engine.today(), SIEGE_BROKEN_BONUS)
                 self.engine.campaign_pool()  # fixed the day the Siege breaks
             else:
                 kept, lost = day["siege_kept"], day["siege_lost"]
@@ -484,7 +554,9 @@ class GameWindow(QDialog):
         if res["done"]:
             day = self.state.day(self.engine.today())
             res["watch_bonus"] = self.state.complete_watch(self.engine.today())
-            rough = day["answered"] and day["again"] > day["good"] * 0.35
+            lost = day["lang_again"] - day["lang_intro"]  # words met for the first time aren't lost
+            held = day["answered"] - day["studies_answered"] - day["lang_again"]
+            rough = lost > held * 0.35
             if res.get("later"):
                 res["line"] = self.lines.pick("contract_later")
             elif not day["answered"]:
@@ -532,6 +604,10 @@ class GameWindow(QDialog):
         if name and (new is not None or review is not None):
             self.engine.set_today_limits(name, new=new, review=review)
         return {"studies": self._studies_info(), "settings": self.state.settings}
+
+    def cmd_studies_rebuild(self) -> dict[str, Any]:
+        count = self.engine.rebuild_studies()
+        return {"studies": self._studies_info(), "count": count}
 
     def cmd_studies_next(self) -> dict[str, Any]:
         res = self.engine.studies_next()
@@ -581,8 +657,11 @@ class GameWindow(QDialog):
     def cmd_fell_back(self) -> dict[str, Any]:
         # nothing is lost by stopping: studies pay by the crate, and today's count is saved
         self._studies_session = 0
-        return {"line": self.lines.pick("fell_back"), "day_ledger": self.state.day(self.engine.today()),
-                "today": self.state.studies_today(self.engine.today())}
+        res = {"line": self.lines.pick("fell_back"), "day_ledger": self.state.day(self.engine.today()),
+               "today": self.state.studies_today(self.engine.today())}
+        if self.state.data["phase"] == "siege":
+            res["status"] = self.engine.siege_status()  # as it is now, not as it was when the last card was shown
+        return res
 
     def _pay_info(self, delta: dict) -> dict[str, Any]:
         return {"paid": delta["supplies"], "bundle": bool(delta.get("bundles")), "lang_today": self.state.lang_today(self.engine.today())}
@@ -593,7 +672,7 @@ class GameWindow(QDialog):
         delta = self.state.record_answer(
             self.engine.today(),
             rating=rating,
-            reading_right=bool(meta.get("reading_right")),
+            reading_right=bool(meta.get("reading_right")) and (track != "studies" or bool(meta.get("checked"))),
             typo=bool(meta.get("typo")),
             override=bool(meta.get("override")),
             time_ms=int(meta.get("time_ms") or 0),
@@ -604,6 +683,7 @@ class GameWindow(QDialog):
             cid=cid,
             kind=info.get("kind", "review"),
             leech=bool(info.get("leech")),
+            intro=bool(meta.get("dossier")) and info.get("kind") == "new",
         )
         reading = (meta.get("accept_reading") or "").strip()
         if meta.get("override") and reading and meta.get("nid"):

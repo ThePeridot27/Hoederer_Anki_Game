@@ -165,7 +165,7 @@
       S = {
         id: opts.id, resolve: resolve, settings: opts.settings || {}, portraits: opts.portraits || {}, player: opts.player || {},
         known: {}, expr: {}, met: {}, log: [], stage: Number(opts.stage || 1), showTr: false, typing: null, waiting: false, choices: null,
-        portraitKey: "", portraitWho: null, snow: false, menu: false, ended: false, title: opts.title || "",
+        portraitKey: "", portraitWho: null, snow: false, menu: false, ended: false, title: opts.title || "", replay: !!opts.replay,
       };
       (opts.known || []).forEach(function (w) { S.known[w] = 1; });
       story.ResetState();
@@ -386,6 +386,7 @@
     if (!S || S.ended) return false;
     var k = e.key, lower = k.length === 1 ? k.toLowerCase() : k;
     e.preventDefault(); e.stopPropagation();
+    if (e.repeat && !S.replay) return true; // a held key must not run through a scene nobody has read yet
     if (k === "Escape") { if (S.menu) closeSide(); else openMenu(); return true; }
     if (S.menu === "log") { if (lower === "l" || k === "Enter") closeSide(); return true; }
     if (S.menu) return true;

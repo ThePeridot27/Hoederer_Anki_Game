@@ -63,6 +63,9 @@ def run():
         from hoederer_camp.hoederer import window as W
         W.open_game(mw)
         win = W.GameWindow.instance
+        room = win.screen().availableGeometry()
+        results["window_fits"] = win.width() <= max(room.width(), W.MIN_SIZE[0]) and win.height() <= max(room.height(), W.MIN_SIZE[1])
+        results["zoom_set"] = abs(win.web.zoomFactor() - 1.0) < 0.01
         win.resize(1280, 860)
         steps = []
         def js(code, key=None):
@@ -204,6 +207,43 @@ def run():
             win.cmd_settings_set("studies_deck", "Smoke filtered")
             results["filtered_limits"] = bool(win.cmd_camp()["studies"]["limits"].get("filtered"))
         py(save_checks)
+        # the medic's chest, through the real bridge
+        def supplies(): win.state.data["supplies"] = 200; win.state.save()
+        py(supplies)
+        js("window.__ch = null; Bridge.call('chest.trade', {item: 'bell'}).then(function (r) { return Bridge.call('camp').then(function (c) { window.__ch = r.supplies + ',' + c.chest.items.filter(function (i) { return i.owned; }).length; }); })")
+        until("window.__ch !== null", 5000)
+        js("window.__ch", "chest_trade")
+        # Space held down on the shelf, as real key events with auto-repeat: it may reveal, never grade
+        def fresh_cards():
+            col = win.mw.col
+            did = col.decks.id("Held keys")
+            for i in range(12):
+                n = col.new_note(col.models.by_name("Basic")); n["Front"] = f"Held {i}?"; n["Back"] = "An answer long enough to be read rather than typed, in several words"; col.add_note(n, did)
+            win.cmd_settings_set("studies_deck", "Held keys")
+        py(fresh_cards)
+        js("Game._state.storySnooze = true; Game._reload()"); wait(700)
+        js(key % ("2", "false", "false"))
+        js("(Game._state.mode === 'studies') || document.querySelector('[data-action=studies-start]').click()")
+        until("Game._state.screen === 'encounter' && Game._state.mode === 'studies' && !Game._state.busy", 5000); wait(300)
+        def held_key(next_):
+            from aqt.qt import QApplication, QEvent, QKeyEvent, Qt
+            target = win.web.focusProxy() or win.web
+            before = win.state.data["totals"]["studies_answered"]
+            def press(repeat): QApplication.sendEvent(target, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Space, Qt.KeyboardModifier.NoModifier, " ", repeat))
+            press(False)
+            left = [20]
+            def again():
+                press(True); left[0] -= 1
+                if left[0]: QTimer.singleShot(33, again)
+                else: QTimer.singleShot(400, done)
+            def done():
+                results["held_key_graded"] = win.state.data["totals"]["studies_answered"] - before
+                win.web.evalWithCallback("Game._state.phase", lambda v: (results.__setitem__("held_key_phase", v), next_()))
+            QTimer.singleShot(400, again)
+        steps.append(held_key)
+        def zoomed(): win.cmd_settings_set("ui_zoom", 110); results["zoom_changes"] = abs(win.web.zoomFactor() - 1.1) < 0.01; win.cmd_settings_set("ui_zoom", 100)
+        py(zoomed)
+        js("Game._reload()"); wait(400)
         js("Game._state.restart === false", "no_restart_notice")
         js("Bridge.call('log', {message: 'smoke: page error logging works', where: 'smoke'}).then(function () { window.__logok = 1; })")
         until("window.__logok === 1", 5000)

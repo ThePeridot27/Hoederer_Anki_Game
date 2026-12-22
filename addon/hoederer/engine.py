@@ -17,6 +17,7 @@ from typing import Any
 
 from anki.collection import Collection, SearchNode  # import first: avoids a circular import
 from anki.cards import Card
+from anki.errors import FilteredDeckError
 from anki.scheduler.v3 import CardAnswer
 from anki.utils import ids2str
 
@@ -30,6 +31,7 @@ TEMPLATE_REF_RE = re.compile(r"\{\{([^{}]+)\}\}")
 SPECIAL_FIELDS = {"FrontSide", "Tags", "Type", "Deck", "Subdeck", "Card", "CardFlag", "CardID"}
 MODEL_CLOZE = 1
 SIEGE_UNDO_NAME = "Siege: ground lost"
+HASTY_MS = 400  # nobody reads an answer and grades it this fast: a held or bouncing key (D73)
 CARD_KINDS = {0: "new", 1: "learning", 2: "review", 3: "relearning"}
 
 # Studies cards often put a topic and an importance rating on the front next to the
@@ -270,9 +272,20 @@ class Engine:
 
     # Siege (backlog triage) ------------------------------------------------------
 
+    def siege_search(self) -> str:
+        """The deck the Siege is fought over. It is fixed when the Siege begins, so choosing another
+        language deck later can neither end the Siege nor start counting different words (D75)."""
+        siege = self.state.data["siege"]
+        did = siege.get("deck_id")
+        if siege["started"] and did:
+            name = self.col.decks.name_if_exists(did)
+            if name:
+                return self.col.build_search_string(SearchNode(deck=name))
+        return self.deck_search()
+
     def siege_pool(self) -> list[int]:
-        """Due, non-new cards in the deck: learning first, then deck order."""
-        ids = self.col.find_cards(f"{self.deck_search()} is:due -is:new -is:suspended -is:buried")
+        """Due, non-new cards in the Siege's deck: learning first, then deck order."""
+        ids = self.col.find_cards(f"{self.siege_search()} is:due -is:new -is:suspended -is:buried")
         if not ids:
             return []
         rows = self.col.db.all(
@@ -320,12 +333,16 @@ class Engine:
     def siege_begin(self, backup) -> dict[str, Any]:
         """Start the Siege. `backup` is a callable that makes a full Anki backup."""
         siege = self.state.data["siege"]
+        pool = self.siege_pool()
+        if not siege["started"] and not pool:
+            raise GameError(f"Nothing is overdue in “{self.deck_name()}”. Check the language deck in Settings first.")
         if not siege["backup_done"]:
             backup()
             siege["backup_done"] = True
         if not siege["started"]:
             siege["started"] = True
-            siege["initial_pool"] = len(self.siege_pool())
+            siege["initial_pool"] = len(pool)
+            siege["deck_id"] = self.col.decks.id_for_name(self.deck_name())
         self.state.data["phase"] = "siege"
         self.state.save()
         return self.siege_status()
@@ -334,14 +351,17 @@ class Engine:
         siege = self.state.data["siege"]
         if not siege["started"]:
             raise GameError("The Siege has not begun.")
+        if siege.get("deck_id") is None and self.siege_pool():
+            siege["deck_id"] = self.col.decks.id_for_name(self.deck_name())  # a Siege begun before v0.14
+            self.state.save()
         status = self.siege_status()
         if status["remaining"] == 0:
-            if siege["broken_day"] is None:
-                siege["broken_day"] = self.today()
-                self.state.data["phase"] = "campaign"
-                self.state.save()
             self._current = None
-            return {"done": True, "broken": True, "status": status}
+            waiting = self._siege_unfinished(siege)
+            if waiting:
+                return {"done": True, "broken": False, "status": status, "waiting": waiting}
+            bonus = self.state.break_siege(self.today())
+            return {"done": True, "broken": True, "status": status, "siege_bonus": bonus}
         if status["today"] >= status["cap"]:
             self._current = None
             return {"done": True, "broken": False, "status": status}
@@ -351,6 +371,22 @@ class Engine:
         states = self.col._backend.get_scheduling_states(cid)
         self._current = {"cid": cid, "card": card, "states": states, "mode": "siege"}
         return {"done": False, "status": status, "card": self.card_payload(card, "siege")}
+
+    def _siege_unfinished(self, siege: dict[str, Any]) -> str | None:
+        """Why an empty count is not a finished one yet: words only buried until tomorrow, or nothing counted at all."""
+        if siege["broken_day"] is not None:
+            return None
+        # Anki's searches leave buried cards out of what is due, so look at the cards themselves
+        ids = self.col.find_cards(f"{self.siege_search()} is:buried -is:new")
+        buried = self.col.db.scalar(
+            f"select count() from cards where id in {ids2str(ids)} and (type in (1, 3) or (case when odid then odue else due end) <= ?)", self.today()
+        ) or 0
+        if buried:
+            return f"{buried} buried word{'' if buried == 1 else 's'} come{'s' if buried == 1 else ''} back tomorrow."
+        if not siege.get("deck_id") and siege["kept"] + siege["lost"] < (siege["initial_pool"] or 0):
+            # a Siege begun before v0.14, looking at a deck with nothing overdue: probably the wrong one
+            return "Nothing is overdue in this deck, but your count isn't finished. Check the language deck in Settings."
+        return None
 
     def siege_answer(self, cid: int, outcome: str) -> dict[str, Any]:
         cur = self._require_current(cid, "siege")
@@ -404,6 +440,31 @@ class Engine:
         card.start_timer()
         self._current = {"cid": card.id, "card": card, "states": top.states, "mode": "studies"}
         return {"done": False, "counts": counts, "card": self.studies_payload(card)}
+
+    def rebuild_studies(self) -> int:
+        """Gather a filtered shelf deck again (Anki's own Rebuild, undoable there). Returns how many cards it holds."""
+        name = self.studies_deck_name()
+        if not name or not self.is_filtered(name):
+            raise GameError("Only a filtered deck can be rebuilt.")
+        did = self.col.decks.id_for_name(name)
+        try:
+            count = self.col.sched.rebuild_filtered_deck(did).count
+        except FilteredDeckError as err:
+            raise GameError("No cards match this deck's search right now, so it was left as it is.") from err
+        self._current = None
+        self._last_undo_step = None  # the game's undo must not reach past this change
+        return int(count)
+
+    # grades from a held key ---------------------------------------------------------
+
+    def hasty_grades(self, since_ms: int) -> list[int]:
+        """Cards graded Good within HASTY_MS of being shown, since the game was first played: before v0.14,
+        holding Space or Enter graded card after card. Read only; the player decides what to do with them."""
+        rows = self.col.db.list(
+            "select distinct r.cid from revlog r join cards c on c.id = r.cid where r.id > ? and r.ease = 3 and r.time < ? and r.type in (0, 1, 2, 3)",
+            since_ms, HASTY_MS,
+        )
+        return [int(c) for c in rows]
 
     # today's limits (Anki's own "Today only" deck limits) ---------------------------
 
@@ -684,13 +745,4 @@ class Engine:
         for ago in range(days - 1, -1, -1):
             start = datetime.datetime.fromtimestamp(cutoff - (ago + 1) * 86400 + 3600)
             out.append({"ago": ago, "date": start.strftime("%Y-%m-%d"), "label": start.strftime("%a %d %b").replace(" 0", " ")})
-        return out
-
-    def ledger(self, days: int = 14) -> list[dict[str, Any]]:
-        today = self.today()
-        out = []
-        for d in range(today - days + 1, today + 1):
-            entry = self.state.data["days"].get(str(d))
-            if entry:
-                out.append({"day": d, **entry})
         return out
