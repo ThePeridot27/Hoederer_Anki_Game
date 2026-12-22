@@ -35,6 +35,7 @@
 
   function frame(ts) {
     if (!running) return;
+    if (window.Stage && !Stage.resting()) { last = ts; requestAnimationFrame(frame); return; } // the view is moving: every frame goes to that
     var dt = Math.min(0.05, (ts - (last || ts)) / 1000); last = ts;
     g.clearRect(0, 0, w, h);
     while (parts.length < target()) parts.push(spawn(parts.length < 20));
