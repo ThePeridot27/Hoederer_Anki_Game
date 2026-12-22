@@ -18,8 +18,9 @@ Requires Anki 26.09 or newer. Tested against Anki 26.09.3 with a Core 2000 deck.
 - **Contracts** (normal reviewing after the Siege): Anki's queue, typed readings, Again or Good only.
 - New words open as a dossier first; kana-only words are tested with the clozed example sentence.
 - Typo prompt for one-character slips, "my reading is also valid" (logged), undo (Ctrl+Z), edit/bury/suspend/flag from inside the game, word and sentence audio.
-- The ledger and the casebook (your figures per deck, frozen when you answer), supplies, momentum, settings, ember atmosphere. The deck you studied last comes first at camp.
-- Sounds: recorded battle sounds for the Siege and the watch, healing arts for the medic's shelf, and quiet ambience, mixed from the recordings credited in `addon/web/sounds/CREDITS.txt`. A few (clicks, the brass bell, the ambience) are made in code. Settings has a sound test; files in `user_files/sounds` replace any sound.
+- The war table: the camp is one picture that always fits the window, with nothing to scroll. Today's orders lie under a dagger (the deck you studied last), the other deck on a slip beside them, the next episode as a sealed letter, the map under a compass, the ledger and the casebook as an open book (**L** brings it close), and the medic's chest with whatever you've traded for standing next to it. Every key is printed on the thing it opens.
+- The page is laid out once and scales with the window, so it looks the same in every session. Pinching on the touchpad (or Ctrl and the wheel) magnifies the picture around the pointer; two fingers move it; Ctrl+0 goes back. Settings → Interface size changes the size of the other screens for good.
+- Sounds: steel, drums and horns for the Siege and the watch; harp, chimes and strings for the medic's shelf, where right answers play one tune a note at a time, with a chord on every fifth; paper, wax and wood for the table; and quiet ambience. They are mixed from the recordings credited in `addon/web/sounds/CREDITS.txt`. A few (clicks, the brass bell, the ambience) are made in code. Settings has a sound test; files in `user_files/sounds` replace any sound.
 - Supplies: every card pays once a day, the first time you answer it, whatever the grade. Kanji cards come in bundles of 10 (4 supplies if new, 2 if reviews); finishing the day's watch or Siege share pays 10 more.
 - Hoederer at camp: a large pool of lines that changes with the time of day, the Siege or the march, how far the story has gone, and whether you've been away.
 - Clarity: follows how regularly you study. Horror effects can be set to Full, Reduced or Off.
@@ -53,6 +54,10 @@ python tools/preview/build_preview.py  # browser preview with a mock bridge
 python tests/ui/ui_checks.py           # the page in a real browser, on the preview (needs playwright)
 python tools/build_story.py            # lint + compile the sealed Ink story (needs node)
 python tools/build.py                  # dist/hoederer_camp.ankiaddon
+
+python tools/art/table.py OUT --only chest,book   # the war table's artwork, modelled and rendered from code (pip install bpy; minutes per picture)
+python tools/art/pack.py OUT BOOK_CLOSE_UP        # crops, compresses, writes addon/web/js/table_art.js
+python tools/sounds/make_bank.py ...              # the sounds; its header lists the libraries it needs
 ```
 
 The plan of record is the project bible (a Claude Doc). Decisions, milestones and quality rules live there.

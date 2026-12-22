@@ -1,8 +1,14 @@
-The sounds in this folder are mixed by tools/sounds/make_sounds.py from these recordings, with swishes, chimes,
-crackle, drums and room echo made by the script itself.
+The sounds in this folder are mixed from the recordings below by two scripts: tools/sounds/make_sounds.py (v0.10 to
+v0.15: the cavalry charge, and the first layer of the rest) and tools/sounds/make_bank.py (v0.16: instruments, drums,
+paper, wood and coins laid under and over it). The room echo is made by the scripts.
 
 CC0 1.0 (public domain, https://creativecommons.org/publicdomain/zero/1.0/); thanked all the same:
 - Kenney, "Impact Sounds" and "RPG Audio" (body and armour impacts, blades, cloth). https://kenney.nl
+- Kenney, "Casino Audio" (paper), through https://github.com/Mcamento8/open-game-sfx-index
+- Versilian Studios, "Versilian Community Sample Library" (harp, hand chimes, glockenspiel, wind chimes, anvil).
+  https://github.com/sgossner/VCSL
+- Versilian Studios, "VSCO 2 Community Edition" (strings, horns, trombone, timpani, bass drum, snare).
+  https://github.com/sgossner/VSCO-2-CE
 - Christopherderp, "Swords Clash w/ swing 1" (Freesound 342397)
 - Bird_man, "Sword Clash" (Freesound 275159)
 - C-V, "sword drawn" (Freesound 592023)

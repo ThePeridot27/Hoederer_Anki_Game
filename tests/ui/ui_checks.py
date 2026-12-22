@@ -2,8 +2,9 @@
 
     python tools/preview/build_preview.py && python tests/ui/ui_checks.py
 
-Covers what unit tests can't: held keys, reading long cards, summaries, errors after a grade, the camp's order and
-the chest, at the size of a small laptop screen. Never opens a story scene, so its output is spoiler-safe.
+Covers what unit tests can't: held keys, reading long cards, summaries, errors after a grade, the war table, the chest,
+the zoom, and that the screen never blinks between two cards. The window always lays the page out for about 1280 x 720
+(D81), so that is the size used here. Never opens a story scene, so its output is spoiler-safe.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import http.server
 import os
 import sys
 import threading
+import time
 
 from playwright.sync_api import sync_playwright
 
@@ -101,6 +103,8 @@ def main() -> int:
         pg.click("[data-action=fall-back]")
         pg.wait_for_timeout(350)
         text = pg.inner_text(".debrief-stats")
+        speech = pg.evaluate("(function () { var s = document.querySelector('.speech'); return s.textContent; })()")
+        check("what he says at the end is plain text", "&#" not in speech and "<br" not in speech, speech)
         check("falling back shows the day's real supplies", "Supplies today: 48" in text and "wall holds" not in text.lower(), text[:60])
         press(pg, "Control+z")
         check("the last answer can be taken back from the summary", st(pg, "[G.screen, G.session.answered].join()") == "encounter,1", st(pg, "[G.screen, G.session.answered].join()"))
@@ -116,18 +120,67 @@ def main() -> int:
         check("a new word is met, not lost", st(pg, "[G.session.met, G.session.again].join()") == "1,0", st(pg, "[G.session.met, G.session.again].join()"))
 
         # the camp
-        for w, h in ((1280, 680), (1093, 560), (1366, 700), (1536, 730)):
-            pg = page("state=siege&first=studies", w, h)
-            check(f"{w}x{h}: books, next episode and chest in view", fits(pg, ".order.medic .btn.primary") and fits(pg, ".story-call .btn.primary") and (h < 600 or fits(pg, ".chest-strip")))
-            check(f"{w}x{h}: nothing wider than the window", pg.evaluate("document.querySelector('#screen').scrollWidth <= document.querySelector('#screen').clientWidth"))
+        inside = """(sel) => { var e = document.querySelector(sel); if (!e) return "no " + sel; var r = e.getBoundingClientRect();
+            return r.width > 0 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 ? "" : sel + " " + [r.left, r.top, r.right, r.bottom].map(Math.round); }"""
+        spills = """() => { var out = []; document.querySelectorAll(".t-order .t-in > *, .t-slip .t-in > *, .t-letter .t-cap, .t-letter .t-in > *, .t-page > *, .t-note .t-in > *, .t-report .t-in > *").forEach(function (e) {
+            var paper = e.closest(".t-thing").getBoundingClientRect(), r = e.getBoundingClientRect();
+            if (r.width && (r.left < paper.left - 6 || r.right > paper.right + 6 || r.top < paper.top - 6 || r.bottom > paper.bottom + 6)) out.push(e.className || e.tagName); }); return out.join(); }"""
+        for w, h in ((1280, 720), (1444, 720), (1280, 800), (1164, 655), (1024, 576)):  # the last two: interface size 110% and 125%
+            for q in ("state=siege&first=studies&chest=full", "state=campaign&chest=some", "state=siege&hasty=12", "state=unstarted&studies=0", "state=capped&map=locked"):
+                pg = page(q, w, h)
+                bad = [b for b in (pg.evaluate(inside, x) for x in (".t-order .btn, .t-order .t-done", ".t-letter", ".t-map", ".t-slip", ".t-book", ".t-man .speech") + ((".t-chest",) if "chest" in q else ())) if b]
+                check(f"{w}x{h} {q}: the whole table is in view", not bad, bad)
+                check(f"{w}x{h} {q}: every text stays on its paper", not pg.evaluate(spills), pg.evaluate(spills))
+                check(f"{w}x{h} {q}: nothing to scroll", pg.evaluate("(function () { var d = document.scrollingElement, a = document.querySelector('#app'), s = document.querySelector('#screen'); [d, a, s].forEach(function (e) { e.scrollTop = 200; }); return d.scrollTop + a.scrollTop + s.scrollTop === 0; })()"))
+                pg.close()
+        pg = page("state=siege&first=studies&chest=some")
+        shape = "(function () { var r = document.querySelector('.t-order').getBoundingClientRect(), b = document.querySelector('.t-book').getBoundingClientRect(); return [r.width / r.height, b.width / r.width, (b.left - r.left) / r.width]; })()"
+        before = pg.evaluate(shape)
+        pg.mouse.move(700, 300)
+        for _ in range(12):
+            pg.evaluate("window.dispatchEvent(new WheelEvent('wheel', { deltaY: -6, ctrlKey: true, clientX: 700, clientY: 300, bubbles: true, cancelable: true }))")
+        zoomed = pg.evaluate(shape)
+        check("a pinch magnifies", pg.evaluate("Stage.zoom()") > 1.8, pg.evaluate("Stage.zoom()"))
+        check("and changes no proportion", max(abs(a - b) for a, b in zip(before, zoomed)) < 0.01, (before, zoomed))
+        press(pg, "Control+0", wait=150)
+        check("Ctrl+0 puts it back", pg.evaluate("Stage.zoom()") == 1)
+        press(pg, "l")
+        check("L opens the ledgers, whole", pg.evaluate(inside, ".spread") == "" and pg.locator(".spread .inkchart").count() == 2, pg.evaluate(inside, ".spread"))
+        press(pg, "l")
+        check("and closes them", not pg.is_visible(".spread") and st(pg, "G.screen") == "camp")
+        check("no code shows in his line", "&#" not in pg.inner_text(".speech") and "<br" not in pg.inner_text(".speech"))
         pg = page("state=siege&first=studies")
-        check("the deck studied last is in front", pg.evaluate("document.querySelector('.camp-side .panel').classList.contains('medic')"))
+        check("the deck studied last is in front", pg.evaluate("document.querySelector('.t-order').classList.contains('medic')"))
         press(pg, "1")
         check("1 opens the kanji deck", st(pg, "G.mode") == "siege")
         pg = page("state=capped")
         press(pg, "Enter")
         check("with the share done, Enter opens the shelf", st(pg, "G.mode") == "studies")
         check("no momentum where nothing is checked", not pg.is_visible("#momentumBox"))
+
+        # the screen must not go dark between two cards: that read as the whole window flashing
+        pg = page("state=siege&first=studies&chest=some", 1280, 720)
+        cdp, frames, marks = pg.context.new_cdp_session(pg), [], []
+
+        def on_frame(e):
+            frames.append((e["metadata"]["timestamp"], e["data"]))
+            cdp.send("Page.screencastFrameAck", {"sessionId": e["sessionId"]})
+        cdp.on("Page.screencastFrame", on_frame)
+        cdp.send("Page.startScreencast", {"format": "png", "maxWidth": 160, "maxHeight": 90, "everyNthFrame": 1})
+        pg.wait_for_timeout(300)
+        for _ in range(5):
+            marks.append(time.time())
+            press(pg, "Enter", wait=600)
+        cdp.send("Page.stopScreencast")
+        light = pg.evaluate("""async (list) => { var out = []; for (var d of list) { var i = new Image(); i.src = "data:image/png;base64," + d; await i.decode();
+            var c = document.createElement("canvas"); c.width = 32; c.height = 18; var g = c.getContext("2d"); g.drawImage(i, 0, 0, 32, 18); var p = g.getImageData(0, 0, 32, 18).data, s = 0;
+            for (var k = 0; k < p.length; k += 4) s += p[k] * 0.3 + p[k + 1] * 0.59 + p[k + 2] * 0.11; out.push(s / 576); } return out; }""", [d for _, d in frames])
+        dips = []
+        for m in marks:
+            seen = [v for (t, _), v in zip(frames, light) if m - 0.05 <= t < m + 0.55]
+            if len(seen) > 2:
+                dips.append(round(min(seen) / min(seen[0], seen[-1]), 2))
+        check("no blink between cards", dips and min(dips) > 0.85, dips)
 
         # plan today, settings
         pg = page("state=siege&first=studies")
@@ -155,7 +208,7 @@ def main() -> int:
         pg = page("state=siege&first=studies&hasty=3")
         pg.click("[data-action=hasty-leave]")
         pg.wait_for_timeout(150)
-        check("the held-key notice goes away for good", not pg.is_visible(".notice"))
+        check("the held-key notice goes away for good", not pg.is_visible(".t-note"))
         browser.close()
     check("no script errors", not errors, errors[:2])
     for name, ok, detail in results:

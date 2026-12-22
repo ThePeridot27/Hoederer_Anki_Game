@@ -16,6 +16,14 @@ This is an Anki add-on game ("A Spared Life"). The plan of record is the **proje
 - A held key never grades (D73), and an error after a grade never leaves the player stuck on a card.
 - Supplies never buy Trust, Respect, Bond, story, speed or a better grade, and nothing bought or opened is ever lost (D76).
 
+## The page
+
+- The window always lays the page out for about 1280 x 720 and scales it (D81). Design and test at that size; there are no small-screen layouts to write.
+- Put a screen up with `draw(html, key)`, never with `innerHTML` on `#screen`: the same key only touches what changed, so nothing blinks. Don't attach listeners to elements inside a screen.
+- No `backdrop-filter`, `mix-blend-mode`, or `filter` on anything window-sized, and no screen that fades in from nothing: each made the whole window flash.
+- The camp and the summaries are `js/table.js`: things on a table at fixed places (1280 x 620). Pictures come from `tools/art/` and are original; text on them stays live.
+- Sounds are built by `tools/sounds/make_bank.py`. A sound starts after a moment of silence and rings out; what has a melody is never re-pitched.
+
 ## Before you hand anything over
 
 ```

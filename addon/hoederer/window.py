@@ -10,7 +10,7 @@ from typing import Any
 
 import aqt
 from aqt import mw as _mw
-from aqt.qt import QDialog, QFileDialog, Qt, QVBoxLayout
+from aqt.qt import QColor, QDialog, QFileDialog, Qt, QTimer, QVBoxLayout
 from aqt.utils import restoreGeom, saveGeom, tooltip
 from aqt.webview import AnkiWebView
 
@@ -23,8 +23,9 @@ from .story import StoryBook
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.15.0 (Chapter Two: Grauwacke)"
+VERSION = "0.16.0 (The war table)"
 MIN_SIZE = (820, 520)  # fits a 1366 x 768 laptop at 125% scaling
+DESIGN = (1280, 720)  # the window size the page is laid out for; everything scales from it (D81)
 GEOMETRY_KEY = "hoederer_camp"
 STAGE_GATES = {  # D45, tuned in M3 (D60): leg opened + Trust, Respect, Bond
     3: {"leg": 4, "trust": 15, "respect": 5, "bond": 0},
@@ -78,7 +79,7 @@ class GameWindow(QDialog):
             body = f.read()
         self.web.stdHtml(
             body,
-            css=[base + "css/fonts.css", base + "css/game.css"],
+            css=[base + "css/fonts.css", base + "css/game.css", base + "css/table.css"],
             js=[
                 base + "vendor/wanakana.min.js",
                 base + "vendor/ink.js",
@@ -91,12 +92,22 @@ class GameWindow(QDialog):
                 base + "js/scene.js",
                 base + "js/map.js",
                 base + "js/chest.js",
+                base + "js/table_art.js",
+                base + "js/table.js",
+                base + "js/stage.js",
                 base + "js/app.js",
             ],
             context=self,
             default_css=False,
         )
+        # what shows for a moment when the page is late with a frame: the game's dark, not Anki's (light) canvas (D81)
+        self.web.page().setBackgroundColor(QColor("#100d0d"))
         self._place_window()
+        self._zoom_timer = QTimer(self)
+        self._zoom_timer.setSingleShot(True)
+        self._zoom_timer.setInterval(60)
+        self._zoom_timer.timeout.connect(self._apply_zoom)
+        self.layout().activate()  # so the page has its real size before its first frame
         self._apply_zoom()
         # AnkiWebView queues eval() until the page reports domDone, then runs it.
         self.web.eval(f"Game.boot({json.dumps(self._boot_payload())})")
@@ -111,7 +122,17 @@ class GameWindow(QDialog):
         restoreGeom(self, GEOMETRY_KEY, default_size=(max(width, MIN_SIZE[0]), max(height, MIN_SIZE[1])))
 
     def _apply_zoom(self) -> None:
-        self.web.setZoomFactor(int(self.state.settings.get("ui_zoom", 100)) / 100)
+        """One scale for the whole game: the page is always laid out for a window about 1280 x 720, like a game's
+        picture, whatever the real window's size (D81). Pinching magnifies inside the page (stage.js) instead."""
+        fit = min(self.web.width() / DESIGN[0], self.web.height() / DESIGN[1])
+        factor = max(0.6, min(2.6, fit)) * int(self.state.settings.get("ui_zoom", 100)) / 100
+        if abs(self.web.zoomFactor() - factor) > 0.004:
+            self.web.setZoomFactor(factor)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 (Qt name)
+        super().resizeEvent(event)
+        if hasattr(self, "_zoom_timer"):
+            self._zoom_timer.start()
 
     # lifecycle -------------------------------------------------------------
 
@@ -198,7 +219,8 @@ class GameWindow(QDialog):
         return {"version": VERSION, "sounds": self._sounds(), **self.cmd_camp()}
 
     SOUND_KINDS = ("hit", "heavy", "rally", "miss", "fall", "complete", "reveal", "click", "charge", "charge_big",
-                   "heal", "heal_strong", "fizzle", "crate", "ambience_battle", "ambience_tent")
+                   "heal", "heal_strong", "fizzle", "crate", "book", "close", "paper", "seal", "chest",
+                   "ambience_battle", "ambience_tent")
 
     def _history(self) -> dict[str, Any]:
         """The ledger (kanji) and the casebook (medic's shelf): figures frozen when you answered (D72)."""

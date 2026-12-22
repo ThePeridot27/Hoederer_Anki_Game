@@ -65,7 +65,8 @@ def run():
         win = W.GameWindow.instance
         room = win.screen().availableGeometry()
         results["window_fits"] = win.width() <= max(room.width(), W.MIN_SIZE[0]) and win.height() <= max(room.height(), W.MIN_SIZE[1])
-        results["zoom_set"] = abs(win.web.zoomFactor() - 1.0) < 0.01
+        fit = lambda: max(0.6, min(2.6, win.web.width() / W.DESIGN[0], win.web.height() / W.DESIGN[1]))  # noqa: E731
+        results["zoom_set"] = abs(win.web.zoomFactor() - fit()) < 0.01
         win.resize(1280, 860)
         steps = []
         def js(code, key=None):
@@ -108,7 +109,7 @@ def run():
         js("document.querySelector('.sc-title') && document.querySelector('.sc-title').textContent", "scene_title")
         js("window.__d1 = null; __drive('1').then(function (n) { window.__d1 = n; });")
         until("window.__d1 !== null && !!document.querySelector('[data-action=\\'siege-begin\\']')", 30000)
-        js("document.querySelector('.big-number') && document.querySelector('.big-number').textContent", "camp_number")
+        js("document.querySelector('.t-big b') && document.querySelector('.t-big b').textContent", "camp_number")
         def check_prologue():
             prog = win.state.data["story"]
             results["seen"] = sorted(prog["seen"]); results["met"] = sorted(prog["met"]); results["story_vars"] = sorted(prog["vars"])
@@ -241,8 +242,23 @@ def run():
                 win.web.evalWithCallback("Game._state.phase", lambda v: (results.__setitem__("held_key_phase", v), next_()))
             QTimer.singleShot(400, again)
         steps.append(held_key)
-        def zoomed(): win.cmd_settings_set("ui_zoom", 110); results["zoom_changes"] = abs(win.web.zoomFactor() - 1.1) < 0.01; win.cmd_settings_set("ui_zoom", 100)
+        def zoomed(): win.cmd_settings_set("ui_zoom", 110); results["zoom_changes"] = abs(win.web.zoomFactor() - 1.1 * fit()) < 0.01; win.cmd_settings_set("ui_zoom", 100)
         py(zoomed)
+        def pinch():  # a touchpad pinch reaches Qt as Ctrl + wheel: the page magnifies, the page's own scale stays put
+            from aqt.qt import QApplication, QPoint, QPointF, QWheelEvent, Qt
+            box, factor = win.web.focusProxy() or win.web, win.web.zoomFactor()
+            mid = QPointF(win.web.width() / 2, win.web.height() / 2)
+            for _ in range(6):
+                QApplication.sendEvent(box, QWheelEvent(mid, QPointF(box.mapToGlobal(mid.toPoint())), QPoint(0, 0), QPoint(0, 120), Qt.MouseButton.NoButton,
+                                                        Qt.KeyboardModifier.ControlModifier, Qt.ScrollPhase.NoScrollPhase, False))
+            results["_factor"] = factor
+        py(pinch); wait(700)
+        js("Stage.zoom()", "pinch_zoom")
+        py(lambda: results.__setitem__("pinch_factor_kept", abs(win.web.zoomFactor() - results["_factor"]) < 0.001))
+        js("Stage.reset()")
+        def resized(): win.resize(1000, 640)
+        py(resized); wait(400)
+        py(lambda: results.__setitem__("resize_fits", abs(win.web.zoomFactor() - fit()) < 0.01 and win.web.width() < 1010)); js("innerWidth + 'x' + innerHeight", "page_size_small")
         js("Game._reload()"); wait(400)
         js("Game._state.restart === false", "no_restart_notice")
         js("Bridge.call('log', {message: 'smoke: page error logging works', where: 'smoke'}).then(function () { window.__logok = 1; })")

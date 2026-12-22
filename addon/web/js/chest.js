@@ -3,7 +3,7 @@
  * Draws the open chest in the same iron-gall ink as the map and the ledgers. What the player has is inked
  * and coloured; what Dagmar still has is a faint pencil outline; Ilse's margin notes stand in the chest as
  * bound pages, one more every few shelf days. Also draws the small pieces that turn up elsewhere once they are
- * owned: the ribbon down a page, the sandglass by its header, the herbs over the shelf.
+ * owned: the ribbon down a page and the sandglass by its header. On the war table they are table.js's.
  * Pure string builders: app.js owns the state, the keys and the bridge calls.
  */
 (function () {
@@ -113,18 +113,6 @@
   }
 
   // ---------- pieces that turn up elsewhere ----------
-  /** Hung over the shelf's panel at camp. */
-  function garland() {
-    var out = "", cols = ["#7f8f5d", "#94884e", "#6f7f66"];
-    for (var i = 0; i < 6; i++) {
-      var x = 22 + i * 40, y = 9 + Math.sin(i * 1.4 + 0.6) * 3.4, k = 0.82 + ((i * 31) % 7) / 18, col = cols[i % 3];
-      out += '<path d="M' + x + " " + f(y) + ' v7" stroke="#8a7a62" stroke-width="1"/>';
-      for (var j = -2; j <= 2; j++) out += '<path d="M' + x + " " + f(y + 7) + " q" + f(j * 2) + " " + f(12 * k) + " " + f(j * 5 * k) + " " + f((27 - Math.abs(j) * 3) * k) + '" stroke="' + col + '" stroke-width="' + f(3.6 - Math.abs(j) * 0.5) + '" stroke-opacity=".85"/>';
-      out += '<path d="M' + (x - 3.5) + " " + f(y + 8) + ' h7" stroke="#b4532c" stroke-width="2"/>';
-    }
-    return '<svg class="garland" viewBox="0 0 250 46" aria-hidden="true"><g fill="none" stroke-linecap="round"><path d="M2 4 Q62 15 125 9 T248 5" stroke="#8a7a62" stroke-width="1.2"/>' + out + "</g></svg>";
-  }
-
   /** Down the edge of a page: how far this crate has come. */
   function ribbon(done, size) {
     var part = Math.max(0, Math.min(1, done / (size || 10)));
@@ -141,17 +129,8 @@
       (p > 0 && p < 1 ? '<path class="gf" d="M11 15.6 V28"/>' : "") + "</svg>";
   }
 
-  // ---------- the camp's strip and the chest's own screen ----------
+  // ---------- the chest's own screen ----------
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many || one + "s"); }
-
-  function strip(chest, button) {
-    var owned = (chest.items || []).filter(function (i) { return i.owned; }).length, notes = (chest.notes || []).length;
-    var can = !chest.traded_today && (chest.items || []).some(function (i) { return !i.owned && i.afford; });
-    var news = chest.unread ? '<b class="hot">' + plural(chest.unread, "new page") + " to read</b>" : can ? "<b>Dagmar has something you can afford</b>" :
-      notes < chest.total ? "Next page in " + plural(chest.next_in, "shelf day") : "Every page is open";
-    return '<section class="panel chest-strip" data-action="chest-open">' + svg(chest, { mini: true }) + '<div class="cs-text"><div class="eyebrow">The medic\'s shelf</div><h2 class="panel-title">The medic\'s chest</h2>' +
-      '<div class="cs-line">' + owned + " of " + (chest.items || []).length + " things · " + notes + " of " + chest.total + " pages · " + news + "</div></div>" + button + "</section>";
-  }
 
   function itemList(chest, sel) {
     return (chest.items || []).map(function (i) {
@@ -192,5 +171,5 @@
     return '<section class="ch-page"><div class="chp-run">The Mind and Its Ailments</div><h2>' + esc(note.title) + '</h2><p class="chp-print">' + esc(note.book) + '</p><p class="chp-ink">' + esc(note.note) + "</p></section>";
   }
 
-  window.Chest = { svg: svg, garland: garland, ribbon: ribbon, glass: glass, strip: strip, screen: screen, page: page };
+  window.Chest = { svg: svg, ribbon: ribbon, glass: glass, screen: screen, page: page };
 })();

@@ -1,0 +1,125 @@
+/* The war table (D82): things on a table, at a fixed 1280 x 620, scaled to the window by stage.js. */
+body.on-table .screen { padding: 0; overflow: visible; display: block; }
+body.on-table .topbar { background: linear-gradient(180deg, rgba(10,7,6,.86), rgba(10,7,6,.34) 70%, transparent); border-bottom-color: transparent; }
+body.on-table .topbar, body.on-table .hotkeys, body.on-table .veil { z-index: 2; } body.on-table .topbar { position: relative; }
+body.on-table .embers { z-index: 2; opacity: .8; }
+body.on-table .hotkeys { position: absolute; left: 0; right: 0; bottom: 0; text-shadow: 0 1px 3px #000, 0 0 10px #000; color: #b3a48f; pointer-events: none; }
+.table { position: absolute; left: 0; top: 0; width: 1280px; height: 620px; transform-origin: 0 0; }
+.screen > .table { animation: none; }
+.t-thing, .t-prop, .t-art, .t-back { position: absolute; }
+.t-prop { width: 0; height: 0; transform-origin: 0 0; pointer-events: none; }
+.t-art { max-width: none; pointer-events: none; user-select: none; }
+.t-back { left: 0; top: 0; pointer-events: none; }
+.t-dark { position: absolute; left: -900px; top: -500px; width: 3080px; height: 1620px;
+  background: linear-gradient(90deg, rgba(8,6,6,.97) 0, rgba(8,6,6,.95) 900px, rgba(8,6,6,.62) 1120px, rgba(8,6,6,0) 1330px),
+    radial-gradient(900px 560px at 1660px 780px, transparent 52%, rgba(6,4,4,.55) 100%); }
+.t-thing[data-action] { cursor: pointer; }
+.t-thing { transition: transform .22s var(--ease), filter .22s; }
+.t-thing[data-action]:hover { transform: translateY(-3px); }
+.t-thing[data-action]:hover > .t-art, .t-thing[data-action]:hover > .t-prop .t-art { filter: brightness(1.08); }
+
+/* ink on paper */
+.t-paper, .t-book, .t-letter .t-cap, .spread { color: #2c1c10; font-family: "EB Garamond", var(--font-story); }
+.t-order { --tilt: -.55deg; } .t-slip { --tilt: .5deg; } .t-letter { --tilt: -.8deg; } .t-map { --tilt: 1.6deg; } .t-report { --tilt: -.35deg; } .t-note { --tilt: .8deg; }
+.t-order, .t-slip, .t-letter, .t-map, .t-report, .t-note { transform: rotate(var(--tilt)); }
+.t-letter[data-action]:hover, .t-map[data-action]:hover { transform: rotate(var(--tilt)) translateY(-3px); }
+.t-in { position: absolute; inset: 0; }
+.t-order .t-in { padding: 34px 40px 28px 42px; display: flex; flex-direction: column; }
+.t-eye { font-variant: all-small-caps; letter-spacing: .1em; font-size: 17px; color: rgba(44,28,16,.68); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-order .t-eye { max-width: 215px; }
+.t-h { font-family: "IM Fell English", var(--font-story); font-weight: 400; font-size: 34px; line-height: 1.08; margin: 1px 0 0; color: #22150b; }
+.t-in h3, .t-tag h3, .t-page h3 { font-family: "IM Fell English", var(--font-story); font-weight: 400; margin: 0; }
+.t-big { display: flex; align-items: baseline; gap: 12px; margin-top: 6px; }
+.t-big b { font-family: "IM Fell English", var(--font-story); font-weight: 400; font-size: 66px; line-height: .98; color: #7c2812; }
+.t-big span { font-style: italic; font-size: 20px; color: rgba(44,28,16,.8); }
+.t-tally { display: flex; gap: 26px; margin: 8px 0 2px; padding-bottom: 8px; border-bottom: 1px solid rgba(60,38,20,.32); font-variant: all-small-caps; letter-spacing: .06em; font-size: 17px; color: rgba(44,28,16,.75); }
+.t-tally b { font-variant: normal; letter-spacing: 0; font-size: 25px; font-weight: 600; color: #22150b; margin-right: 6px; }
+.t-rule { position: relative; display: flex; height: 7px; margin: 11px 0 6px; border: 1px solid rgba(60,38,20,.6); border-radius: 5px 4px 6px 4px; overflow: hidden; }
+.t-rule i { display: block; height: 100%; background: repeating-linear-gradient(118deg, rgba(124,40,18,.92) 0 2px, rgba(163,65,29,.72) 2px 4px); transition: width .4s var(--ease); }
+.t-rule i.lost { background: repeating-linear-gradient(62deg, rgba(44,28,16,.7) 0 1px, transparent 1px 4px); }
+.t-line { margin: 3px 0 0; font-size: 17.5px; line-height: 1.32; }
+.t-line b { font-weight: 600; } .t-line.faint { color: rgba(44,28,16,.7); font-style: italic; font-size: 16.5px; }
+.t-text { margin: 10px 0 0; font-size: 19px; line-height: 1.38; }
+.t-paper .good, .t-paper b.good { color: #47602a; }
+.t-line .key { display: inline-block; width: 11px; height: 11px; margin: 0 5px -1px 0; border: 1px solid rgba(60,38,20,.6); } .t-line .key.kept { background: #a3411d; } .t-line .key.lost { margin-left: 10px; background: repeating-linear-gradient(62deg, rgba(44,28,16,.7) 0 1px, transparent 1px 3px); }
+.t-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .t-order .t-row { margin-top: auto; flex-wrap: nowrap; gap: 10px; } .t-order .btn { white-space: nowrap; }
+.t-row .row { margin: 0; }
+.t-done { font-style: italic; font-size: 18px; color: #47602a; white-space: nowrap; }
+/* buttons on paper: a wax-red stamp, and one only outlined in ink */
+.t-paper .btn { font-family: var(--font-ui); padding: 9px 15px; gap: 10px; font-size: 16.5px; border: 1.5px solid rgba(60,38,20,.62); border-radius: 5px 7px 5px 6px; background: rgba(255,248,230,.18); color: #2c1c10; letter-spacing: .07em; }
+.t-paper .btn:hover { background: rgba(255,248,230,.5); border-color: #7c2812; }
+.t-paper .btn.primary { color: #fbeedb; border-color: #5c160d; background: radial-gradient(120% 160% at 30% 0%, #b5402a, #8e2417 55%, #74190f); box-shadow: 0 2px 5px rgba(40,16,6,.5), inset 0 1px 0 rgba(255,214,180,.35), inset 0 -2px 4px rgba(50,8,4,.35); }
+.t-paper .btn.primary:hover { background: radial-gradient(120% 160% at 30% 0%, #c94d34, #a02c1d 55%, #82200f); box-shadow: 0 3px 9px rgba(40,16,6,.55), inset 0 1px 0 rgba(255,214,180,.4); }
+.t-paper .btn.primary .kbd { border-color: rgba(251,238,219,.6); }
+.t-paper .btn.ghost { background: none; color: rgba(44,28,16,.85); }
+
+/* the slip, the letter, the map */
+.t-slip .t-in { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 6px 26px 6px 28px; }
+.t-slip h3 { font-size: 23px; line-height: 1.1; } .t-slip .btn { white-space: nowrap; }
+.t-cap { position: absolute; font-size: 15.5px; line-height: 1.22; text-align: center; }
+.t-cap .kbd, .t-tag .kbd, .t-open .kbd { height: 19px; min-width: 19px; font-size: 11px; padding: 0 4px; font-family: var(--font-ui); vertical-align: 1px; }
+.t-letter .t-cap { left: 16px; right: 16px; bottom: 6px; height: 40px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; column-gap: 4px; font-style: italic; }
+.t-letter.open .t-cap { font-style: normal; font-size: 16px; line-height: 1.2; display: block; } .t-letter.open .t-cap b { display: block; font-family: "IM Fell English", var(--font-story); font-weight: 400; font-size: 20px; line-height: 1; }
+.t-letter.due .t-in { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; padding: 14px 24px; }
+.t-letter.due h3 { font-size: 30px; line-height: 1.1; } .t-letter.due .btn { margin-top: 8px; }
+.t-ember { position: absolute; left: 77px; top: 54px; width: 96px; height: 96px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,150,70,.62), rgba(240,96,40,.22) 60%, transparent); animation: ember 2.8s ease-in-out infinite; pointer-events: none; }
+@keyframes ember { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+.t-sketch { position: absolute; inset: 0; width: 100%; height: 100%; }
+.t-sketch path { fill: none; stroke: #2a1a0f; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; stroke-opacity: .85; }
+.t-sketch path:first-child { stroke: #8a2a14; stroke-width: 2.4; stroke-dasharray: 7 5; } .t-sketch .w { stroke-width: 3.4; stroke-opacity: .3; } .t-sketch .h { stroke-width: 1; stroke-opacity: .5; } .t-sketch .x { stroke: #8a2a14; stroke-width: 2.8; }
+.t-sketch .d { fill: #8a2a14; }
+.t-map .t-cap { left: 16px; bottom: 11px; color: #1f130a; font-family: "IM Fell English", var(--font-story); font-size: 18px; }
+
+/* the open book */
+.t-page { position: absolute; top: 24px; width: 186px; height: 238px; } .t-page.l { left: 34px; } .t-page.r { left: 250px; }
+.t-page h3 { font-size: 23px; line-height: 1.05; padding-bottom: 5px; border-bottom: 3px double rgba(60,38,20,.42); }
+.t-figs { display: flex; justify-content: space-between; margin-top: 8px; }
+.t-page .metric { padding: 0; border: 0; background: none; } .t-page .metric .v { font-family: "IM Fell English", var(--font-story); font-weight: 400; font-size: 31px; line-height: 1; margin: 0; color: #7c2812; }
+.t-page .metric .k { font-variant: all-small-caps; text-transform: none; letter-spacing: .04em; font-size: 15.5px; line-height: 1; margin-top: 3px; color: rgba(44,28,16,.72); }
+.t-bars { display: block; width: 180px; height: 49px; margin: 13px 0 8px 2px; }
+.t-bars path { fill: none; stroke: #a3411d; stroke-width: 6.4; stroke-opacity: .82; } .t-bars .now { stroke: #6d1f0e; stroke-opacity: 1; } .t-bars .none { stroke-width: 1.2; stroke: #3a2718; stroke-opacity: .4; } .t-bars .base { stroke: #3a2718; stroke-width: 1.3; stroke-opacity: .8; }
+.t-page .t-line.faint { font-size: 15px; line-height: 1.25; }
+.t-open { position: absolute; right: 0; bottom: 0; font-size: 15px; font-style: italic; color: rgba(44,28,16,.75); }
+
+/* the chest and its tag */
+.t-tag { position: absolute; left: 208px; top: 6px; width: 152px; text-shadow: 0 1px 4px #000, 0 0 12px rgba(0,0,0,.7); color: #eadcc2; font-family: "EB Garamond", var(--font-story); }
+.t-tag h3 { font-size: 21px; line-height: 1.1; color: #f3e6cc; white-space: nowrap; } .t-tag p { margin: 3px 0 0; font-size: 15.5px; line-height: 1.18; color: #cdbda1; } .t-tag .hot { color: #ffb071; font-weight: 500; }
+.t-flame { position: absolute; width: 420px; height: 420px; margin: -210px 0 0 -210px; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(255,190,104,.36), rgba(255,150,64,.13) 42%, transparent); animation: flame 6s ease-in-out infinite; }
+@keyframes flame { 0%, 100% { opacity: .84; } 17% { opacity: 1; } 34% { opacity: .78; } 52% { opacity: .96; } 71% { opacity: .82; } 86% { opacity: .98; } }
+
+/* Hoederer, across the table */
+.t-man { position: absolute; left: -46px; top: -34px; width: 420px; height: 654px; overflow: visible; }
+.t-man .portrait { position: absolute; left: 0; top: 0; width: 420px; height: 525px; aspect-ratio: auto; border: 0; background: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 13%, #000 74%, transparent 99%), linear-gradient(180deg, transparent 0, #000 9%, #000 62%, transparent 97%); -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent 0, #000 13%, #000 74%, transparent 99%), linear-gradient(180deg, transparent 0, #000 9%, #000 62%, transparent 97%); mask-composite: intersect; }
+.t-man .portrait::after { display: none; } .t-man .portrait .nameplate { display: none; }
+.t-man .portrait .placeholder { width: 40%; }
+.t-man .portrait.parchment, .t-man .portrait.parchment .portrait-frame { background: none; }
+.t-man .speech { position: absolute; left: 64px; bottom: 6px; width: 306px; min-height: 0; padding: 0; font-size: 23px; line-height: 1.3; text-shadow: 0 1px 2px #000, 0 0 14px rgba(0,0,0,.85); color: #f0e5d2; }
+.t-man .speech.long { font-size: 20px; line-height: 1.28; }
+.t-man .speech::before { content: "Hoederer"; position: static; display: block; margin-bottom: 5px; font-family: var(--font-ui); font-size: 13px; line-height: 1.2; letter-spacing: .26em; text-transform: uppercase; color: var(--ember-2); font-style: normal; font-weight: 500; }
+.t-man .speech.quiet { color: #c0b19a; } .t-man .speech.quiet::before { display: none; }
+
+/* the notes and reports */
+.t-note { z-index: 4; } .t-note .t-in { padding: 22px 30px; } .t-note h3 { font-size: 25px; } .t-note .t-row { margin-top: 10px; } .t-note .t-line { font-size: 16.5px; }
+.t-report .t-in { padding: 40px 48px 32px 52px; display: flex; flex-direction: column; } .t-report .t-h { font-size: 40px; }
+.t-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 26px; margin: 16px 0 10px; }
+.t-grid .metric, .sp-figs .metric { padding: 0 0 7px; border: 0; border-bottom: 1px solid rgba(60,38,20,.32); border-radius: 0; background: none; }
+.t-grid .metric .k, .sp-figs .metric .k { font-variant: all-small-caps; text-transform: none; letter-spacing: .06em; font-size: 17px; color: rgba(44,28,16,.72); }
+.t-grid .metric .v, .sp-figs .metric .v { font-family: "IM Fell English", var(--font-story); font-weight: 400; font-size: 34px; line-height: 1.05; margin: 0; color: #7c2812; }
+.t-report .facts { margin: 7px 0 0; font-size: 18.5px; line-height: 1.32; color: #2c1c10; } .t-report .facts b { color: #22150b; }
+.t-report .t-row { margin-top: auto; }
+
+/* the ledgers, brought close */
+.spread { position: relative; width: 1048px; height: 650px; max-width: 98vw; }
+.spread .t-art { filter: drop-shadow(0 24px 60px rgba(0,0,0,.6)); }
+.sp-page { position: absolute; top: 48px; width: 420px; height: 560px; } .sp-page.l { left: 76px; } .sp-page.r { left: 568px; }
+.sp-page h2 { font-family: "IM Fell English", var(--font-story); font-weight: 400; font-size: 36px; line-height: 1; margin: 0; }
+.sp-figs { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 26px; margin-top: 10px; padding-top: 10px; border-top: 3px double rgba(60,38,20,.42); }
+.sp-figs .metric .v .u { font-family: "EB Garamond", var(--font-story); font-style: italic; font-size: 17px; letter-spacing: 0; color: rgba(44,28,16,.75); } .sp-figs .metric .s { font-size: 15.5px; line-height: 1.2; letter-spacing: 0; color: rgba(44,28,16,.75); }
+.spread .inkchart { width: 420px; margin-top: 12px; filter: drop-shadow(0 2px 4px rgba(60,38,20,.45)); }
+.spread .spark-caption { margin-top: 8px; color: rgba(44,28,16,.8); font-size: 15px; line-height: 1.35; letter-spacing: 0; } .spread .spark-caption > span { display: block; } .spread .spark-caption .ic-key:first-child { margin-left: 0; }
+.sp-close { position: absolute; right: 58px; top: 56px; border: 0; background: none; color: rgba(44,28,16,.7); cursor: pointer; }
+.reduce .t-flame, .reduce .t-ember { animation: none; }
+.t-field { position: absolute; left: 40px; right: 38px; bottom: 82px; height: 112px; opacity: .5; }
+.t-field path { fill: none; stroke: #3a2616; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; } .t-field .f { stroke-width: .9; stroke-opacity: .75; } .t-field .r { stroke: #8a2a14; fill: rgba(138,42,20,.35); }

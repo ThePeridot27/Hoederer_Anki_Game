@@ -38,6 +38,8 @@ checks = {"camp rendered": bool(r.get("camp_number")), "kept one": r.get("kept")
           "battle sounds rendered in Anki": int(r.get("sound_takes") or 0) >= 30,
           "recorded battle sounds load in Anki": int(r.get("sound_recorded") or 0) >= 30,
           "the window fits the screen": r.get("window_fits") is True and r.get("zoom_set") is True and r.get("zoom_changes") is True,
+          "a pinch magnifies the picture and leaves the page's scale alone": float(r.get("pinch_zoom") or 1) > 1.05 and r.get("pinch_factor_kept") is True,
+          "the page keeps its scale to the window": r.get("resize_fits") is True,
           "a trade for the medic's chest": r.get("chest_trade") == "130,1",
           "a held key reveals and never grades": r.get("held_key_graded") == 0 and r.get("held_key_phase") == "scompare",
           "no timeouts": not r.get("timeouts"),

@@ -1,19 +1,22 @@
-/* The game's sounds. Most kinds are recorded takes from web/sounds (D70, D71); the recipes below make the rest in
+/* The game's sounds. Most kinds are recorded takes from web/sounds (D70, D71, D83); the recipes below make the rest in
  * code, and stand in for any recording that can't load.
  *
- * Every recipe is rendered offline (OfflineAudioContext) into several variants when the game starts. Playing one picks a variant (never the same twice in a row) and nudges
- * its pitch, level and stereo position, so a long session never hears the same clash twice.
- *   hit      right answer: a blade swing into steel, flesh or a shield
- *   heavy    right answer on a streak of 5+: the same, harder, with a drum under it
- *   rally    every 10 in a row: a horn and a distant cheer
- *   miss     wrong answer: a blow taken, a grunt, gear rattling
- *   fall     a word lost in the Siege: struck down, hitting the ground
- *   complete a session done: war drums and a horn call
- *   reveal   the medic's shelf shows the answer: a blade drawn
- *   click    story choices and buttons: a wooden tick
- * Ambience: "battle" (distant fighting, wind) for the Siege and the watch, "tent" (a fire, wind)
- * for the medic's shelf. Files in user_files/sounds named <kind>.ogg, <kind>_2.wav ... replace
- * a kind's built-in variants.
+ *   hit, heavy, rally      right answers in the Siege and on the watch: steel, harder steel, every tenth a horn call
+ *   miss, fall             a blow taken; a word lost in the Siege
+ *   charge, charge_big     a bundle of kanji; the Siege broken
+ *   complete               a session done: drums and horns
+ *   heal, heal_strong      right answers on the medic's shelf: one written tune, a note at a time, a chord every fifth
+ *   fizzle                 a card missed on the shelf: two low plucked notes
+ *   reveal, book, close    a page turned, the shelf opened, the shelf closed
+ *   crate                  a crate of supplies
+ *   paper, seal, chest, click   the things on the war table, and the story's choices
+ * Ambience: "battle" (distant fighting, wind) for the Siege and the watch, "tent" (a fire, wind) for the medic's shelf.
+ * Files in user_files/sounds named <kind>.ogg, <kind>_2.wav ... replace a kind's built-in takes.
+ *
+ * Nothing here may cut a sound short (D83): the output is kept awake by a noise far below hearing, because an output
+ * that has gone to sleep swallows the start of the next sound; the buffer is long enough for a busy small laptop; a
+ * limiter holds overlapping sounds together; the ambience loops without a seam; and a sound that couldn't be ready in
+ * time is dropped, not played late.
  */
 (function () {
   "use strict";
@@ -25,11 +28,17 @@
   var overrides = {}; // kind -> [url]
   var ready = null;
   var amb = { kind: null, src: null, gain: null };
+  var out = null, ambOut = null, ambReady = {}; // the sounds' own bus (limited), the ambience's (ducked under a spoken word)
   var kit = {}; // things in the medic's chest that make a sound: bell, kettle
-  var GAIN = { hit: 0.5, heavy: 0.6, rally: 0.55, miss: 0.55, fall: 0.6, complete: 0.7, reveal: 0.5, click: 0.6, bell: 0.5,
-    charge: 0.45, charge_big: 0.5, heal: 0.55, heal_strong: 0.55, fizzle: 0.5, crate: 0.55 };
+  var GAIN = { hit: 0.5, heavy: 0.55, rally: 0.6, miss: 0.5, fall: 0.5, complete: 0.6, reveal: 0.75, click: 0.7, bell: 0.5,
+    charge: 0.45, charge_big: 0.5, heal: 0.62, heal_strong: 0.62, fizzle: 0.62, crate: 0.6, book: 0.7, close: 0.62, paper: 0.75, seal: 0.6, chest: 0.6 };
   // recorded-only kinds; if their files can't load, the nearest code-made sound plays instead
-  var FALLBACK = { charge: "rally", charge_big: "rally", heal: "reveal", heal_strong: "reveal", fizzle: "miss", crate: "complete" };
+  var FALLBACK = { charge: "rally", charge_big: "rally", heal: "bell", heal_strong: "bell", fizzle: "click", crate: "complete",
+    book: "reveal", close: "complete", paper: "reveal", seal: "click", chest: "click" };
+  // anything with a melody in it stays in tune; the rest is nudged so no two blows are the same
+  var IN_TUNE = { heal: 1, heal_strong: 1, fizzle: 1, close: 1, crate: 1, complete: 1, rally: 1, bell: 1 };
+  // the shelf's tune: ten notes of the scale (0 = low D, 9 = high B), four to a phrase, and the chord on every fifth card
+  var TUNE = [[3, 4, 6, 5], [5, 4, 3, 2], [2, 3, 5, 6], [6, 5, 4, 3], [3, 5, 7, 6], [5, 6, 4, 3], [2, 4, 5, 7], [6, 7, 5, 4]];
 
   function rnd(a, b) { return a + Math.random() * (b - a); }
   function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
@@ -38,7 +47,14 @@
     if (!ctx) {
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
-      ctx = new AC();
+      try { ctx = new AC({ latencyHint: 0.045 }); } catch (e) { ctx = new AC(); }
+      var lim = ctx.createDynamicsCompressor();
+      lim.threshold.value = -7; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.16;
+      out = ctx.createGain(); out.connect(lim); lim.connect(ctx.destination);
+      ambOut = ctx.createGain(); ambOut.connect(ctx.destination);
+      var n = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = n.getChannelData(0), awake = ctx.createBufferSource();
+      for (var i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * 4e-5; // about -90 dB: silence to an ear, not to a sound card
+      awake.buffer = n; awake.loop = true; awake.connect(ctx.destination); awake.start();
     }
     if (ctx.state === "suspended") ctx.resume();
     return ctx;
@@ -210,9 +226,9 @@
       [0.02, 0.32, 0.5, 0.8].forEach(function (t, i) { drum(c, out, t, i === 3 ? 1 : 0.75); });
       horn(c, out, 0.95, 146.83, 1.5, 0.2); cheer(c, out, 1.0, 2.0, 0.04);
     } },
-    reveal: { n: 3, dur: 0.9, wet: 0.2, make: function (c, out) {
-      noise(c, out, 0.02, rnd(0.28, 0.38), "bandpass", rnd(1800, 2400), rnd(4200, 5600), 3, 0.25, 0.08);
-      sine(c, out, 0.3, rnd(1900, 2300), null, 0.5, 0.04); sine(c, out, 0.3, rnd(5100, 5600), null, 0.3, 0.02);
+    reveal: { n: 3, dur: 0.8, wet: 0.08, make: function (c, out) { // a page turned
+      noise(c, out, 0.03, rnd(0.2, 0.28), "bandpass", rnd(1500, 2100), rnd(2800, 3600), 0.8, 0.16, 0.09);
+      noise(c, out, rnd(0.27, 0.32), 0.05, "lowpass", 1400, 500, 0.8, 0.14, 0.004);
     } },
     // the brass bell from the medic's chest: small, struck once, on the fifth of the old crate sound's key
     bell: { n: 2, dur: 2.4, wet: 0.22, make: function (c, out) {
@@ -234,7 +250,7 @@
   }
 
   function renderAmbience(kind, withKettle) {
-    var dur = 16, c = new OfflineAudioContext(2, SR * dur, SR), out = bus(c, 0.5);
+    var dur = 18.5, c = new OfflineAudioContext(2, SR * dur, SR), out = bus(c, 0.5);
     // wind: low noise breathing slowly
     var s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
     s.buffer = noiseBuffer(c, dur); f.type = "lowpass"; f.frequency.value = kind === "tent" ? 380 : 520; f.Q.value = 0.6;
@@ -259,7 +275,17 @@
         for (var l = rnd(1, 2.5); l < dur - 0.5; l += rnd(1.6, 4)) for (var n = 0; n < 2 + Math.floor(rnd(0, 3)); n++) noise(c, out, l + n * rnd(0.05, 0.09), 0.014, "bandpass", rnd(2600, 3400), null, 9, rnd(0.12, 0.26), 0.001);
       }
     }
-    return c.startRendering();
+    return c.startRendering().then(function (b) { return seamless(b, 2.5); });
+  }
+  /** Lay the last seconds over the first, so the loop has no seam (it used to jump every sixteen seconds). */
+  function seamless(b, over) {
+    var x = Math.floor(b.sampleRate * over), n = b.length - x, loop = new AudioBuffer({ numberOfChannels: b.numberOfChannels, length: n, sampleRate: b.sampleRate });
+    for (var ch = 0; ch < b.numberOfChannels; ch++) {
+      var from = b.getChannelData(ch), to = loop.getChannelData(ch);
+      to.set(from.subarray(0, n));
+      for (var i = 0; i < x; i++) { var a = (i / x) * Math.PI / 2; to[i] = from[i] * Math.sin(a) + from[n + i] * Math.cos(a); }
+    }
+    return loop;
   }
 
   var decoded = 0; // recorded takes that loaded (for checks)
@@ -289,12 +315,17 @@
       jobs.push(Promise.all(urls.map(function (u, n) { return decodeUrl(u).then(function (b) { slots[n] = b; }, function () {}); }))
         .then(function () { bank[kind] = slots.filter(Boolean); if (!bank[kind].length) return synth(); }));
     });
-    ["battle", "tent"].forEach(function (k) {
-      var urls = overrides["ambience_" + k] || [];
-      jobs.push((urls.length ? decodeUrl(urls[0]) : renderAmbience(k, kit.kettle)).then(function (b) { bank["ambience_" + k] = [b]; }, function () {}));
-    });
     ready = Promise.all(jobs);
     return ready;
+  }
+
+  // made only when first heard: rendering it takes a slow laptop a moment
+  function prepareAmbience(k) {
+    if (!ambReady[k]) {
+      var urls = overrides["ambience_" + k] || [];
+      ambReady[k] = (urls.length ? decodeUrl(urls[0]) : renderAmbience(k, kit.kettle)).then(function (b) { bank["ambience_" + k] = [b]; }, function () {});
+    }
+    return ambReady[k];
   }
 
   function play(kind, opts) {
@@ -302,38 +333,45 @@
     if (!c || !volume) return;
     var list = bank[kind];
     if (ready && list && !list.length && FALLBACK[kind]) return play(FALLBACK[kind], opts);
-    if (!list || !list.length) { prepare().then(function () { if (bank[kind] && (bank[kind].length || FALLBACK[kind])) play(kind, opts); }); return; }
+    if (!list || !list.length) {
+      var asked = performance.now();
+      prepare().then(function () { if (performance.now() - asked < 200 && bank[kind] && (bank[kind].length || FALLBACK[kind])) play(kind, opts); });
+      return;
+    }
     var i = opts && opts.take != null ? Math.max(0, Math.min(list.length - 1, opts.take)) : Math.floor(Math.random() * list.length);
     if (!(opts && opts.take != null) && list.length > 1 && i === last[kind]) i = (i + 1) % list.length;
     last[kind] = i;
     var src = c.createBufferSource(), g = c.createGain(), pan = c.createStereoPanner ? c.createStereoPanner() : null;
     src.buffer = list[i];
-    src.playbackRate.value = opts && opts.steady ? 1 : rnd(0.94, 1.06); // notes stay in tune
-    g.gain.value = (GAIN[kind] || 0.7) * volume * rnd(0.82, 1.0) * ((opts && opts.gain) || 1);
+    src.playbackRate.value = IN_TUNE[kind] ? 1 : rnd(0.95, 1.05);
+    g.gain.value = (GAIN[kind] || 0.7) * volume * rnd(0.88, 1.0) * ((opts && opts.gain) || 1);
     src.connect(g);
-    if (pan) { pan.pan.value = rnd(-0.28, 0.28); g.connect(pan); pan.connect(c.destination); } else g.connect(c.destination);
+    if (pan) { pan.pan.value = IN_TUNE[kind] ? 0 : rnd(-0.22, 0.22); g.connect(pan); pan.connect(out); } else g.connect(out);
     src.start(c.currentTime + ((opts && opts.delay) || 0));
   }
 
   function setAmbience(kind) {
     var c = ac();
     if (amb.kind === kind && amb.src) return;
+    amb.wanted = null;
     if (amb.src) {
       var old = amb;
       try { old.gain.gain.setTargetAtTime(0.0001, c.currentTime, 0.5); old.src.stop(c.currentTime + 2); } catch (e) { /* stopped */ }
       amb = { kind: null, src: null, gain: null };
     }
     if (!kind || !c || !volume || !ambienceOn) return;
-    prepare().then(function () {
+    amb.wanted = kind;
+    prepareAmbience(kind).then(function () {
+      if (amb.wanted !== kind) return; // left again before it was ready
       var b = bank["ambience_" + kind];
       if (!b || !b.length || amb.src) return;
       var src = c.createBufferSource(), g = c.createGain();
       src.buffer = b[0]; src.loop = true;
       g.gain.setValueAtTime(0.0001, c.currentTime);
       g.gain.setTargetAtTime(0.32 * volume, c.currentTime, 1.2);
-      src.connect(g); g.connect(c.destination);
+      src.connect(g); g.connect(ambOut);
       src.start(c.currentTime, rnd(0, b[0].duration - 1));
-      amb = { kind: kind, src: src, gain: g };
+      amb = { kind: kind, src: src, gain: g, wanted: kind };
     });
   }
 
@@ -349,13 +387,17 @@
       var kettle = !!(owned && owned.kettle), changed = kettle !== !!kit.kettle;
       kit = { bell: !!(owned && owned.bell), kettle: kettle };
       if (changed && ready && !(overrides.ambience_tent || []).length) {
-        ready.then(function () { return renderAmbience("tent", kettle); }).then(function (b) {
-          bank.ambience_tent = [b];
-          if (amb.kind === "tent") { setAmbience(null); setAmbience("tent"); }
-        }, function () {});
+        delete ambReady.tent;
+        if (amb.kind === "tent") { setAmbience(null); setAmbience("tent"); }
       }
     },
-    setOverrides: function (map) { overrides = map || {}; ready = null; bank = {}; },
+    setOverrides: function (map) { overrides = map || {}; ready = null; bank = {}; ambReady = {}; },
+    /** A word is about to be spoken by Anki's own player: step back from it for a moment. */
+    duck: function (seconds) {
+      if (!ctx || !ambOut) return;
+      var t = ctx.currentTime, g = ambOut.gain;
+      g.cancelScheduledValues(t); g.setTargetAtTime(0.35, t, 0.08); g.setTargetAtTime(1, t + (seconds || 2.2), 0.5);
+    },
     prepare: prepare,
     play: play,
     ambience: setAmbience,
@@ -369,23 +411,30 @@
     miss: function () { play("miss"); },
     // a bundle of kanji: the cavalry charge, landing on the old bundle sound; the big one when the Siege breaks
     charge: function (big) { play(big ? "charge_big" : "charge"); play("complete", { delay: big ? 2.6 : 2.0 }); },
-    // the medic's shelf: each right answer is a note, walking up and down the scale, so a streak is a tune
+    // the medic's shelf: a tune, one note to a card. Every fifth in a row closes the phrase with a chord. A miss ends the
+    // phrase early; the next card begins the next one, so a bad patch never plays the same opening over and over.
     heal: function (run) {
       run = Number(run) || 0;
-      if (run > 0 && run % 5 === 0) { play("heal_strong"); return; }
-      var n = (bank.heal || []).length || 10, steps = [-2, -1, -1, 1, 1, 2];
-      if (melody == null || run <= 1) melody = Math.floor(n / 2) - 1 + Math.floor(Math.random() * 3);
-      else melody += steps[Math.floor(Math.random() * steps.length)];
-      if (melody < 1) melody = 2; else if (melody > n - 2) melody = n - 3; // bounce off the ends
-      play("heal", { take: melody, steady: true });
+      var at = run > 0 ? (run - 1) % 5 : 0;
+      if (at === 0) melody = melody == null ? 0 : (melody + 1) % TUNE.length;
+      if (melody == null) melody = 0;
+      if (at === 4) { play("heal_strong", { take: melody % Math.max(1, (bank.heal_strong || []).length) }); return; }
+      var n = (bank.heal || []).length || 10;
+      play("heal", { take: Math.round((TUNE[melody][at] * (n - 1)) / 9) });
     },
     fizzle: function () { play("fizzle"); },
-    crate: function () { if (kit.bell) play("bell", { steady: true, gain: 0.8 }); play("crate", { delay: kit.bell ? 0.28 : 0 }); play("complete", { delay: kit.bell ? 0.83 : 0.55 }); },
-    bell: function () { play("bell", { steady: true }); },
+    book: function () { play("book"); },
+    close: function () { play("close"); },
+    paper: function () { play("paper"); },
+    seal: function () { play("seal"); },
+    chest: function () { play("chest"); },
+    crate: function () { if (kit.bell) play("bell", { gain: 0.8 }); play("crate", { delay: kit.bell ? 0.3 : 0 }); },
+    bell: function () { play("bell"); },
     fall: function () { play("fall"); },
     reveal: function () { play("reveal"); },
     click: function () { play("click"); },
     complete: function () { play("complete"); },
+    _output: function () { return { state: ctx && ctx.state, latency: ctx && ctx.baseLatency, busy: !!(ctx && out) }; },
     _count: function () { var n = 0; for (var k in bank) n += bank[k].length; return n; },
     _decoded: function () { return decoded; },
     // for checks: render every kind offline and return the buffers
