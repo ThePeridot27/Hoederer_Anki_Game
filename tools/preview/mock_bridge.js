@@ -195,6 +195,7 @@
       case "card.flag": return { flag: 1 };
       case "card.refresh": return { card: cards[idx] };
       case "story.unlock": mapName = "ready"; S.supplies -= 30; return { story: storyPayload(), supplies: S.supplies };
+      case "story.map_shown": MAPS[mapName].map.shown = a.count; return {};
       case "story.load": return { story: ST.story, scenes: ST.scenes, vars: ST.vars };
       case "story.known": return { known: (params.get("known") || "水,本,言葉,食べる,寒い").split(",") };
       case "story.done":

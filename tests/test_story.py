@@ -350,6 +350,14 @@ def test_map_reveals_only_what_played_episodes_showed(state):
         assert m["count"] == (counts[-1] if counts else None)
 
 
+def test_map_remembers_how_far_the_marker_has_walked(state):
+    """D84: the page walks the company on from the last episode it showed; a fresh or older save starts at the beginning."""
+    book = StoryBook(STORY, state)
+    assert book.map(500, siege(started=False))["shown"] == 0
+    state.data["story"]["map_shown"] = 2
+    assert book.map(500, siege(started=False))["shown"] == 2
+
+
 def test_every_face_and_place_the_story_uses_exists():
     """A person met in a scene has a portrait slot, a place in Customize and a figure in the scene player;
     every background has its rule; every map mark is one the map can draw. Names only, never text."""

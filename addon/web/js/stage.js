@@ -34,7 +34,7 @@
   }
 
   function onWheel(e) {
-    if (e.target.closest && e.target.closest(".cz-preview")) return; // there the wheel frames a portrait
+    if (e.target.closest && e.target.closest(".cz-preview, .mv")) return; // there the wheel frames a portrait, or moves over the map
     var k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1, dx = e.deltaX * k, dy = e.deltaY * k;
     if (e.ctrlKey || e.metaKey) { // a pinch arrives as Ctrl + wheel, in small steps
       e.preventDefault(); e.stopPropagation();
@@ -48,6 +48,7 @@
     var f = e.key === "+" || e.key === "=" ? 1.2 : e.key === "-" || e.key === "_" ? 1 / 1.2 : e.key === "0" ? 0 : null;
     if (f === null) return;
     e.preventDefault(); e.stopPropagation();
+    if (window.CampaignMap && CampaignMap.active()) { if (f) CampaignMap.zoom(f); else CampaignMap.whole(); return; }
     if (f) zoomAt(f, innerWidth / 2, innerHeight / 2); else reset();
   }
 

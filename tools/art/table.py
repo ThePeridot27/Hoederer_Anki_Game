@@ -26,7 +26,7 @@ ap.add_argument("out")
 ap.add_argument("--only", default="")
 ap.add_argument("--samples", type=int, default=96)
 ap.add_argument("--scale", type=float, default=1.25)
-args = ap.parse_args(sys.argv[1:])
+args = ap.parse_args(sys.argv[1:] if __name__ == "__main__" else ["."])  # campaign.py borrows the materials and props
 only = [s for s in args.only.split(",") if s]
 os.makedirs(args.out, exist_ok=True)
 
@@ -860,24 +860,31 @@ def render(name, at=None):
             o.location = o.location - P(*at)
 
 
-setup()
-make_table()
-dial_png(os.path.join(args.out, "_dial.png"))
-make_things()
-make_candle(0.7, 0.7)
-make_compass(0.6, 0.7, 0.42, os.path.join(args.out, "_dial.png"))
-make_chest(1.1, 0.85)
-make_quill(0.4, 1.0)
-make_coins(0.5, 0.3)
-make_kit()
-floor = shadow_floor()
-
 # where each thing lies (page px / 100); the page may move them a little, the light is made for here
 PLACE = {"sheet": (3.70, 0.20), "slip": (8.20, 2.26), "report": (4.4, 0.4), "note": (8.1, 0.3), "letter": (8.20, 0.14), "letter_open": (8.20, 0.14), "map": (10.70, 0.14),
          "book": (8.12, 3.20), "compass": (11.9, 1.2), "chest": (3.8, 4.55), "candle": (6.6, 4.9), "quill": (12.9, 2.4), "coins": (6.0, 5.6),
          "bell": (2.2, 5.0), "glass": (2.9, 5.0), "kettle": (13.0, 4.2), "herbs": (12.9, 0.3), "lamp": (7.4, 0.2), "wax": (13.0, 5.4)}
-for name in ["table"] + list(PLACE):
-    if only and name not in only:
-        continue
-    render(name, PLACE.get(name))
-    print("rendered", name, flush=True)
+
+
+def main():
+    global floor
+    setup()
+    make_table()
+    dial_png(os.path.join(args.out, "_dial.png"))
+    make_things()
+    make_candle(0.7, 0.7)
+    make_compass(0.6, 0.7, 0.42, os.path.join(args.out, "_dial.png"))
+    make_chest(1.1, 0.85)
+    make_quill(0.4, 1.0)
+    make_coins(0.5, 0.3)
+    make_kit()
+    floor = shadow_floor()
+    for name in ["table"] + list(PLACE):
+        if only and name not in only:
+            continue
+        render(name, PLACE.get(name))
+        print("rendered", name, flush=True)
+
+
+if __name__ == "__main__":
+    main()

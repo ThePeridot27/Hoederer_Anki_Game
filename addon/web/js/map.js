@@ -1,384 +1,622 @@
-/* The campaign map (D69): Luke's own map, inked into the back of the company ledger as the
- * company marches. Everything is drawn here in SVG from a fixed seed, so it looks the same on
- * every visit.
+/* The campaign map (D69, D84): a sheet of parchment on the war table whose land stands up from it.
  *
- * Layers, bottom to top: ledger paper (grain, stains, ruled lines, margin); the whole country in
- * faint pencil (what can be seen from far off, unnamed); the same country in iron-gall ink where
- * the company has been (a soft mask around every place reached); the story's marks, only those
- * that played episodes have revealed (the `map` knot tags); then the road, the episodes, the
- * company's banner, the compass, the cartouche and the margin tally of the company.
- * Nothing that hasn't been reached is named, inked or marked, so the map can't spoil anything.
+ * The land is one picture, modelled and path-traced by day and by night (tools/art/campaign.py). This file puts it on the
+ * screen with WebGL, together with what is alive on it: fog that fills the valleys of every road not walked yet and leaves
+ * only the highest peaks out, cloud shadows, falling snow, and the light of the hour. Where WebGL can't run, a plain
+ * canvas draws the same map with still fog.
  *
- * Data comes from the bridge (story.map): legs[{leg, title, reached, done, nodes[{id, status, title}]}],
- * next, features[], count.
+ * What the story has shown is laid on top, from the bridge's story.map: names and marks (the `map` knot tags), a wax seal
+ * for each episode, the road walked so far, and the company's marker, which walks on from where it was last seen.
+ * Nothing that hasn't been reached is named, marked or drawn: under the fog there is only landscape.
+ *
+ * Places are in map units (1000 x 640, y down), the same numbers as tools/art/geography.py. The camera is a middle point
+ * and a scale (screen px per unit). app.js owns the state, the keys' meaning and the plaque; everything inside .mv is here.
  */
 (function () {
   "use strict";
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function smooth(a, b, t) { t = clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
 
-  var W = 1000, H = 640;
+  var URL = (function () { var s = document.currentScript && document.currentScript.src; return s ? s.replace(/js\/map\.js.*$/, "img/map/") : "img/map/"; })();
   var FORT = { x: 214, y: 508 }, RING = 84;
-  // the drawing sits in a window inside the page (right of the margin) that zooms to where the company is
-  var IX = 64, IY = 8, IW = 1000 - 72, IH = 640 - 16;
-  // Where each leg of the march ends. Leg i runs from P[i-1] to P[i]; P[0] is the river crossing
-  // below Vell Toll, where the Siege (leg 0, around the fort) hands over to the march.
+  var VIEW = { x: -290, y: -100, w: 1580, h: 850 }, SHEET = { x: -34, y: -30, w: 1068, h: 700 };
+  // Where each leg of the march ends. Leg i runs from P[i-1] to P[i]; P[0] is the river crossing below Vell Toll, where
+  // the Siege (leg 0, around the fort) hands over to the march.
   var P = [
     { x: 262, y: 404 }, { x: 452, y: 262 }, { x: 560, y: 214 }, { x: 640, y: 272 }, { x: 702, y: 362 },
     { x: 802, y: 420 }, { x: 870, y: 338 }, { x: 826, y: 236 }, { x: 884, y: 168 }, { x: 930, y: 116 },
     { x: 958, y: 70 }, { x: 980, y: 42 },
   ];
 
-  // ---------- a seeded random stream ----------
-  function rng(seed) {
-    var a = seed >>> 0;
-    return function () {
-      a = (a + 0x6d2b79f5) >>> 0;
-      var t = a;
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-  function f1(n) { return Math.round(n * 10) / 10; }
-
-  // ---------- geometry ----------
-  function ctrl(a, b, sign) {
-    var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, len = Math.sqrt(dx * dx + dy * dy) || 1;
-    return { x: mx - (dy / len) * 24 * sign, y: my + (dx / len) * 24 * sign };
-  }
-  function bez(a, c, b, t) { var u = 1 - t; return { x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y }; }
-  function legGeom(leg) {
-    var a = P[leg - 1], b = P[leg], c = ctrl(a, b, leg % 2 ? 1 : -1);
-    return { a: a, b: b, c: c, d: "M" + a.x + " " + a.y + " Q" + f1(c.x) + " " + f1(c.y) + " " + b.x + " " + b.y };
+  // ---------- where things are ----------
+  function legCurve(leg) {
+    var a = P[leg - 1], b = P[leg], s = leg % 2 ? 1 : -1, dx = b.x - a.x, dy = b.y - a.y, l = Math.sqrt(dx * dx + dy * dy) || 1;
+    var c = { x: (a.x + b.x) / 2 - (dy / l) * 24 * s, y: (a.y + b.y) / 2 + (dx / l) * 24 * s };
+    return function (t) { var u = 1 - t; return { x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y }; };
   }
   function ringAngle(i, n) { var start = Math.PI * 0.62, end = Math.PI * 1.9; return n <= 1 ? end : start + ((end - start) * i) / (n - 1); }
   function atAngle(a) { return { x: FORT.x + RING * Math.cos(a), y: FORT.y + RING * Math.sin(a) * 0.86 }; }
-  function ringPoint(i, n) { return atAngle(ringAngle(i, n)); }
-  function nodePoints(leg, n) {
-    var pts = [], i;
-    if (leg === 0) { for (i = 0; i < n; i++) pts.push(ringPoint(i, n)); return pts; }
-    var g = legGeom(leg);
-    for (i = 0; i < n; i++) pts.push(bez(g.a, g.c, g.b, (i + 1) / (n + 1)));
-    return pts;
-  }
-  function near(p, q, r) { var dx = p.x - q.x, dy = p.y - q.y; return dx * dx + dy * dy < r * r; }
-  function nearRoad(p, r) {
-    if (near(p, FORT, RING + 30)) return true;
-    for (var leg = 1; leg < P.length; leg++) {
-      var g = legGeom(leg);
-      for (var t = 0; t <= 1; t += 0.1) if (near(p, bez(g.a, g.c, g.b, t), r)) return true;
-    }
-    return false;
-  }
+  function line(fn, a, b, step) { var out = [], n = Math.max(2, Math.ceil(Math.abs(b - a) / step)); for (var i = 1; i <= n; i++) out.push(fn(a + ((b - a) * i) / n)); return out; }
 
-  // ---------- the country (generated once) ----------
-  var RIVER_MAIN = "M64 430 C120 418 170 452 236 418 S330 380 398 410 S520 452 600 420 S690 380 742 392 S860 452 994 430";
-  var RIVER_SIDE = "M700 30 C690 110 720 160 700 230 S660 320 708 372 S760 470 740 632";
-  var country = null;
-  function buildCountry() {
-    var R = rng(1729), mtn = "", shade = "", hills = "", pines = "", ripples = "", flats = "";
-    function peak(x, y, s) {
-      var w = s * (0.9 + R() * 0.4), h = s * (1.0 + R() * 0.5), ty = y - h;
-      mtn += "M" + f1(x - w) + " " + f1(y) + " Q" + f1(x - w * 0.45) + " " + f1(ty + h * 0.3) + " " + f1(x) + " " + f1(ty) +
-        " Q" + f1(x + w * 0.4) + " " + f1(ty + h * 0.35) + " " + f1(x + w) + " " + f1(y) + " ";
-      var n = 3 + Math.floor(s / 4);
-      for (var i = 1; i <= n; i++) {
-        var t = i / (n + 1), sx = x + w * t * 0.92, sy = ty + h * t * 1.05;
-        shade += "M" + f1(sx) + " " + f1(sy) + " l" + f1(w * 0.18 + R() * 2) + " " + f1(h * (0.55 - t * 0.35)) + " ";
+  /** Every episode shown on the map, in order, with the piece of road that leads to it. */
+  function buildRoute(map) {
+    var out = [], from = null;
+    (map.legs || []).forEach(function (info) {
+      var n = (info.nodes || []).length;
+      if (!n || info.leg >= P.length) return;
+      if (info.leg === 0) {
+        info.nodes.forEach(function (node, i) {
+          var a = ringAngle(i, n);
+          out.push({ node: node, leg: 0, p: atAngle(a), road: i ? line(atAngle, ringAngle(i - 1, n), a, 0.05) : [atAngle(a)] });
+          from = { ring: a };
+        });
+        return;
       }
-      if (s > 13) mtn += "M" + f1(x - w * 0.22) + " " + f1(ty + h * 0.28) + " l" + f1(w * 0.12) + " " + f1(-h * 0.06) + " l" + f1(w * 0.14) + " " + f1(h * 0.08) + " ";
-    }
-    // the range the company must cross, from the western hills to the far north-east
-    [[300, 150, 70], [400, 120, 60], [500, 115, 60], [610, 120, 60], [700, 96, 56], [790, 120, 70], [880, 210, 70], [960, 260, 50], [930, 70, 40], [560, 560, 50], [660, 590, 40], [940, 420, 40], [180, 220, 50]].forEach(function (c) {
-      for (var i = 0; i < 9; i++) {
-        var x = c[0] + (R() - 0.5) * c[2] * 2, y = c[1] + (R() - 0.5) * c[2] * 0.9;
-        if (x > 80 && x < W - 20 && y > 30 && !nearRoad({ x: x, y: y }, 26)) peak(x, y, 9 + R() * 10);
-      }
-    });
-    // low hills
-    for (var k = 0; k < 46; k++) {
-      var hx = 90 + R() * 870, hy = 300 + R() * 300;
-      if (nearRoad({ x: hx, y: hy }, 30) || near({ x: hx, y: hy }, FORT, 120)) continue;
-      var hw = 7 + R() * 7;
-      hills += "M" + f1(hx - hw) + " " + f1(hy) + " Q" + f1(hx) + " " + f1(hy - hw * 0.9) + " " + f1(hx + hw) + " " + f1(hy) + " ";
-      hills += "M" + f1(hx + hw * 0.2) + " " + f1(hy - hw * 0.35) + " l" + f1(hw * 0.35) + " " + f1(hw * 0.3) + " ";
-    }
-    // forests
-    function pine(x, y, s) {
-      pines += "M" + f1(x) + " " + f1(y) + " v" + f1(-s) + " M" + f1(x - s * 0.42) + " " + f1(y - s * 0.32) + " L" + f1(x) + " " + f1(y - s * 0.95) +
-        " L" + f1(x + s * 0.42) + " " + f1(y - s * 0.32) + " M" + f1(x - s * 0.3) + " " + f1(y - s * 0.62) + " L" + f1(x) + " " + f1(y - s * 1.12) + " L" + f1(x + s * 0.3) + " " + f1(y - s * 0.62) + " ";
-    }
-    [[300, 330, 120, 70, 70], [190, 330, 90, 60, 40], [420, 360, 80, 40, 24], [560, 330, 70, 50, 26], [620, 180, 60, 40, 18],
-     [830, 300, 50, 40, 16], [130, 530, 50, 40, 18], [380, 560, 80, 40, 24], [880, 520, 60, 50, 18],
-     [620, 500, 60, 40, 20], [780, 250, 50, 40, 16], [980, 340, 30, 50, 12], [520, 300, 40, 30, 12]].forEach(function (g) {
-      for (var i = 0; i < g[4]; i++) {
-        var a = R() * Math.PI * 2, r = Math.sqrt(R()), x = g[0] + Math.cos(a) * g[2] * r, y = g[1] + Math.sin(a) * g[3] * r;
-        if (x < 80 || nearRoad({ x: x, y: y }, 16) || near({ x: x, y: y }, FORT, 110)) continue;
-        pine(x, y, 6 + R() * 5);
-      }
-    });
-    for (var q = 0; q < 40; q++) ripples += "M" + f1(90 + R() * 880) + " " + f1(392 + R() * 50) + " q3 -2 6 0 t6 0 ";
-    for (var s = 0; s < 220; s++) {
-      var a2 = R() * Math.PI * 2, r2 = Math.sqrt(R());
-      flats += "M" + f1(820 + Math.cos(a2) * 95 * r2) + " " + f1(480 + Math.sin(a2) * 45 * r2) + " h0.7 ";
-    }
-    country = { mtn: mtn, shade: shade, hills: hills, pines: pines, ripples: ripples, flats: flats };
-    return country;
-  }
-  function countryLayer(cls) {
-    var c = country || buildCountry();
-    return '<g class="' + cls + '">' +
-      '<path class="c-river-wash" d="' + RIVER_MAIN + '"/><path class="c-river" d="' + RIVER_MAIN + '"/>' +
-      '<path class="c-river-wash thin" d="' + RIVER_SIDE + '"/><path class="c-river thin" d="' + RIVER_SIDE + '"/>' +
-      '<path class="c-ripple" d="' + c.ripples + '"/><path class="c-flats" d="' + c.flats + '"/>' +
-      '<path class="c-hill" d="' + c.hills + '"/><path class="c-mtn" d="' + c.mtn + '"/><path class="c-shade" d="' + c.shade + '"/>' +
-      '<path class="c-pine" d="' + c.pines + '"/></g>';
-  }
-
-  // ---------- the paper ----------
-  var paperCache = null;
-  function paper() {
-    if (paperCache) return paperCache;
-    var R = rng(77), stains = "", fox = "", rules = "";
-    [[180, 130, 120, 0.6], [760, 520, 160, 0.5], [880, 90, 90, 0.45], [430, 600, 110, 0.4]].forEach(function (s) {
-      stains += '<ellipse cx="' + s[0] + '" cy="' + s[1] + '" rx="' + s[2] + '" ry="' + f1(s[2] * 0.7) + '" fill="url(#mpStain)" opacity="' + s[3] + '"/>' +
-        "";
-    });
-    for (var i = 0; i < 40; i++) fox += '<circle cx="' + f1(R() * W) + '" cy="' + f1(R() * H) + '" r="' + f1(0.6 + R() * 2.2) + '"/>';
-    for (var y = 92; y < H - 20; y += 30) rules += "M70 " + y + " H" + (W - 18) + " ";
-    paperCache = '<rect class="mp-page" x="6" y="6" width="' + (W - 12) + '" height="' + (H - 12) + '" rx="6"/>' +
-      '<rect x="6" y="6" width="' + (W - 12) + '" height="' + (H - 12) + '" rx="6" filter="url(#mpGrain)" opacity="0.5"/>' +
-      stains + '<g class="mp-fox">' + fox + "</g>" +
-      '<path class="mp-rule" d="' + rules + '"/><path class="mp-margin" d="M58 8 V' + (H - 8) + " M62 8 V" + (H - 8) + '"/>';
-    return paperCache;
-  }
-
-  // ---------- the story's marks ----------
-  // Vell Toll, drawn the old way: a little castle in elevation on its hill (keep, curtain wall, two towers, gatehouse)
-  function block(x0, x1, top, bottom) {
-    var w = x1 - x0, n = Math.max(2, Math.round(w / 7)), step = w / (2 * n - 1), d = "M" + x0 + " " + bottom + " V" + (top - 4);
-    for (var i = 0; i < 2 * n - 1; i++) d += " H" + f1(x0 + step * (i + 1)) + " V" + (i % 2 === 0 ? top : top - 4);
-    return '<path class="bk" d="' + d + " V" + bottom + ' Z"/>';
-  }
-  function fort(name) {
-    var x = FORT.x, y = FORT.y;
-    var mound = "M" + (x - 66) + " " + (y + 30) + " Q" + x + " " + (y + 12) + " " + (x + 66) + " " + (y + 30);
-    var hatch = "";
-    for (var i = 0; i < 9; i++) { var hx = x - 56 + i * 14; hatch += "M" + hx + " " + (y + 30 - (i > 1 && i < 7 ? 4 : 1)) + " l-4 7 "; }
-    return '<g class="mk-fort"><path class="mound" d="' + mound + '"/><path class="hatch" d="' + hatch + '"/>' +
-      block(x - 22, x + 4, y - 44, y - 2) + '<path class="slit" d="M' + (x - 9) + " " + (y - 34) + " v7 M" + (x - 9) + " " + (y - 20) + ' v5"/>' +
-      block(x - 36, x + 36, y - 8, y + 24) +
-      block(x - 50, x - 32, y - 22, y + 26) + block(x + 32, x + 50, y - 22, y + 26) +
-      '<path class="slit" d="M' + (x - 41) + " " + (y - 12) + " v6 M" + (x + 41) + " " + (y - 12) + " v6 M" + (x - 41) + " " + (y + 4) + " v6 M" + (x + 41) + " " + (y + 4) + ' v6"/>' +
-      block(x - 11, x + 11, y - 18, y + 24) +
-      '<path class="door" d="M' + (x - 6) + " " + (y + 24) + " V" + (y + 10) + " Q" + x + " " + (y + 2) + " " + (x + 6) + " " + (y + 10) + " V" + (y + 24) + ' Z"/>' +
-      '<path class="stone" d="M' + (x - 30) + " " + (y + 4) + " h8 M" + (x + 18) + " " + (y + 10) + " h9 M" + (x - 26) + " " + (y + 15) + " h7 M" + (x - 18) + " " + (y - 30) + ' h7"/>' +
-      '<text class="lbl caps" x="' + x + '" y="' + f1(y + RING * 0.86 + 34) + '">' + esc(name || "Vell Toll") + "</text></g>";
-  }
-  function siegeArc(a0, a1) {
-    var a = atAngle(a0), b = atAngle(a1);
-    return "M" + f1(a.x) + " " + f1(a.y) + " A" + RING + " " + f1(RING * 0.86) + " 0 " + (a1 - a0 > Math.PI ? 1 : 0) + " 1 " + f1(b.x) + " " + f1(b.y);
-  }
-  function lances() {
-    var R = rng(5), s = "", fires = "";
-    for (var i = 0; i < 26; i++) {
-      var a = Math.PI * (0.05 + R() * 0.55), r = RING + 48 + R() * 26, x = FORT.x + Math.cos(a) * r * 1.3, y = FORT.y + Math.sin(a) * r * 0.55 + 6;
-      if (y > H - 28 || x < 80) continue;
-      s += "M" + f1(x - 5) + " " + f1(y) + " L" + f1(x) + " " + f1(y - 8) + " L" + f1(x + 5) + " " + f1(y) + " Z M" + f1(x) + " " + f1(y - 8) + " v-3 ";
-      if (R() < 0.25) fires += '<circle cx="' + f1(x + 8) + '" cy="' + f1(y - 2) + '" r="1.6"/>';
-    }
-    return '<g class="mk-lances"><path d="' + s + '"/><g class="fires">' + fires + "</g>" +
-      '<text class="lbl it" x="' + (FORT.x + 176) + '" y="' + (FORT.y + 70) + '">the Lances</text></g>';
-  }
-  function goatPath() {
-    return '<g class="mk-goat"><path d="M' + (FORT.x + 20) + " " + (FORT.y - 50) + " l-10 -8 l15 -8 l-12 -8 l16 -7 L" + P[0].x + " " + P[0].y + '"/>' +
-      '<text class="lbl it sm end" x="' + (P[0].x - 14) + '" y="' + (P[0].y - 8) + '">goat path</text></g>';
-  }
-  function crossing() {
-    var x = P[0].x, y = P[0].y;
-    return '<g class="mk-cross"><path d="M' + (x - 12) + " " + (y - 5) + " l24 10 M" + (x - 12) + " " + (y + 5) + ' l24 -10"/></g>';
-  }
-  function ring() {
-    var g = legGeom(1), p = bez(g.a, g.c, g.b, 0.2), cx = p.x - 26, cy = p.y + 8, s = "";
-    for (var i = 0; i < 20; i++) { var a = (i / 20) * Math.PI * 2; s += '<circle cx="' + f1(cx + Math.cos(a) * 14) + '" cy="' + f1(cy + Math.sin(a) * 8) + '" r="0.9"/>'; }
-    return '<g class="mk-ring">' + s + "</g>";
-  }
-  function white() {
-    var cx = 250, cy = 262, d = "";
-    for (var i = 0; i < 4; i++) d += "M" + (cx - 30 + i * 6) + " " + (cy - 6 + i * 6) + " q16 -10 32 0 t32 0 ";
-    return '<g class="mk-white"><path d="' + d + '"/><text class="lbl it sm" x="' + (cx - 34) + '" y="' + (cy + 34) + '">the white</text></g>';
-  }
-  function town(named) {
-    var x = P[1].x + 22, y = P[1].y + 2, houses = "", R = rng(31);
-    for (var i = 0; i < 9; i++) { var hx = x - 24 + R() * 40, hy = y + 8 + R() * 14; houses += "M" + f1(hx) + " " + f1(hy) + " h5 v-4 l-2.5 -3 l-2.5 3 z "; }
-    return '<g class="mk-town"><path class="houses" d="' + houses + '"/>' +
-      '<path class="stack" d="M' + (x + 22) + " " + (y + 20) + " v-24 h5 v24\"/>" +
-      '<path class="smoke" d="M' + (x + 24) + " " + (y - 8) + ' q-6 -8 2 -14 t-2 -14 t6 -12"/>' +
-      '<text class="lbl ' + (named ? "caps" : "it") + ' sm" x="' + (x - 4) + '" y="' + (y + 44) + '">' + (named ? "Grauwacke" : "a mining town") + "</text></g>";
-  }
-  // the road the ore goes down, out of the town to the east
-  function oreRoad() {
-    var x = P[1].x + 52, y = P[1].y + 16;
-    return '<g class="mk-ore"><path d="M' + x + " " + y + " q26 16 54 10 t58 12 t50 -2 m-9 -6 l10 6 l-9 7\"/>" +
-      '<text class="lbl it sm" x="' + (x + 58) + '" y="' + (y + 42) + '">the ore road</text></g>';
-  }
-  // a turned-down corner, held by a tin
-  function fold() {
-    return '<g class="mk-fold"><path class="shade" d="M734 566 Q800 500 918 414 L926 430 Q812 512 746 574 z"/>' +
-      '<path class="back" d="M726 556 L910 406 Q838 420 790 450 Q742 490 726 556 z"/>' +
-      '<path class="crease" d="M726 556 L910 406"/><circle class="tin" cx="782" cy="482" r="11"/><circle class="tin" cx="782" cy="482" r="7.5"/>' +
-      '<text class="lbl it sm end" x="694" y="512">folded under</text></g>';
-  }
-  function destination() {
-    return '<g class="mk-dest"><path d="M884 66 q30 -8 54 -26 m-12 -2 l12 2 l-4 11"/>' +
-      '<text class="lbl caps sm" x="900" y="86">Kesselhall</text></g>';
-  }
-
-  // ---------- furniture ----------
-  var furnCache = null;
-  function furniture() {
-    if (furnCache) return furnCache;
-    var x = 930, y = 560, star = "", ticks = "", i;
-    for (i = 0; i < 8; i++) {
-      var a = (i * Math.PI) / 4 - Math.PI / 2, r = i % 2 === 0 ? 34 : 19;
-      var p = { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r };
-      var l = { x: x + Math.cos(a - 0.4) * 8, y: y + Math.sin(a - 0.4) * 8 }, rr = { x: x + Math.cos(a + 0.4) * 8, y: y + Math.sin(a + 0.4) * 8 };
-      star += '<path class="' + (i === 0 ? "pt red" : "pt") + '" d="M' + x + " " + y + " L" + f1(l.x) + " " + f1(l.y) + " L" + f1(p.x) + " " + f1(p.y) + ' Z"/>' +
-        '<path class="pt light" d="M' + x + " " + y + " L" + f1(rr.x) + " " + f1(rr.y) + " L" + f1(p.x) + " " + f1(p.y) + ' Z"/>';
-    }
-    for (i = 0; i < 32; i++) {
-      var b = (i * Math.PI) / 16, ri = i % 4 === 0 ? 36.5 : 39;
-      ticks += "M" + f1(x + Math.cos(b) * ri) + " " + f1(y + Math.sin(b) * ri) + " L" + f1(x + Math.cos(b) * 42) + " " + f1(y + Math.sin(b) * 42) + " ";
-    }
-    var compass = '<g class="mk-compass"><circle class="plate" cx="' + x + '" cy="' + y + '" r="50"/><circle cx="' + x + '" cy="' + y + '" r="42"/><circle cx="' + x + '" cy="' + y + '" r="36"/><path class="ticks" d="' + ticks + '"/>' + star +
-      '<circle class="hub" cx="' + x + '" cy="' + y + '" r="2.4"/><text class="lbl caps" x="' + x + '" y="' + (y - 48) + '">N</text></g>';
-    var sx = 440, sy = 610, bars = "";
-    for (i = 0; i < 4; i++) bars += '<rect x="' + (sx + i * 30) + '" y="' + sy + '" width="30" height="5" class="' + (i % 2 ? "w" : "b") + '"/>';
-    var scale = '<g class="mk-scale">' + bars + '<text class="lbl it sm" x="' + (sx + 60) + '" y="' + (sy - 9) + '">four days’ march</text></g>';
-    var cart = '<g class="mk-cart"><path class="frame" d="M84 22 h268 q10 0 10 10 v40 q0 10 -10 10 h-268 q-10 0 -10 -10 v-40 q0 -10 10 -10 z"/>' +
-      '<path class="frame thin" d="M90 28 h256 q6 0 6 6 v36 q0 6 -6 6 h-256 q-6 0 -6 -6 v-36 q0 -6 6 -6 z"/>' +
-      '<path class="curl" d="M74 52 q-14 -10 -4 -22 q8 -8 14 2 M362 52 q14 -10 4 -22 q-8 -8 -14 2"/>' +
-      '<text class="title" x="218" y="57">The March North</text>' +
-      '<text class="sub" x="218" y="73">in Luke’s hand, at the back of the ledger</text></g>';
-    furnCache = { ink: compass, cart: cart };
-    return furnCache;
-  }
-  function scale(zoom) {
-    var sx = 440, sy = 612, u = 30 * zoom, bars = "";
-    for (var i = 0; i < 4; i++) bars += '<rect x="' + f1(sx + i * u) + '" y="' + sy + '" width="' + f1(u) + '" height="5" class="' + (i % 2 ? "w" : "b") + '"/>';
-    return '<g class="mk-scale">' + bars + '<text class="lbl it sm" x="' + f1(sx + u) + '" y="' + (sy - 9) + '">four days\u2019 march</text></g>';
-  }
-  function crop(legs, feats) {
-    var b = { x0: FORT.x - RING - 70, x1: FORT.x + RING + 200, y0: FORT.y - RING - 60, y1: FORT.y + RING + 60 };
-    function add(p, r) { b.x0 = Math.min(b.x0, p.x - r); b.x1 = Math.max(b.x1, p.x + r); b.y0 = Math.min(b.y0, p.y - r); b.y1 = Math.max(b.y1, p.y + r); }
-    add(P[0], 50);
-    for (var leg = 1; leg < P.length; leg++) {
-      if (!(legs[leg] || {}).reached) continue;
-      var g = legGeom(leg); add(g.a, 70); add(g.b, 100); add(g.c, 50);
-    }
-    if (feats.white) add({ x: 250, y: 262 }, 70);
-    if (feats.ore_road) add({ x: P[1].x + 200, y: P[1].y + 40 }, 40);
-    if (feats.fold) add({ x: 800, y: 490 }, 100);
-    var aspect = IW / IH, w = Math.max(b.x1 - b.x0, 700), h = b.y1 - b.y0;
-    if (w / h < aspect) w = h * aspect; else h = w / aspect;
-    if (w >= W) { w = W; h = W / aspect; return { x: 0, y: (H - h) / 2, w: w, h: h }; }
-    var x = Math.min(Math.max((b.x0 + b.x1) / 2 - w / 2, 0), W - w);
-    var y = h >= H ? (H - h) / 2 : Math.min(Math.max((b.y0 + b.y1) / 2 - h / 2, 0), H - h);
-    return { x: x, y: y, w: w, h: h };
-  }
-  function tally(count) {
-    if (count == null) return "";
-    var marks = "", x = 22, y = 132, groups = Math.floor(count / 5), rest = count % 5, i, j;
-    for (i = 0; i < groups; i++) {
-      var gy = y + i * 20;
-      for (j = 0; j < 4; j++) marks += "M" + (x + j * 5) + " " + gy + " v12 ";
-      marks += "M" + (x - 3) + " " + (gy + 10) + " L" + (x + 19) + " " + (gy + 2) + " ";
-    }
-    for (j = 0; j < rest; j++) marks += "M" + (x + j * 5) + " " + (y + groups * 20) + " v12 ";
-    return '<g class="mk-tally"><text class="lbl caps sm" x="31" y="' + (y - 12) + '">' + count + '</text><path d="' + marks + '"/></g>';
-  }
-
-  // ---------- episodes ----------
-  function nodeSvg(n, p, isNext) {
-    var cls = "mp-node st-" + n.status + (isNext ? " is-next" : "");
-    var tip = n.title ? esc(n.title) : (n.status === "hidden" ? "Not yet" : "");
-    var mark;
-    if (n.status === "seen") mark = '<circle class="back" r="11.5"/><circle class="dot" r="8.5"/><path class="tick" d="M-4 0.3 l2.8 3 l5.4 -6"/>';
-    else if (n.status === "ready") mark = '<circle class="back" r="15.5"/><circle class="seal" r="13"/><circle class="seal-in" r="8"/>';
-    else if (n.status === "hidden") mark = '<circle class="dot" r="3.6"/>';
-    else mark = '<circle class="back" r="14"/><circle class="ring" r="11"/>';
-    return '<g class="' + cls + '" data-action="map-node" data-id="' + esc(n.id) + '" transform="translate(' + f1(p.x) + " " + f1(p.y) + ')">' +
-      (isNext ? '<circle class="halo" r="19"/>' : "") + '<circle class="hit" r="18"/>' + mark + (tip ? "<title>" + tip + "</title>" : "") + "</g>";
-  }
-
-  var DEFS = "<defs>" +
-    '<filter id="mpGrain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="3"/>' +
-    '<feColorMatrix values="0 0 0 0 0.35  0 0 0 0 0.25  0 0 0 0 0.12  0 0 0 0.55 0"/></filter>' +
-    '<filter id="mpRough" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="9" result="n"/>' +
-    '<feDisplacementMap in="SourceGraphic" in2="n" scale="2.6"/></filter>' +
-    '<filter id="mpSoft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="34"/></filter>' +
-    '<radialGradient id="mpStain"><stop offset="0" stop-color="#8a6a3c" stop-opacity="0.16"/><stop offset="0.7" stop-color="#8a6a3c" stop-opacity="0.06"/><stop offset="1" stop-color="#8a6a3c" stop-opacity="0"/></radialGradient>' +
-    '<radialGradient id="mpEdge" cx="50%" cy="50%" r="72%"><stop offset="0.62" stop-color="#3a2410" stop-opacity="0"/><stop offset="1" stop-color="#3a2410" stop-opacity="0.26"/></radialGradient>' +
-    '<pattern id="mpHatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0 v4" stroke="#2a1f16" stroke-width="0.9"/></pattern>' +
-    '<radialGradient id="mpSeal"><stop offset="0" stop-color="#c2412a"/><stop offset="0.7" stop-color="#8e2a1b"/><stop offset="1" stop-color="#5e1a10"/></radialGradient>';
-
-  function svg(map, selectedLeg) {
-    var legs = map.legs || [], next = map.next, feats = {};
-    (map.features || []).forEach(function (f) { feats[f] = 1; });
-    var holes = '<ellipse cx="' + FORT.x + '" cy="' + FORT.y + '" rx="190" ry="150"/>';
-    var roads = "", ahead = "", labels = "", nodes = "";
-    for (var leg = 1; leg < P.length; leg++) {
-      var info = legs[leg] || { reached: false, nodes: [] }, g = legGeom(leg);
-      if (!info.reached) { ahead += '<path class="mp-road ahead" d="' + g.d + '"/>'; continue; }
-      [0.1, 0.4, 0.7, 1].forEach(function (t) { var q = bez(g.a, g.c, g.b, t); holes += '<circle cx="' + f1(q.x) + '" cy="' + f1(q.y) + '" r="120"/>'; });
-      roads += '<path id="mpLeg' + leg + '" class="mp-road' + (info.done ? " done" : " reached") + (selectedLeg === leg ? " selected" : "") + '" d="' + g.d + '"/>' +
-        '<path class="mp-road-hit" data-action="map-leg" data-leg="' + leg + '" d="' + g.d + '"/>';
-      if (info.title && !(leg === 2 && feats.town)) labels += '<text class="lbl leg" dy="-15"><textPath href="#mpLeg' + leg + '" startOffset="50%" text-anchor="middle">' + esc(info.title) + "</textPath></text>";
-    }
-    if (feats.town) holes += '<circle cx="' + P[1].x + '" cy="' + P[1].y + '" r="110"/>';
-    var here = { x: FORT.x, y: FORT.y - 44 };
-    legs.forEach(function (info) {
-      if (!info.nodes || !info.nodes.length || info.leg >= P.length) return;
-      var pts = nodePoints(info.leg, info.nodes.length);
-      info.nodes.forEach(function (n, k) {
-        nodes += nodeSvg(n, pts[k], next && next.id === n.id);
-        if (n.status === "seen") here = { x: pts[k].x - 30, y: pts[k].y + 7 };
+      var curve = legCurve(info.leg);
+      info.nodes.forEach(function (node, i) {
+        var t = (i + 1) / (n + 1), road = [];
+        if (from && from.ring != null) { // from the fort to where the march begins
+          var q = atAngle(from.ring), z = [[238, 462], [226, 454], [243, 446], [230, 438], [248, 428]].map(function (p) { return { x: p[0], y: p[1] }; });
+          road = line(function (k) { return { x: q.x + (z[0].x - q.x) * k, y: q.y + (z[0].y - q.y) * k }; }, 0, 1, 0.1).concat(z, [P[0]]);
+        } else if (from && from.leg !== info.leg) road = line(legCurve(from.leg), from.t, 1, 0.04);
+        out.push({ node: node, leg: info.leg, p: curve(t), road: road.concat(line(curve, from && from.leg === info.leg ? from.t : 0, t, 0.04)) });
+        from = { leg: info.leg, t: t };
       });
     });
-    var banner = '<g class="mp-banner" transform="translate(' + f1(here.x) + " " + f1(here.y) + ')"><ellipse class="shadow" cx="3" cy="0.5" rx="6" ry="1.8"/>' +
-      '<path class="pole" d="M0 0 v-28"/><circle class="knob" cy="-29" r="1.6"/><path class="flag" d="M0.8 -27 q9 -3 18 0 l-6 5.5 l6 5.5 q-9 -3 -18 0 z"/></g>';
-    var marks = (feats.lances ? lances() : "") + (feats.goat_path ? goatPath() : "") + (feats.crossing ? crossing() : "") +
-      (feats.ring ? ring() : "") + (feats.white ? white() : "") + (feats.town ? town((legs[2] || {}).reached) : "") +
-      (feats.ore_road ? oreRoad() : "") + (feats.fold ? fold() : "");
-    // the Siege's track: inked as far as the episodes reached, pencil after
-    var l0 = legs[0] || {}, n0 = (l0.nodes || []).length, siege = "", k = 0;
-    (l0.nodes || []).forEach(function (n, i) { if (n.status !== "hidden") k = i; });
-    if (n0 > 1) {
-      var a0 = ringAngle(0, n0), aK = ringAngle(k, n0), aE = ringAngle(n0 - 1, n0);
-      if (k > 0) siege += '<path class="mp-road ' + (l0.done ? "done" : "reached") + (selectedLeg === 0 ? " selected" : "") + '" d="' + siegeArc(a0, aK) + '"/>';
-      if (aK < aE) siege += '<path class="mp-road ahead" d="' + siegeArc(aK, aE) + '"/>';
-      siege += '<path class="mp-road-hit" data-action="map-leg" data-leg="0" d="' + siegeArc(a0, aE) + '"/>';
-    }
-    var v = crop(legs, feats), zoom = IW / v.w, furn = furniture();
-    return '<svg class="mp-svg" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Campaign map">' +
-      DEFS + "</defs>" + paper() +
-      '<svg x="' + IX + '" y="' + IY + '" width="' + IW + '" height="' + IH + '" viewBox="' + [v.x, v.y, v.w, v.h].map(f1).join(" ") + '" preserveAspectRatio="xMidYMid meet">' +
-      '<defs><mask id="mpInked"><rect x="-50" y="-50" width="' + (W + 100) + '" height="' + (H + 100) + '" fill="black"/><g fill="white" filter="url(#mpSoft)">' + holes + "</g></mask></defs>" +
-      '<g class="mp-pencil">' + countryLayer("country pencil") + "</g>" +
-      '<g class="mp-ink" mask="url(#mpInked)" filter="url(#mpRough)">' + countryLayer("country ink") + "</g>" +
-      '<g class="mp-ahead">' + ahead + "</g>" +
-      '<g class="mp-marks" filter="url(#mpRough)">' + marks + fort(l0.title) + "</g>" +
-      '<g filter="url(#mpRough)">' + siege + roads + "</g>" + labels + nodes + banner + "</svg>" +
-      '<g class="mp-marks" filter="url(#mpRough)">' + furn.ink + scale(zoom) + tally(map.count) + (map.destination ? destination() : "") + "</g>" + furn.cart +
-      '<rect x="6" y="6" width="' + (W - 12) + '" height="' + (H - 12) + '" rx="6" fill="url(#mpEdge)" pointer-events="none"/>' +
-      "</svg>";
+    return out;
   }
+  var PLACES = { // what the story can put on the map, and how much of the fog it lifts
+    lances: { x: 326, y: 566, r: 116 }, goat_path: { x: 246, y: 436, r: 44 }, crossing: { x: 262, y: 404, r: 46 }, ring: { x: 300, y: 372, r: 40 },
+    white: { x: 250, y: 262, r: 74 }, town: { x: 470, y: 272, r: 82 }, ore_road: { x: 570, y: 300, r: 84 }, fold: { x: 812, y: 492, r: 108 },
+  };
+
+  // ---------- the hour ----------
+  /** How much of the night picture shows, and the colour of the light over either: short winter days. */
+  function hourOf(h) {
+    var night = h < 12 ? 1 - smooth(6.2, 8.2, h) : smooth(15.6, 17.8, h);
+    var dawn = Math.max(0, 1 - Math.abs(h - 7.6) / 1.4), dusk = Math.max(0, 1 - Math.abs(h - 16.2) / 1.5);
+    return { night: night, tint: [1 + 0.06 * dawn + 0.13 * dusk, 1 - 0.03 * dawn - 0.04 * dusk, 1 + 0.01 * dawn - 0.17 * dusk],
+      fogLit: mixc([0.845, 0.830, 0.795], [0.250, 0.300, 0.400], night, [0.05 * dawn + 0.05 * dusk, -0.03 * dusk, -0.10 * dusk]),
+      fogDim: mixc([0.520, 0.530, 0.560], [0.075, 0.098, 0.155], night, [0.05 * dusk, -0.02 * dusk, -0.05 * dusk]) };
+  }
+  function mixc(a, b, t, add) { return [0, 1, 2].map(function (i) { return a[i] + (b[i] - a[i]) * t + add[i]; }); }
+
+  // ---------- names and marks: one layer, inked onto the land ----------
+  var INK = "#24160c", RED = "#8a2414", D = 2.5;
+  function sprites() { return window.MAP_ART || {}; }
+  function put(g, name, x, y, k) { var a = sprites()[name], im = images[name]; if (a && im) g.drawImage(im, x + a[0] * k, y + a[1] * k, a[2] * k, a[3] * k); }
+  function text(g, s, x, y, o) {
+    g.save(); g.translate(x, y); if (o.turn) g.rotate(o.turn);
+    g.font = (o.it ? "italic " : "") + o.size + "px " + (o.caps ? '"IM Fell English SC", ' : "") + '"IM Fell English", Georgia, serif';
+    g.letterSpacing = (o.space || 0) + "px"; g.textAlign = o.align || "center";
+    g.lineJoin = "round"; g.lineWidth = o.halo || 4.4; g.strokeStyle = "rgba(240,229,205,.70)"; g.filter = "blur(1.6px)"; g.strokeText(s, 0, 0); g.filter = "none";
+    g.fillStyle = o.colour || INK; g.globalAlpha = o.alpha || 0.92; g.fillText(s, 0, 0); g.restore();
+  }
+  function textOn(g, s, curve, o) { // lettered along a road, letter by letter
+    var pts = [], len = 0, i, L = [0];
+    for (i = 0; i <= 60; i++) { pts.push(curve(i / 60)); if (i) { len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); L.push(len); } }
+    g.save(); g.font = "italic " + o.size + 'px "IM Fell English", Georgia, serif';
+    var w = Array.prototype.map.call(s, function (c) { return g.measureText(c).width + 1; }), total = w.reduce(function (a, b) { return a + b; }, 0), at = (len - total) / 2;
+    Array.prototype.forEach.call(s, function (c, k) {
+      var m = at + w[k] / 2, j = 1; at += w[k];
+      while (j < 60 && L[j] < m) j++;
+      var a = pts[j - 1], b = pts[j], f = clamp((m - L[j - 1]) / (L[j] - L[j - 1] || 1), -4, 4), an = Math.atan2(b.y - a.y, b.x - a.x);
+      text(g, c, a.x + (b.x - a.x) * f - Math.sin(an) * -o.off, a.y + (b.y - a.y) * f + Math.cos(an) * -o.off, { size: o.size, it: true, turn: an, colour: "#5a2412", halo: 4 });
+    });
+    g.restore();
+  }
+  function pen(g, w, colour, dash, alpha) { g.lineWidth = w; g.strokeStyle = colour || INK; g.setLineDash(dash || []); g.globalAlpha = alpha == null ? 0.85 : alpha; g.lineCap = "round"; g.lineJoin = "round"; }
+  function stroke(g, d, w, colour, dash, alpha) { g.save(); pen(g, w, colour, dash, alpha); g.stroke(new Path2D(d)); g.restore(); }
+  function foot(g, x, y, an, side, k) { // one small mark of a chain
+    g.save(); g.translate(x, y); g.rotate(an); g.scale(k, k * side); g.fillStyle = INK; g.globalAlpha = 0.8;
+    g.beginPath(); g.ellipse(-1.2, 1.2, 1.15, 0.8, 0, 0, 7); g.ellipse(1.0, 1.35, 1.05, 0.95, 0, 0, 7); g.fill();
+    for (var i = 0; i < 4; i++) { g.beginPath(); g.arc(2.6 + 0.18 * (1.5 - i), 0.5 + i * 0.55, 0.30, 0, 7); g.fill(); }
+    g.restore();
+  }
+  function furniture(g, map) {
+    // the title, in a drawn frame
+    g.save(); g.translate(20, -14);
+    stroke(g, "M76 20 h272 q9 0 9 9 v43 q0 9 -9 9 h-272 q-9 0 -9 -9 v-43 q0 -9 9 -9 z", 1.7); stroke(g, "M81 25 h262 q6 0 6 6 v39 q0 6 -6 6 h-262 q-6 0 -6 -6 v-39 q0 -6 6 -6 z", 0.8);
+    stroke(g, "M67 50 q-16 -9 -5 -23 q8 -8 14 1 q3 8 -6 8 M357 50 q16 -9 5 -23 q-8 -8 -14 1 q-3 8 6 8 M67 52 q-16 9 -5 23 q8 8 14 -1 q3 -8 -6 -8 M357 52 q16 9 5 23 q-8 8 -14 -1 q-3 -8 6 -8", 1.3);
+    text(g, "The March North", 212, 54, { size: 28, caps: true, space: 2 }); text(g, "in Luke’s hand", 212, 71, { size: 14, it: true, alpha: 0.8 });
+    g.restore();
+    // a compass rose
+    var x = 930, y = 566, i, a, r, rr;
+    g.save(); g.globalAlpha = 0.85;
+    pen(g, 1.2); [41, 35].forEach(function (q) { g.beginPath(); g.ellipse(x, y, q, q * 0.92, 0, 0, 7); g.stroke(); });
+    for (i = 0; i < 32; i++) { a = (i * Math.PI) / 16; rr = i % 4 ? 38 : 35.5; g.beginPath(); g.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.92); g.lineTo(x + Math.cos(a) * 41, y + Math.sin(a) * 41 * 0.92); g.lineWidth = 0.8; g.stroke(); }
+    [1, 0].forEach(function (big) { for (i = 0; i < 4; i++) {
+      a = i * Math.PI / 2 - Math.PI / 2 + (big ? Math.PI / 4 : 0); r = big ? 19 : 34;
+      [-1, 1].forEach(function (s) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a + 0.42 * s) * 8, y + Math.sin(a + 0.42 * s) * 8 * 0.92); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.92); g.closePath();
+        g.fillStyle = s > 0 ? "#e8d9b6" : !big && i === 0 ? RED : INK; g.fill(); g.lineWidth = 0.7; g.stroke(); });
+    } });
+    g.restore(); text(g, "N", x, y - 43, { size: 17, caps: true });
+    // four days' march
+    g.save(); g.globalAlpha = 0.85; for (i = 0; i < 4; i++) { g.fillStyle = i % 2 ? "#e8d9b6" : INK; g.strokeStyle = INK; g.lineWidth = 0.9; g.fillRect(440 + i * 30, 622, 30, 5); g.strokeRect(440 + i * 30, 622, 30, 5); } g.restore();
+    text(g, "four days’ march", 500, 614, { size: 15, it: true });
+    // the company's tally, under the title: how many walk with you
+    if (map.count != null) {
+      var d = "", n = Math.floor(map.count / 5), rest = map.count % 5, tx = 246 - (n * 25 + rest * 5) / 2, ty = 76, j;
+      for (i = 0; i < n; i++) { for (j = 0; j < 4; j++) d += "M" + (tx + i * 25 + j * 4.4) + " " + ty + "l.6 11"; d += "M" + (tx + i * 25 - 3) + " " + (ty + 9) + "l19 -7"; }
+      for (j = 0; j < rest; j++) d += "M" + (tx + n * 25 + j * 4.4) + " " + ty + "l.6 11";
+      stroke(g, d, 1.4); text(g, String(map.count), tx - 17, ty + 11, { size: 16 });
+    }
+  }
+  function drawMarks(map) {
+    var c = document.createElement("canvas"), g, feats = {}, legs = map.legs || [], i, a, q;
+    c.width = Math.round(SHEET.w * D); c.height = Math.round(SHEET.h * D); g = c.getContext("2d");
+    g.scale(D, D); g.translate(-SHEET.x, -SHEET.y);
+    (map.features || []).forEach(function (f) { feats[f] = 1; });
+    furniture(g, map);
+    text(g, (legs[0] || {}).title || "Vell Toll", FORT.x, FORT.y + 44, { size: 17, caps: true, space: 1.4 });
+    if (feats.lances) { put(g, "lances", FORT.x, FORT.y, 1); text(g, "the Lances", 366, 509, { size: 15, it: true }); }
+    if (feats.goat_path) { stroke(g, "M236 466 l-10 -11 l17 -8 l-13 -9 l18 -10 L" + P[0].x + " " + P[0].y, 1.6, INK, [4, 3]); text(g, "goat path", 285, 441, { size: 12.5, it: true, align: "left" }); }
+    if (feats.crossing) {
+      for (i = 0; i < 9; i++) { q = { x: 249 + i * 3.2, y: 421 - i * 4.4 }; g.save(); g.fillStyle = INK; g.globalAlpha = 0.8; [-2.1, 2.1].forEach(function (o) { g.beginPath(); g.ellipse(q.x + o, q.y + o * 0.6 + (o > 0 ? 1.6 : 0), 0.95, 1.5, 0.6, 0, 7); g.fill(); }); g.restore(); }
+      stroke(g, "M276 414 l10 -8 M276 406 l10 8", 2.6, RED);
+    }
+    if (feats.ring) { for (i = 0; i < 26; i++) { a = (i / 26) * Math.PI * 2; foot(g, 296 + Math.cos(a) * 17, 374 + Math.sin(a) * 11, a + Math.PI / 2, i % 2 ? 1 : -1, 0.62); } }
+    if (feats.white) {
+      for (i = 0; i < 7; i++) stroke(g, "M" + (196 + i * 7) + " " + (246 + i * 6) + " q22 -13 46 -2 t44 -4 t24 3", 2.6 - (i % 3) * 0.7, "#f4f7fa", null, 0.55);
+      text(g, "the white", 250, 300, { size: 15, it: true });
+    }
+    if (feats.town) { put(g, "town", 474, 266, 0.92); text(g, (legs[2] || {}).reached ? "Grauwacke" : "a mining town", 470, 330, (legs[2] || {}).reached ? { size: 16.5, caps: true, space: 1.1 } : { size: 15, it: true }); }
+    if (feats.ore_road) { [0, 3.4].forEach(function (o) { stroke(g, "M516 " + (288 + o) + " q26 16 54 10 t58 12 t44 -2", 1.3, INK, [7, 3]); }); stroke(g, "M664 303 l11 6.6 l-9 7.6", 1.8); text(g, "the ore road", 590, 331, { size: 13, it: true }); }
+    if (feats.fold) {
+      put(g, "fold", 812, 486, 0.66); g.save(); g.translate(812, 486); g.rotate(-0.42);
+      stroke(g, "M-50 14 q24 -13 48 -5 t44 -11 M-22 34 l4 -7 l4 7 M-8 36 l5 -9 l5 9 M30 -28 l4 -7 l4 7 M20 24 h0.1 M28 21 h0.1 M37 26 h0.1 M44 20 h0.1", 1.5, "#1c1008", null, 0.75); g.restore();
+      text(g, "folded under", 716, 548, { size: 14, it: true });
+    }
+    for (i = 1; i < P.length; i++) if ((legs[i] || {}).reached && legs[i].title && !(i === 2 && feats.town)) textOn(g, legs[i].title, legCurve(i), { size: 15, off: 19 });
+    return c;
+  }
+
+  // ---------- the pictures ----------
+  var images = {}, loading = {}, noise = null;
+  function load(name) {
+    if (!loading[name]) loading[name] = new Promise(function (ok, no) {
+      var im = new Image(); im.decoding = "async";
+      im.onload = function () { (im.decode ? im.decode() : Promise.resolve()).then(function () { images[name] = im; ok(im); }, function () { images[name] = im; ok(im); }); };
+      im.onerror = function () { delete loading[name]; no(new Error("map picture " + name)); };
+      im.src = URL + name + ".webp";
+    });
+    return loading[name];
+  }
+  /** The pictures needed now: the hour's, and the places the story has shown. */
+  function wanted(hour) { return ["height"].concat(["lances", "town", "fold"].filter(function (n) { return map && (map.features || []).indexOf(n) >= 0; }), hour.night < 0.995 ? ["day"] : [], hour.night > 0.005 ? ["night"] : []); }
+  function fonts() { return document.fonts ? Promise.all(['20px "IM Fell English SC"', '20px "IM Fell English"', 'italic 20px "IM Fell English"'].map(function (f) { return document.fonts.load(f); })).catch(function () {}) : Promise.resolve(); }
+  /** Smooth noise that repeats, four kinds at once: r and g billows, b wisps, a random dots. */
+  function noisePixels(n) {
+    var out = new Uint8Array(n * n * 4), s = 77;
+    function rnd() { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }
+    for (var ch = 0; ch < 4; ch++) {
+      var acc = new Float32Array(n * n), amp = 1, cells = ch === 2 ? 8 : 4, lo = 1e9, hi = -1e9, i, j, k;
+      for (var o = 0; o < 5; o++) {
+        var m = cells << o, grid = new Float32Array(m * m), step = n / m;
+        for (k = 0; k < m * m; k++) grid[k] = rnd();
+        for (j = 0; j < n; j++) for (i = 0; i < n; i++) {
+          var x = i / step, y = j / step, xi = Math.floor(x), yi = Math.floor(y), u = x - xi, v = y - yi, a = (yi % m) * m, b = ((yi + 1) % m) * m, x1 = (xi + 1) % m;
+          u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+          acc[j * n + i] += amp * ((grid[a + (xi % m)] * (1 - u) + grid[a + x1] * u) * (1 - v) + (grid[b + (xi % m)] * (1 - u) + grid[b + x1] * u) * v);
+        }
+        amp *= ch === 2 ? 0.62 : 0.5;
+      }
+      for (k = 0; k < n * n; k++) { if (acc[k] < lo) lo = acc[k]; if (acc[k] > hi) hi = acc[k]; }
+      for (k = 0; k < n * n; k++) out[k * 4 + ch] = 255 * (acc[k] - lo) / (hi - lo);
+    }
+    return out;
+  }
+
+  // ---------- WebGL ----------
+  var VERT = "#version 300 es\nin vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }";
+  var FRAG = "#version 300 es\nprecision highp float;\n" +
+    "uniform sampler2D uDay, uNight, uMarks, uHeight, uFog, uNoise;\n" +
+    "uniform vec2 uRes, uCam; uniform float uScale, uTime, uNightMix, uSnow, uFade; uniform vec3 uTint, uFogLit, uFogDim; uniform vec4 uView, uSheet;\n" +
+    "out vec4 frag;\n" +
+    "float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n" +
+    // how thick the fog lies: where nobody has walked, below the high peaks, and thinning off the paper's edges
+    "float fogAt(vec2 m, vec4 n, float h) {\n" +
+    "  float seen = texture(uFog, (m - uSheet.xy) / uSheet.zw).r;\n" +
+    "  float f = smoothstep(.30, .72, 1. - seen + (n.r - .5) * .75 + (n.b - .5) * .25);\n" +
+    "  vec2 e = min(m - uSheet.xy, uSheet.xy + uSheet.zw - m); float d = min(e.x, e.y);\n" +
+    "  f *= smoothstep(-34., 10., d + (n.g - .5) * 46.);\n" +
+    "  float top = 33. + (n.r - .5) * 52. + (n.b - .5) * 14.;\n" +
+    "  return f * (1. - .86 * smoothstep(top - 12., top + 15., h)); }\n" +
+    // rolling banks, soft all through: each layer is read a little blurred, and pushed about by the one below it
+    "vec4 billow(vec2 m) { vec2 w = vec2(uTime * 1.7, -uTime * .8); vec4 a = textureLod(uNoise, (m + w) * .00125, 2.6), b = textureLod(uNoise, (m - w * 1.5) * .0033 + a.rg * .16, 2.2);\n" +
+    "  float c = textureLod(uNoise, (m + w * 2.2) * .0085 + b.gr * .13, 1.6).b; return vec4(a.r * .50 + b.r * .42 + c * .08, a.g * .5 + b.g * .5, c, 1.); }\n" +
+    "void main() {\n" +
+    "  vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y), m = uCam + (px - uRes * .5) / uScale, v = (m - uView.xy) / uView.zw;\n" +
+    "  vec3 c = mix(uNightMix < .995 ? texture(uDay, v).rgb : vec3(0.), uNightMix > .005 ? texture(uNight, v).rgb : vec3(0.), uNightMix) * uTint;\n" +
+    "  vec2 off = max(max(-v, v - 1.), 0.); c *= 1. - .97 * smoothstep(0., .034, max(off.x, off.y));\n" + // the table goes on, mirrored, into the dark
+
+    "  float h = texture(uHeight, v).r * 80.;\n" +
+    "  vec2 s = (m - uSheet.xy) / uSheet.zw; float on = step(0., s.x) * step(0., s.y) * step(s.x, 1.) * step(s.y, 1.);\n" +
+    "  vec4 k = texture(uMarks, s) * on; vec3 dim = mix(vec3(1.), vec3(.56, .56, .70), uNightMix) * uTint; vec3 kc = k.rgb / max(k.a, .001);\n" +
+    "  dim = mix(dim, vec3(1.25, 1.1, 1.), uNightMix * smoothstep(.80, .97, kc.r) * smoothstep(.72, .42, kc.b));\n" +
+    "  c = c * (1. - k.a) + k.rgb * dim;\n" +
+    "  vec2 ed = min(m - uSheet.xy, uSheet.xy + uSheet.zw - m); float paper = smoothstep(0., 16., min(ed.x, ed.y));\n" +
+    "  float cloud = texture(uNoise, (m + vec2(uTime * 5., uTime * 2.)) * .0011).g; c *= 1. - .20 * paper * smoothstep(.50, .78, cloud) * (1. - .5 * uNightMix);\n" +
+    "  vec4 n = billow(m); float f = fogAt(m, n, h);\n" +
+    "  vec4 n2 = billow(m + vec2(-24., -19.)); float f2 = fogAt(m + vec2(-13., -10.), n2, 0.);\n" +
+    "  c *= 1. - .42 * f2 * (1. - f) * paper;\n" +                      // the bank's own shadow on the land beside it
+    "  float lit = clamp(.60 + (n.r - n2.r) * 2.3 + (n.b - n2.b) * .35 + (n.r - .5) * 1.1 + .16 * smoothstep(8., 40., h) * f, 0., 1.);\n" +
+    "  c = mix(c, mix(uFogDim, uFogLit, lit), f * (.90 + .09 * smoothstep(.35, .6, n.r)));\n" +
+    // the candles on the table breathe
+    "  float fl = .80 + .20 * sin(uTime * 7.3 + sin(uTime * 3.1) * 2.); vec2 q1 = m - vec2(-127., 52.), q2 = m - vec2(1213., 686.);\n" +
+    "  c += vec3(1., .50, .17) * fl * (exp(-dot(q1, q1) / 5200.) + exp(-dot(q2, q2) / 4200.)) * mix(.10, .30, uNightMix);\n" +
+    // snow, in three depths
+    "  if (uSnow > 0.) { float sn = 0.; for (int i = 0; i < 3; i++) { float z = float(i), cell = (92. - z * 26.) * uSnow;\n" +
+    "    vec2 g = (px + uCam * uScale * (1.25 - z * .18) + vec2(sin(uTime * .5 + z) * 16. - uTime * (15. - z * 3.), -uTime * (44. - z * 11.)) * uSnow) / cell, id = floor(g), r = vec2(hash(id + z * 17.), hash(id.yx + 7. + z * 31.));\n" +
+    "    vec2 at = .5 + (r - .5) * .7 + vec2(sin(uTime * (1. + r.x) + r.y * 6.) * .10, 0.); float d = length(fract(g) - at) * cell, rad = (2.0 - z * .45) * uSnow * (.6 + r.y * .7);\n" +
+    "    sn += smoothstep(rad, rad * .25, d) * step(r.x, .62) * (.80 - z * .18); }\n" +
+    "    c = mix(c, mix(vec3(.97, .98, 1.), vec3(.62, .70, .86), uNightMix), sn * smoothstep(-40., 60., min(ed.x, ed.y)) * .85); }\n" +
+    "  vec2 u = px / uRes - .5; c *= 1. - .55 * smoothstep(.42, .86, length(u * vec2(1.05, .95)));\n" +
+    "  c *= mix(1., .55, smoothstep(.40, .5, -u.y) ) * uFade;\n" +          // under the bar at the top
+    "  frag = vec4(c, 1.); }";
+
+  function makeGL(canvas) {
+    var gl = null, tex = {}, u = {}, prog;
+    try { gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "default" }); } catch (e) { gl = null; }
+    if (!gl || gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096) return null;
+    function shader(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error("map shader: " + gl.getShaderInfoLog(s)); return s; }
+    prog = gl.createProgram(); gl.attachShader(prog, shader(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error("map shader link");
+    gl.useProgram(prog);
+    var b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    var loc = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    ["uDay", "uNight", "uMarks", "uHeight", "uFog", "uNoise"].forEach(function (n, i) { gl.uniform1i(gl.getUniformLocation(prog, n), i); tex[n] = { unit: i, t: gl.createTexture(), ready: false };
+      gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[n].t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); });
+    function U(n) { return u[n] || (u[n] = gl.getUniformLocation(prog, n)); }
+    var aniso = gl.getExtension("EXT_texture_filter_anisotropic");
+    var api = {
+      kind: "webgl", gl: gl,
+      has: function (n) { return tex[n].ready; },
+      set: function (n, src, o) {
+        o = o || {}; gl.activeTexture(gl.TEXTURE0 + tex[n].unit); gl.bindTexture(gl.TEXTURE_2D, tex[n].t);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !!o.alpha);
+        if (o.size) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, o.size, o.size, 0, gl.RGBA, gl.UNSIGNED_BYTE, src);
+        else gl.texImage2D(gl.TEXTURE_2D, 0, o.alpha ? gl.RGBA : gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+        var wrap = o.repeat ? gl.REPEAT : o.mirror ? gl.MIRRORED_REPEAT : gl.CLAMP_TO_EDGE; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        if (o.plain) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        else { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4); }
+        tex[n].ready = true;
+      },
+      draw: function (s) {
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.uniform2f(U("uRes"), canvas.width, canvas.height); gl.uniform2f(U("uCam"), s.x, s.y); gl.uniform1f(U("uScale"), s.z * s.ratio);
+        gl.uniform1f(U("uTime"), s.time); gl.uniform1f(U("uNightMix"), s.hour.night); gl.uniform1f(U("uSnow"), s.snow ? s.ratio : 0); gl.uniform1f(U("uFade"), 1);
+        gl.uniform3fv(U("uTint"), s.hour.tint); gl.uniform3fv(U("uFogLit"), s.hour.fogLit); gl.uniform3fv(U("uFogDim"), s.hour.fogDim);
+        gl.uniform4f(U("uView"), VIEW.x, VIEW.y, VIEW.w, VIEW.h); gl.uniform4f(U("uSheet"), SHEET.x, SHEET.y, SHEET.w, SHEET.h);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      },
+    };
+    noise = noise || noisePixels(256);
+    api.set("uNoise", noise, { size: 256, repeat: true });
+    return api;
+  }
+
+  /** The same map without WebGL: the picture, the marks and a still fog. */
+  function makePlain(canvas) {
+    var g = canvas.getContext("2d"), pic = {}, fog = document.createElement("canvas"), fresh = false;
+    fog.width = 356; fog.height = 234;
+    return {
+      kind: "plain", has: function (n) { return !!pic[n]; }, set: function (n, src) { pic[n] = src; if (n === "uFog") fresh = false; },
+      draw: function (s) {
+        var r = s.ratio * s.z, W = canvas.width, H = canvas.height, base = s.hour.night > 0.5 ? pic.uNight || pic.uDay : pic.uDay || pic.uNight;
+        function at(o) { return [(o.x - s.x) * r + W / 2, (o.y - s.y) * r + H / 2, o.w * r, o.h * r]; }
+        g.globalAlpha = 1; g.fillStyle = "#0b0807"; g.fillRect(0, 0, W, H);
+        if (base) g.drawImage.apply(g, [base].concat(at(VIEW)));
+        if (pic.uMarks) g.drawImage.apply(g, [pic.uMarks].concat(at(SHEET)));
+        if (pic.uFog && !fresh) { fresh = true; cover(s.hour); }
+        if (pic.uFog) g.drawImage.apply(g, [fog].concat(at({ x: SHEET.x - 44, y: SHEET.y - 44, w: SHEET.w + 88, h: SHEET.h + 88 })));
+      },
+    };
+    function cover(hour) {
+      var w = fog.width, h = fog.height, f = fog.getContext("2d"), px = f.createImageData(w, h), m = pic.uFog, seen = m.getContext("2d").getImageData(0, 0, m.width, m.height).data, high = null;
+      noise = noise || noisePixels(256);
+      if (pic.uHeight) { var hc = document.createElement("canvas"); hc.width = w; hc.height = h; var hg = hc.getContext("2d"), kx = pic.uHeight.width / VIEW.w; hg.drawImage(pic.uHeight, (SHEET.x - 44 - VIEW.x) * kx, (SHEET.y - 44 - VIEW.y) * kx, (SHEET.w + 88) * kx, (SHEET.h + 88) * kx, 0, 0, w, h); high = hg.getImageData(0, 0, w, h).data; }
+      for (var j = 0; j < h; j++) for (var i = 0; i < w; i++) {
+        var x = (i / w) * (SHEET.w + 88) - 44, y = (j / h) * (SHEET.h + 88) - 44, q = (j * w + i) * 4;
+        var N = function (sx, k, ch) { return noise[((((Math.floor(y * k + sx) & 255) << 8) | (Math.floor(x * k + sx) & 255)) << 2) + ch] / 255; };
+        var n = N(0, 0.62, 0) * 0.62 + N(40, 1.56, 0) * 0.38, b = N(9, 3.4, 2), n2 = N(-5, 0.62, 0) * 0.62 + N(28, 1.56, 0) * 0.38;
+        var mi = clamp(Math.round((x / SHEET.w) * m.width), 0, m.width - 1), mj = clamp(Math.round((y / SHEET.h) * m.height), 0, m.height - 1), v = seen[(mj * m.width + mi) * 4] / 255;
+        var a = smooth(0.30, 0.72, 1 - v + (n - 0.5) * 0.75 + (b - 0.5) * 0.25) * smooth(-34, 10, Math.min(x, y, SHEET.w - x, SHEET.h - y) + (n2 - 0.5) * 46);
+        if (high) { var top = 44 + (n - 0.5) * 46 + (b - 0.5) * 20; a *= 1 - 0.8 * smooth(top - 9, top + 13, (high[q] / 255) * 80); }
+        var l = clamp(0.56 + (n - n2) * 3.4 + (n - 0.5) * 0.55, 0, 1);
+        for (var c = 0; c < 3; c++) px.data[q + c] = 255 * (hour.fogDim[c] + (hour.fogLit[c] - hour.fogDim[c]) * l);
+        px.data[q + 3] = 250 * a;
+      }
+      f.putImageData(px, 0, 0);
+    }
+  }
+
+  // ---------- the stage: one map, kept between visits ----------
+  var box = null, land = null, over = null, og = null, seals = null, card = null, man = null, glx = null; // .mv and what is in it
+  var map = null, route = [], len = [], opts = {}, sel = null, hover = null, hoverOut = 0;
+  var cam = { x: 500, y: 320, z: 1 }, fly = null, want = null, W = 0, H = 0, ratio = 1, quality = 1, running = false, last = 0, clock = 0, dirty = true, slow = [], marksKey = "", hour = null;
+  var hush = false; // looking at the whole road: no card until one is asked for
+  var walk = null, reach = 0, veil = document.createElement("canvas"), veilDirty = true, stamped = {};
+  veil.width = 267; veil.height = 175;
+
+  function stage() {
+    if (box) return box;
+    box = document.createElement("div"); box.className = "mv-stage";
+    land = document.createElement("canvas"); land.className = "mv-land"; over = document.createElement("canvas"); over.className = "mv-over"; og = over.getContext("2d");
+    seals = document.createElement("div"); seals.className = "mv-seals"; card = document.createElement("div"); card.className = "mv-card t-paper"; card.hidden = true;
+    man = document.createElement("div"); man.className = "mv-man"; man.innerHTML = '<img alt="" draggable="false" src="' + URL + 'marker.webp">';
+    [land, over, seals, man, card].forEach(function (e) { box.appendChild(e); });
+    try { glx = makeGL(land); } catch (e) { glx = null; if (window.console) console.warn(e.message); }
+    if (!glx) plainStage();
+    else land.addEventListener("webglcontextlost", function (e) { e.preventDefault(); plainStage(); marksKey = ""; pictures(); });
+    return box;
+  }
+  function plainStage() {
+    var c = document.createElement("canvas"); c.className = "mv-land"; box.replaceChild(c, land); land = c; glx = makePlain(c); W = 0;
+  }
+  function pictures() {
+    hour = hourOf(opts.hour != null ? opts.hour : new Date().getHours() + new Date().getMinutes() / 60);
+    return Promise.all(wanted(hour).map(load).concat([fonts()])).then(function () {
+      if (images.day && !glx.has("uDay")) glx.set("uDay", images.day, { mirror: true });
+      if (images.night && !glx.has("uNight")) glx.set("uNight", images.night, { mirror: true });
+      if (!glx.has("uHeight")) glx.set("uHeight", images.height, { plain: true });
+      var key = map ? JSON.stringify([map.features, map.count, map.destination, (map.legs || []).map(function (l) { return [l.reached, l.title]; })]) : "";
+      if (map && key !== marksKey) { marksKey = key; glx.set("uMarks", drawMarks(map), { alpha: true }); }
+      dirty = true;
+    });
+  }
+
+  // ---------- the camera ----------
+  function fitAll() { return Math.min(W / (SHEET.w + 90), (H - 132) / (SHEET.h + 10)); }
+  function bound(c) {
+    c.z = clamp(c.z, fitAll(), 3.2);
+    var hw = W / 2 / c.z, hh = H / 2 / c.z, top = 52 / c.z, low = 100 / c.z; // the bar above, the plaque below
+    c.x = hw * 2 > VIEW.w - 20 ? 500 : clamp(c.x, VIEW.x + 60 + hw, VIEW.x + VIEW.w - 60 - hw);
+    var a = SHEET.y - 14 - top + hh, b = SHEET.y + SHEET.h + 14 + low - hh; c.y = a > b ? (a + b) / 2 : clamp(c.y, a, b);
+    if (hw * 2 > SHEET.w + 60) c.x = clamp(c.x, 500 - 60, 500 + 60);
+    return c;
+  }
+  function flyTo(c, secs) {
+    c = bound({ x: c.x, y: c.y, z: c.z }); want = null;
+    if (opts.still || !secs) { cam = c; fly = null; dirty = true; return; }
+    fly = { a: { x: cam.x, y: cam.y, z: cam.z }, b: c, t: 0, d: secs };
+  }
+  function zoomAt(f, px, py) {
+    var t = want || { x: cam.x, y: cam.y, z: cam.z }, mx = t.x + (px - W / 2) / t.z, my = t.y + (py - H / 2) / t.z, z = clamp(t.z * f, fitAll(), 3.2);
+    want = bound({ z: z, x: mx - (px - W / 2) / z, y: my - (py - H / 2) / z }); fly = null; walk && (walk.free = true);
+    if (opts.still) { cam = want; want = null; } dirty = true;
+  }
+  function pan(dx, dy) { var t = want || { x: cam.x, y: cam.y, z: cam.z }; want = bound({ x: t.x + dx / t.z, y: t.y + dy / t.z, z: t.z }); fly = null; walk && (walk.free = true); if (opts.still) { cam = want; want = null; } dirty = true; }
+  function frameLeg(leg) {
+    var pts = route.filter(function (r) { return r.leg === leg; }).map(function (r) { return r.p; });
+    if (leg === 0) return { x: FORT.x + 22, y: FORT.y - 2, z: Math.min(2.25, (H - 140) / 250) };
+    if (!pts.length) return { x: 500, y: 320, z: 0 };
+    pts = pts.concat([legCurve(leg)(0), legCurve(leg)(1)]);
+    var x0 = Math.min.apply(null, pts.map(function (p) { return p.x; })), x1 = Math.max.apply(null, pts.map(function (p) { return p.x; })), y0 = Math.min.apply(null, pts.map(function (p) { return p.y; })), y1 = Math.max.apply(null, pts.map(function (p) { return p.y; }));
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 + 6, z: clamp(Math.min(W / (x1 - x0 + 210), (H - 170) / (y1 - y0 + 110)), 1.2, 2.3) };
+  }
+
+  // ---------- fog, road, marker ----------
+  /** How far the road has been walked, as a length; each episode lies at len[i]. */
+  function measure() { var s = 0; len = route.map(function (r, i) { var prev = i ? route[i - 1].p : r.p; r.road.forEach(function (q) { s += Math.hypot(q.x - prev.x, q.y - prev.y); prev = q; }); return s; }); }
+  function along(s) {
+    for (var i = 0; i < route.length; i++) {
+      if (s > len[i] && i < route.length - 1) continue;
+      var d = i ? len[i - 1] : 0, prev = i ? route[i - 1].p : route[0].p;
+      for (var k = 0; k < route[i].road.length; k++) { var q = route[i].road[k], l = Math.hypot(q.x - prev.x, q.y - prev.y); if (d + l >= s && l > 0) { var f = (s - d) / l; return { x: prev.x + (q.x - prev.x) * f, y: prev.y + (q.y - prev.y) * f, dx: q.x - prev.x }; } d += l; prev = q; }
+      return { x: route[i].p.x, y: route[i].p.y, dx: 1 };
+    }
+    return { x: atAngle(ringAngle(0, 9)).x, y: atAngle(ringAngle(0, 9)).y, dx: 1 };
+  }
+  function lastSeen() { var k = -1; route.forEach(function (r, i) { if (r.node.status === "seen") k = i; }); return k; }
+  function drawVeil() {
+    var g = veil.getContext("2d"), k = veil.width / SHEET.w; veilDirty = false;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#000"; g.fillRect(0, 0, veil.width, veil.height);
+    g.setTransform(k, 0, 0, k, -SHEET.x * k, -SHEET.y * k); g.globalCompositeOperation = "lighten";
+    function lift(x, y, r) { if (r < 3) return; var q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, "#fff"); q.addColorStop(0.62, "#fff"); q.addColorStop(1, "#000"); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    lift(FORT.x, FORT.y, 128);
+    [90, 160, 232, 304, 374].forEach(function (x) { lift(x, 36, 74); }); lift(930, 562, 72); // the title and the rose are anybody's to read
+    route.forEach(function (r, i) {
+      var a = smooth(-80, 24, reach - len[i]), st = r.node.status;
+      if (st !== "seen") a = st === "hidden" ? 0 : smooth(-6, 14, reach - (i ? len[i - 1] : 0)); // the next one stands at the fog's edge
+      if (a > 0) { lift(r.p.x, r.p.y, (st === "seen" ? 92 : 58) * a); if (st === "seen" && r.leg) for (var j = 0; j < r.road.length; j += 3) lift(r.road[j].x, r.road[j].y, 72 * a); }
+    });
+    (map.features || []).forEach(function (f) { var q = PLACES[f]; if (q) lift(q.x, q.y, q.r * veilOf(f)); });
+    g.globalCompositeOperation = "source-over";
+    glx.set("uFog", veil, { plain: true });
+  }
+  function veilOf() { return walk ? smooth(0.55, 1, walk.t / walk.d) * (walk.first ? 1 : 1) : 1; }
+  function drawRoad() {
+    og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, over.width, over.height);
+    var r = ratio * cam.z, k = Math.pow(cam.z, -0.35); og.setTransform(r, 0, 0, r, over.width / 2 - cam.x * r, over.height / 2 - cam.y * r);
+    og.lineCap = "round"; og.lineJoin = "round";
+    var s = 0, prev = null, path = new Path2D(), ahead = new Path2D(), some = false, more = false, i, j;
+    for (i = 0; i < route.length; i++) {
+      var pts = route[i].road; prev = i ? route[i - 1].p : pts[0];
+      if (i === 0) path.moveTo(prev.x, prev.y);
+      for (j = 0; j < pts.length; j++) {
+        var q = pts[j], l = Math.hypot(q.x - prev.x, q.y - prev.y);
+        if (s + l <= reach) { path.lineTo(q.x, q.y); some = true; }
+        else { if (s < reach) { var f = (reach - s) / l, c = { x: prev.x + (q.x - prev.x) * f, y: prev.y + (q.y - prev.y) * f }; path.lineTo(c.x, c.y); ahead.moveTo(c.x, c.y); some = true; } else ahead.moveTo(prev.x, prev.y); if (!walk && route[i].node.status !== "hidden") { ahead.lineTo(q.x, q.y); more = true; } }
+        s += l; prev = q;
+      }
+    }
+    if (some) { og.setLineDash([]); og.globalAlpha = 0.34; og.strokeStyle = "#f3e3bf"; og.lineWidth = 6.4 * k; og.stroke(path); og.globalAlpha = 0.92; og.strokeStyle = hour.night > 0.5 ? "#b2321c" : "#8c2212"; og.lineWidth = 2.7 * k; og.setLineDash([7 * k, 4.6 * k]); og.stroke(path); }
+    if (more) { og.globalAlpha = 0.6; og.strokeStyle = hour.night > 0.5 ? "#d9c7a0" : "#3a2616"; og.lineWidth = 1.7 * k; og.setLineDash([0.1, 5 * k]); og.stroke(ahead); }
+    if (map.destination) { // the one name the company was given: it stands over the fog
+      og.setLineDash([]); og.globalAlpha = 0.9; og.fillStyle = hour.night > 0.5 ? "#cdd6e6" : "#3c2a1c"; og.textAlign = "center"; og.letterSpacing = "1.5px"; og.font = 22 * k + 'px "IM Fell English SC", Georgia, serif'; og.fillText(map.destination, 924, 74); og.letterSpacing = "0px";
+      og.strokeStyle = og.fillStyle; og.lineWidth = 1.6 * k; og.stroke(new Path2D("M934 50 q26 -6 40 -20 M963 27 l12 2 l-3 12"));
+    }
+  }
+  function placeThings() {
+    var ks = clamp(0.58 + 0.52 * cam.z, 0.9, 2.25), km = clamp(0.95 + 0.72 * cam.z, 1.5, 3.1), a = sprites();
+    Array.prototype.forEach.call(seals.children, function (el, i) {
+      var r = route[i], x = (r.p.x - cam.x) * cam.z + W / 2, y = (r.p.y - cam.y) * cam.z + H / 2;
+      el.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) scale(" + ks.toFixed(3) + ")";
+      var up = r.node.status === "seen" ? reach >= len[i] - 1 : r.node.status !== "hidden" && (!walk || walk.t / walk.d > 0.9);
+      if (el.classList.contains("up") !== up) { el.classList.toggle("up", up); if (up && walk && !walk.first) { el.classList.add("stamp"); if (opts.sound) opts.sound("stamp"); } }
+    });
+    var m = along(reach), hop = 0, tilt = 0;
+    if (walk && walk.to > walk.from) { var beat = (reach - walk.from) / (walk.first ? 26 : 13); hop = Math.abs(Math.sin(beat * Math.PI)) * 5; tilt = Math.sin(beat * Math.PI * 2) * 3; if (Math.floor(beat) !== walk.beat) { walk.beat = Math.floor(beat); if (opts.sound && walk.beat % (walk.first ? 2 : 1) === 0) opts.sound("step"); } }
+    var mx = (m.x - cam.x) * cam.z + W / 2 - 15 * ks, my = (m.y - cam.y) * cam.z + H / 2 + 7 * ks;
+    man.style.transform = "translate(" + mx.toFixed(1) + "px," + (my - hop).toFixed(1) + "px) rotate(" + tilt.toFixed(1) + "deg) scale(" + km.toFixed(3) + ")";
+    if (a.marker && !man.dataset.set) { man.dataset.set = "1"; var im = man.firstChild; im.style.left = a.marker[0] + "px"; im.style.top = a.marker[1] + "px"; im.style.width = a.marker[2] + "px"; im.style.height = a.marker[3] + "px"; }
+    placeCard(ks);
+  }
+
+  // ---------- seals and the card ----------
+  var FACE = { seen: "seal", ready: "seal_open", open: "seal_new" };
+  function makeSeals() {
+    var a = sprites();
+    seals.innerHTML = route.map(function (r, i) {
+      var f = FACE[r.node.status] || "seal_wait", b = a[f] || [-17, -15, 37, 32];
+      return '<button class="mv-seal st-' + r.node.status + '" data-i="' + i + '" tabindex="-1" aria-label="' + esc(r.node.title || STATUS[r.node.status]) + '"><i></i><img alt="" draggable="false" src="' + URL + f + '.webp" style="left:' + b[0] + "px;top:" + b[1] + "px;width:" + b[2] + "px;height:" + b[3] + 'px"></button>';
+    }).join("");
+  }
+  function shown() { return hover != null ? hover : sel; }
+  function drawCard() {
+    var i = shown(), r = route[i];
+    Array.prototype.forEach.call(seals.children, function (el, k) { el.classList.toggle("on", k === i); });
+    if (!r || walk || (hush && hover == null)) { card.hidden = true; return; }
+    var html = opts.card ? opts.card(r.node, route.filter(function (q, k) { return q.leg === r.leg && k <= i; }).length) : esc(r.node.title);
+    if (card.dataset.i !== String(i) || card._html !== html) { card.innerHTML = html; card._html = html; card.dataset.i = i; }
+    card.hidden = false; placeCard();
+  }
+  function placeCard(ks) {
+    var r = route[Number(card.dataset.i)]; if (card.hidden || !r) return;
+    ks = ks || clamp(0.58 + 0.52 * cam.z, 0.9, 2.25);
+    var x = (r.p.x - cam.x) * cam.z + W / 2, y = (r.p.y - cam.y) * cam.z + H / 2, w = card.offsetWidth, h = card.offsetHeight, gap = 13 * ks + 8, right = r.p.x < frameLeg(r.leg).x - 4 ? x - gap - w < 14 : x + gap + w < W - 14; // away from the middle of its leg
+    card.style.transform = "translate(" + Math.round(right ? x + gap : x - gap - w) + "px," + Math.round(clamp(y - h * 0.42, 66, H - h - 120)) + "px)";
+    card.style.visibility = x < -20 || y < 30 || x > W + 20 || y > H + 20 ? "hidden" : "";
+  }
+  function select(i, move) {
+    if (i == null || !route[i] || route[i].node.status === "hidden") return;
+    sel = i; hover = null; hush = false; drawCard();
+    if (move) { var p = route[i].p, x = (p.x - cam.x) * cam.z + W / 2, y = (p.y - cam.y) * cam.z + H / 2; if (x < 150 || x > W - 330 || y < 130 || y > H - 170) flyTo({ x: p.x + 40 / cam.z, y: p.y, z: Math.max(cam.z, 1.5) }, 0.7); }
+    if (opts.selected) opts.selected(route[i].node, route[i].leg);
+  }
+  function step(d) { var i = sel == null ? lastSeen() : sel; do { i += d; } while (route[i] && route[i].node.status === "hidden"); if (route[i]) select(i, true); }
+
+  // ---------- the clock ----------
+  function size() {
+    var w = box.clientWidth, h = box.clientHeight, r = Math.min(window.devicePixelRatio || 1, 2);
+    if (!w || (w === W && h === H && r * quality === ratio * 1 && land.width === Math.round(w * r * quality))) return;
+    var first = !W; W = w; H = h; ratio = r * quality; land.width = Math.round(w * ratio); land.height = Math.round(h * ratio); over.width = Math.round(w * r); over.height = Math.round(h * r); og.k = r; bound(cam); if (first) cam = bound({ x: 500, y: 320, z: 0 }); dirty = true;
+  }
+  function busy() { return document.hidden || (window.Scene && Scene.active()) || document.querySelector("#overlay:not([hidden])"); }
+  function frame(ts) {
+    if (!running) return;
+    if (!box.isConnected) { running = false; return; }
+    requestAnimationFrame(frame);
+    var dt = Math.min(0.1, (ts - (last || ts)) / 1000);
+    if (busy()) { last = ts; return; }
+    var moving = !!(fly || want || walk), pace = moving ? 0 : opts.still ? 0.4 : slowLand ? 0.25 : 0.030;
+    if (!dirty && ts - last < pace * 1000) return;
+    if (opts.still && !dirty && !moving) { last = ts; return; }
+    last = ts; clock += dt; size();
+    if (fly) { fly.t += dt; var t = ease(Math.min(1, fly.t / fly.d)); cam = { x: fly.a.x + (fly.b.x - fly.a.x) * t, y: fly.a.y + (fly.b.y - fly.a.y) * t, z: Math.exp(Math.log(fly.a.z) + (Math.log(fly.b.z) - Math.log(fly.a.z)) * t) }; if (fly.t >= fly.d) fly = null; }
+    else if (want) { var q = 1 - Math.exp(-dt * 13); cam = { x: cam.x + (want.x - cam.x) * q, y: cam.y + (want.y - cam.y) * q, z: cam.z + (want.z - cam.z) * q }; if (Math.abs(cam.z - want.z) < 0.002 && Math.hypot(cam.x - want.x, cam.y - want.y) < 0.15) { cam = want; want = null; } }
+    if (walk) advance(dt);
+    draw();
+    // a slow machine gets a coarser picture, then a stiller one, rather than a stutter
+    if (moving && glx.kind === "webgl" && !document.hidden) { slow.push(dt); if (slow.length > 24) { var mid = slow.slice().sort()[12]; slow = []; if (mid > 0.045) { if (quality > 0.55) { quality = quality > 0.8 ? 0.72 : 0.5; W = 0; var keepCam = cam; size(); cam = bound(keepCam); } else slowLand = true; } } }
+  }
+  var slowLand = false;
+  function draw() {
+    if (!map || !W) return;
+    dirty = false;
+    if (veilDirty) drawVeil();
+    glx.draw({ x: cam.x, y: cam.y, z: cam.z, ratio: ratio, time: opts.still ? 40 : clock, hour: hour, snow: !opts.still });
+    var keep = ratio; ratio = og.k || ratio; drawRoad(); ratio = keep;
+    placeThings();
+  }
+  function advance(dt) {
+    walk.t += dt; var t = Math.min(1, walk.t / walk.d); reach = walk.from + (walk.to - walk.from) * (t < 0.92 ? ease(t / 0.92) : 1); veilDirty = true;
+    if (!walk.free && !fly) { var m = along(reach), z = walk.first ? Math.min(1.75, cam.z + dt * 0.7) : cam.z, k = 1 - Math.exp(-dt * 3.2); cam = bound({ x: cam.x + (m.x + 20 - cam.x) * k, y: cam.y + (m.y - cam.y) * k, z: z }); }
+    if (t >= 1) { var done = walk; walk = null; veilDirty = true; if (opts.walked) opts.walked(map.seen); if (done.first || done.free) { if (!done.free) flyTo(frameLeg(done.leg), 1.2); } drawCard(); }
+  }
+  function skipWalk() { if (walk) walk.t = walk.d; }
+
+  // ---------- what app.js calls ----------
+  /** Put the map into `host`. o: {still, hour, shown, leg, card(node, k), sound(name), selected(node, leg), walked(count)} */
+  function show(host, data, o) {
+    var fresh = !stage().isConnected, wasMap = map; opts = o || {}; map = data; hour = hour || hourOf(12);
+    if (box.parentNode !== host) host.appendChild(box);
+    box.classList.toggle("still", !!opts.still);
+    route = buildRoute(map); measure(); makeSeals();
+    size();
+    var end = lastSeen(), to = end >= 0 ? len[end] : 0, from = opts.shown > 0 && route[opts.shown - 1] ? len[opts.shown - 1] : 0, go = end >= 0 && (opts.shown || 0) < map.seen && !opts.still;
+    reach = go ? from : to; walk = null; veilDirty = true; hover = null;
+    hush = false; sel = null; route.forEach(function (r, i) { if (sel == null && r.node.status !== "seen" && r.node.status !== "hidden") sel = i; }); if (sel == null) sel = end;
+    var ready = pictures().then(function () {
+      if (!box.isConnected || map !== data) return;
+      host.classList.add("ready");
+      if (go) {
+        var first = !opts.shown && map.seen > 1;
+        walk = { from: from, to: to, t: 0, d: first ? clamp(1.8 + (to - from) / 210, 2.6, 6.5) : clamp((to - from) / 42, 1.6, 3.4), first: first, leg: opts.leg, beat: -1 };
+        if (fresh) { cam = bound({ x: 500, y: 320, z: 0 }); var s = along(from); flyTo({ x: s.x + 40, y: s.y, z: first ? 1.7 : 2.0 }, first ? 1.1 : 1.0); walk.t = -(first ? 0.7 : 0.9); }
+      } else if (fresh) { cam = bound({ x: 500, y: 320, z: 0 }); flyTo(frameLeg(opts.leg), opts.quick ? 0 : 1.5); }
+      drawCard(); draw(); start();
+    });
+    if (!wasMap) dirty = true;
+    drawCard();
+    return ready;
+  }
+  function start() { if (!running) { running = true; last = 0; requestAnimationFrame(frame); } }
+  function active() { return !!(box && box.isConnected); }
+
+  // hands on the map: drag, wheel, two fingers, a pinch
+  var drag = null, touch = null;
+  function inside(e) { return active() && !busy() && e.target.closest && e.target.closest(".mv"); }
+  function local(e) { var b = box.getBoundingClientRect(); return { x: ((e.clientX - b.left) * W) / b.width, y: ((e.clientY - b.top) * H) / b.height }; }
+  window.addEventListener("pointerdown", function (e) {
+    if (!inside(e) || e.target.closest(".mv-card") || e.button > 1) return;
+    drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, far: false, seal: e.target.closest(".mv-seal") };
+  });
+  window.addEventListener("pointermove", function (e) {
+    if (drag) {
+      if (!drag.far && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 5) { drag.far = true; box.classList.add("held"); }
+      if (drag.far) { pan(drag.x - e.clientX, drag.y - e.clientY); if (want) { cam = want; want = null; } }
+      drag.x = e.clientX; drag.y = e.clientY; return;
+    }
+    if (!active() || !e.target.closest) return;
+    var s = e.target.closest(".mv-seal.up"), c = e.target.closest(".mv-card");
+    if (s) { hoverOut = 0; if (hover !== Number(s.dataset.i)) { hover = Number(s.dataset.i); drawCard(); } }
+    else if (!c && hover != null && !hoverOut) { hoverOut = setTimeout(function () { hoverOut = 0; hover = null; drawCard(); }, 260); }
+    else if (c && hoverOut) { clearTimeout(hoverOut); hoverOut = 0; }
+  });
+  window.addEventListener("pointerup", function () {
+    if (!drag) return; var d = drag; drag = null; box.classList.remove("held");
+    if (!d.far && d.seal && d.seal.classList.contains("up")) select(Number(d.seal.dataset.i), false); else if (!d.far) skipWalk();
+  });
+  window.addEventListener("dblclick", function (e) { if (inside(e) && !e.target.closest(".mv-card, .mv-seal")) { var p = local(e); zoomAt(1.7, p.x, p.y); } });
+  window.addEventListener("wheel", function (e) {
+    if (!inside(e)) return;
+    e.preventDefault(); e.stopPropagation();
+    var k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1, dx = e.deltaX * k, dy = e.deltaY * k, p = local(e), now = performance.now();
+    // two fingers on a touchpad move the map (small steps, both directions); a mouse wheel, like a pinch, zooms it
+    if (!touch || now - touch.at > 260) touch = { pan: !e.ctrlKey && (dx !== 0 || Math.abs(dy) < 40), at: now }; touch.at = now;
+    if (e.ctrlKey || !touch.pan) zoomAt(Math.exp(-clamp(dy, -60, 60) * (e.ctrlKey && Math.abs(dy) < 40 ? 0.012 : 0.0036)), p.x, p.y); else pan(dx, dy);
+  }, { passive: false, capture: true });
 
   var STATUS = {
     seen: "Played", ready: "Opened · ready to play", open: "Ready to open", short: "Not enough supplies",
     tomorrow: "Opens tomorrow", locked: "Locked", queued: "Waiting", hidden: "Not yet", study: "After today's study",
   };
-
-  window.CampaignMap = { svg: svg, statusText: function (s) { return STATUS[s] || ""; }, legCount: P.length };
+  window.CampaignMap = {
+    url: URL,
+    show: show, active: active, step: step, statusText: function (s) { return STATUS[s] || ""; }, legCount: P.length,
+    selected: function () { var r = route[sel]; return r ? r.node : null; },
+    leg: function (leg) { flyTo(frameLeg(leg), 0.9); route.some(function (r, i) { if (r.leg === leg && r.node.status !== "hidden") { select(leg === opts.leg && sel != null && route[sel].leg === leg ? sel : i, false); return true; } return false; }); },
+    whole: function () { hush = true; drawCard(); flyTo({ x: 500, y: 320, z: 0 }, 0.8); }, zoom: function (f) { zoomAt(f, W / 2, H / 2); },
+    /** While the camp is on screen and nothing happens: get the pictures ready, so that the map opens at once. */
+    warm: function () { if (box) return; stage(); return pictures().catch(function () {}); },
+    skip: skipWalk,
+    _look: function () { return { cam: cam, kind: glx && glx.kind, walking: !!walk, reach: reach, quality: quality, ready: !!(glx && (glx.has("uDay") || glx.has("uNight"))), seals: route.length }; },
+    _still: function (x, y, z) { fly = want = null; cam = bound({ x: x, y: y, z: z }); draw(); },
+  };
 })();

@@ -64,10 +64,7 @@ body.on-table .hotkeys { position: absolute; left: 0; right: 0; bottom: 0; text-
 .t-letter.due h3 { font-size: 30px; line-height: 1.1; } .t-letter.due .btn { margin-top: 8px; }
 .t-ember { position: absolute; left: 77px; top: 54px; width: 96px; height: 96px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,150,70,.62), rgba(240,96,40,.22) 60%, transparent); animation: ember 2.8s ease-in-out infinite; pointer-events: none; }
 @keyframes ember { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
-.t-sketch { position: absolute; inset: 0; width: 100%; height: 100%; }
-.t-sketch path { fill: none; stroke: #2a1a0f; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; stroke-opacity: .85; }
-.t-sketch path:first-child { stroke: #8a2a14; stroke-width: 2.4; stroke-dasharray: 7 5; } .t-sketch .w { stroke-width: 3.4; stroke-opacity: .3; } .t-sketch .h { stroke-width: 1; stroke-opacity: .5; } .t-sketch .x { stroke: #8a2a14; stroke-width: 2.8; }
-.t-sketch .d { fill: #8a2a14; }
+.t-mini { position: absolute; left: 13px; top: 15px; width: 180px; height: 125px; pointer-events: none; mix-blend-mode: multiply; filter: brightness(1.32) contrast(1.12); -webkit-mask-image: radial-gradient(closest-side, #000 80%, transparent 99%); mask-image: radial-gradient(closest-side, #000 80%, transparent 99%); }
 .t-map .t-cap { left: 16px; bottom: 11px; color: #1f130a; font-family: "IM Fell English", var(--font-story); font-size: 18px; }
 
 /* the open book */

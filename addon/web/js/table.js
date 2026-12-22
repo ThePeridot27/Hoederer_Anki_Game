@@ -118,9 +118,7 @@
   }
 
   function mapScrap() {
-    var sketch = '<svg viewBox="0 0 205 186" class="t-sketch" aria-hidden="true"><path d="M22 142 q18 -26 40 -18 t36 -22 t34 -16 q18 -4 30 -28"/><path class="w" d="M14 96 q30 -14 52 6 t48 14 t40 22 t38 8"/>' +
-      '<path d="M34 72 l12 -22 l12 22 M50 66 l11 -19 l13 25 M84 58 l10 -18 l12 18 M104 52 l9 -15 l10 17 M128 118 l8 -13 l9 13 M146 112 l8 -12 l8 14"/><path class="h" d="M46 50 l4 22 M61 47 l5 24 M94 40 l5 18"/>' +
-      '<path class="x" d="M156 50 l12 14 M168 50 l-12 14"/><circle class="d" cx="22" cy="142" r="3.4"/><circle class="d" cx="98" cy="102" r="2.6"/></svg>';
+    var sketch = '<img class="t-mini" alt="" draggable="false" src="' + URL.replace("img/table/", "img/map/") + 'mini.webp">';
     return thing("t-map", 1068, 16, 205, 186, art("map") + sketch + '<div class="t-cap">The map ' + U.kbd("M") + "</div>" + prop("compass", 104, 104, 0, "t-compass"), ' data-action="map-open" role="button" title="The campaign map"');
   }
 

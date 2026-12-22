@@ -294,6 +294,7 @@ class StoryBook:
             "study": {"minutes": int((extra or {}).get("study_minutes", 0)), "needed": int((extra or {}).get("study_needed", 30)),
                       "done": bool((extra or {}).get("studied_today", True))},
             "seen": sum(1 for n in nodes if n["status"] == "seen"),
+            "shown": int(self.progress.get("map_shown", 0)),
         }
 
     def journal(self) -> list[dict[str, Any]]:

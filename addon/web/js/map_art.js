@@ -1,0 +1,2 @@
+/* Written by tools/art/pack.py: for each picture in img/map, where its corner lies from the thing's own corner, and its size, in map units. */
+window.MAP_ART = {"fold": [-148.4, -116.1, 298.5, 225.9], "lances": [50.3, -1.8, 172.1, 110.5], "marker": [-13.0, -30.0, 78.6, 58.8], "seal": [-14.8, -12.6, 31.8, 26.6], "seal_new": [-14.6, -12.0, 31.6, 25.6], "seal_open": [-14.6, -12.6, 32.2, 26.6], "seal_wait": [-12.6, -11.0, 29.6, 24.0], "town": [-55.6, -19.2, 135.1, 66.7]};

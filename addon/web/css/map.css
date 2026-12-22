@@ -1,0 +1,44 @@
+/* The campaign map (D84): the whole window is the table the map lies on; map.js moves over it. */
+body.on-map .screen { padding: 0; overflow: visible; display: block; }
+body.on-map .topbar { position: relative; z-index: 2; background: linear-gradient(180deg, rgba(10,7,6,.88), rgba(10,7,6,.40) 70%, transparent); border-bottom-color: transparent; }
+body.on-map .hotkeys { position: absolute; z-index: 2; left: 654px; right: 352px; bottom: 18px; padding: 8px 6px; min-height: 0; justify-content: center; flex-wrap: wrap; gap: 6px 14px; border-radius: 9px; background: rgba(14,9,7,.62); color: #d6c8b0; font-size: 12.5px; letter-spacing: .06em; pointer-events: none; }
+body.on-map .embers, body.on-map .glow, body.on-map .vignette { visibility: hidden; }
+.map-screen, .screen > .map-screen { animation: none; }
+.mv { position: fixed; inset: 0; background: #17100c url("../img/table/table.webp") center / cover; touch-action: none; user-select: none; }
+.mv-stage, .mv-land, .mv-over, .mv-seals { position: absolute; inset: 0; } .mv-stage { overflow: hidden; cursor: grab; } .mv-stage.held { cursor: grabbing; }
+.mv-land, .mv-over { width: 100%; height: 100%; display: block; } .mv-over { pointer-events: none; }
+.mv:not(.ready) .mv-stage { visibility: hidden; }
+.mv-seals { pointer-events: none; }
+.mv-seal, .mv-man, .mv-card { position: absolute; left: 0; top: 0; will-change: transform; }
+.mv-seal { width: 0; height: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.mv-seal img { position: absolute; max-width: none; pointer-events: auto; opacity: 0; transform: scale(1.5) translateY(-7px); transition: opacity .16s, transform .22s cubic-bezier(.3,.1,.3,1); }
+.mv-seal.up img { opacity: 1; transform: none; } .still .mv-seal img { transition: none; }
+.mv-seal i { position: absolute; left: -17px; top: -16px; width: 34px; height: 32px; border-radius: 50%; pointer-events: none; opacity: 0; }
+.mv-seal.up:hover img, .mv-seal.up.on img { transform: translateY(-1.2px) scale(1.09); }
+.mv-seal.up.on i { opacity: 1; background: radial-gradient(closest-side, rgba(255,236,196,.62) 60%, rgba(255,214,150,.34) 78%, transparent); }
+.mv-seal.up.st-open i, .mv-seal.up.st-ready i { opacity: 1; left: -25px; top: -24px; width: 50px; height: 48px; background: radial-gradient(closest-side, rgba(255,150,70,.85), rgba(240,96,40,.40) 58%, transparent); animation: ember 2.6s ease-in-out infinite; }
+.mv-seal.stamp img { animation: stamped .34s cubic-bezier(.2,.8,.3,1.1); } @keyframes stamped { 0% { transform: scale(1.9) translateY(-16px); opacity: 0; } 60% { transform: scale(.93); opacity: 1; } }
+.mv-man { width: 0; height: 0; pointer-events: none; transform-origin: 0 0; } .mv-man img { position: absolute; max-width: none; }
+
+.t-paper.mv-card, .mv-card { width: 262px; box-sizing: border-box; padding: 15px 19px 16px; color: #2c1c10; font-family: "EB Garamond", var(--font-story); background: #dfcfa9 radial-gradient(120% 90% at 30% 15%, #eadcb9, #dcc99f 60%, #c9b181); border-radius: 3px 5px 4px 6px;
+  box-shadow: 0 1px 0 rgba(255,246,220,.6) inset, 0 0 22px rgba(96,60,24,.34) inset, 0 12px 28px rgba(0,0,0,.5), 0 2px 5px rgba(0,0,0,.45); cursor: default; }
+.mv-card h3 { margin: 1px 0 0; font-family: "IM Fell English", var(--font-story); font-weight: 400; font-size: 27px; line-height: 1.06; color: #22150b; } .mv-card .t-eye { font-size: 16px; } .mv-card .t-line { margin-top: 5px; } .mv-card .t-row { margin-top: 11px; } .mv-card .t-row:empty { display: none; }
+
+.mv-plaque { position: absolute; left: 20px; bottom: 14px; width: 612px; height: 102px; } .mv-slip { position: absolute; left: 0; top: 0; width: 0; height: 0; transform: scale(1.36, 1.085); transform-origin: 0 0; }
+.mv-plaque .t-in { display: flex; align-items: center; gap: 10px; padding: 9px 30px 9px 18px; } .mv-plaque h3 { font-family: "IM Fell English", var(--font-story); font-weight: 400; font-size: 27px; line-height: 1.05; margin: 0; white-space: nowrap; }
+.mv-plaque .t-eye { font-size: 15.5px; line-height: 1.1; } .mv-plaque .t-line { font-size: 16.5px; line-height: 1.2; margin: 2px 0 0; }
+.mv-where { width: 208px; text-align: center; } .mv-next { flex: 1; min-width: 0; padding-left: 14px; border-left: 1px solid rgba(60,38,20,.30); } .mv-next .btn { margin-top: 6px; padding: 6px 13px; white-space: nowrap; }
+.mv-go { width: 26px; height: 58px; flex: none; border: 0; background: none; color: #5a2a14; font: 400 38px/1 "IM Fell English", serif; cursor: pointer; } .mv-go:hover { color: #a3351a; } .mv-go[disabled] { opacity: .2; pointer-events: none; }
+
+.mv-tokens { position: absolute; right: 22px; bottom: 12px; display: grid; grid-template-columns: repeat(3, 96px); gap: 0 10px; padding: 26px 0 0 60px; text-align: center; font-family: "EB Garamond", var(--font-story); color: #f0e4cb; text-shadow: 0 1px 3px #000, 0 0 10px rgba(0,0,0,.9); }
+.mv-tokens::before { content: ""; position: absolute; inset: -30px -40px -30px -30px; z-index: -1; background: radial-gradient(60% 62% at 62% 62%, rgba(8,5,4,.80), rgba(8,5,4,.42) 60%, transparent); pointer-events: none; }
+.mv-tokens h3 { grid-column: 1 / -1; margin: 0 0 5px; font-family: "IM Fell English", var(--font-story); font-weight: 400; font-size: 21px; line-height: 1; } .mv-tokens h3 span { font-style: italic; color: #ffb27c; }
+.mv-token { position: relative; } .mv-token img { display: block; width: 82px; height: 82px; margin: 0 auto; filter: drop-shadow(0 5px 7px rgba(0,0,0,.65)); }
+.mv-token svg { position: absolute; left: 50%; top: 0; width: 82px; height: 82px; margin-left: -41px; transform: rotate(-90deg); } .mv-token circle { fill: none; stroke: rgba(0,0,0,.45); stroke-width: 4.6; } .mv-token .glow { stroke: #ff9a4e; stroke-linecap: round; transition: stroke-dasharray .8s var(--ease); }
+.mv-token b { display: block; font-weight: 500; font-size: 17px; line-height: 1.1; margin-top: 3px; } .mv-token em { display: block; font-style: normal; font-size: 15px; line-height: 1.1; color: #d6c6a8; }
+
+.mv-tools { position: absolute; right: 18px; top: 14px; display: flex; flex-direction: column; gap: 6px; } .mv-tools button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #8a6a35; background: radial-gradient(circle at 35% 28%, #6b5230, #35261600 0), radial-gradient(circle at 40% 30%, #4d3a22, #241910); color: #f0dcb0; font: 500 21px/1 "EB Garamond", serif; cursor: pointer; box-shadow: 0 3px 8px rgba(0,0,0,.5); }
+.mv-tools button:hover { color: #fff3d6; border-color: #d3a85e; } .mv-tools svg { width: 18px; height: 18px; vertical-align: middle; } .mv-tools path { fill: none; stroke: currentColor; stroke-width: 2; }
+
+@media (max-width: 1240px) { body.on-map .hotkeys { display: none; } }
+@media (max-width: 1100px) { .mv-plaque { left: 12px; } .mv-tokens { grid-template-columns: repeat(3, 84px); padding-left: 0; right: 14px; } }

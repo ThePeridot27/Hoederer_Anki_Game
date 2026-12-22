@@ -10,7 +10,9 @@
  *   reveal, book, close    a page turned, the shelf opened, the shelf closed
  *   crate                  a crate of supplies
  *   paper, seal, chest, click   the things on the war table, and the story's choices
- * Ambience: "battle" (distant fighting, wind) for the Siege and the watch, "tent" (a fire, wind) for the medic's shelf.
+ *   stamp, step            the campaign map: a seal pressed, the company walking on through the snow
+ * Ambience: "battle" (distant fighting, wind) for the Siege and the watch, "tent" (a fire, wind) for the medic's shelf,
+ * "wind" (nothing but wind) for the campaign map.
  * Files in user_files/sounds named <kind>.ogg, <kind>_2.wav ... replace a kind's built-in takes.
  *
  * Nothing here may cut a sound short (D83): the output is kept awake by a noise far below hearing, because an output
@@ -31,10 +33,10 @@
   var out = null, ambOut = null, ambReady = {}; // the sounds' own bus (limited), the ambience's (ducked under a spoken word)
   var kit = {}; // things in the medic's chest that make a sound: bell, kettle
   var GAIN = { hit: 0.5, heavy: 0.55, rally: 0.6, miss: 0.5, fall: 0.5, complete: 0.6, reveal: 0.75, click: 0.7, bell: 0.5,
-    charge: 0.45, charge_big: 0.5, heal: 0.62, heal_strong: 0.62, fizzle: 0.62, crate: 0.6, book: 0.7, close: 0.62, paper: 0.75, seal: 0.6, chest: 0.6 };
+    charge: 0.45, charge_big: 0.5, heal: 0.62, heal_strong: 0.62, fizzle: 0.62, crate: 0.6, book: 0.7, close: 0.62, paper: 0.75, seal: 0.6, chest: 0.6, stamp: 0.7, step: 0.4 };
   // recorded-only kinds; if their files can't load, the nearest code-made sound plays instead
   var FALLBACK = { charge: "rally", charge_big: "rally", heal: "bell", heal_strong: "bell", fizzle: "click", crate: "complete",
-    book: "reveal", close: "complete", paper: "reveal", seal: "click", chest: "click" };
+    book: "reveal", close: "complete", paper: "reveal", seal: "click", chest: "click", stamp: "click", step: "click" };
   // anything with a melody in it stays in tune; the rest is nudged so no two blows are the same
   var IN_TUNE = { heal: 1, heal_strong: 1, fizzle: 1, close: 1, crate: 1, complete: 1, rally: 1, bell: 1 };
   // the shelf's tune: ten notes of the scale (0 = low D, 9 = high B), four to a phrase, and the chord on every fifth card
@@ -265,6 +267,14 @@
         if (r < 0.55) clash(c, far, t, rnd(0.4, 0.8)); else if (r < 0.8) flesh(c, far, t, 0.5); else cheer(c, far, t, rnd(0.8, 1.4), 0.06);
       }
       for (var d = rnd(1, 3); d < dur - 2; d += rnd(4, 7)) drum(c, far, d, 0.5);
+    } else if (kind === "wind") {
+      // open country: two gusts chasing each other, and a thin whistle over a ridge now and then
+      [[700, 0.055, 0.16, 0.5], [1500, 0.035, 0.05, 1.1]].forEach(function (q) {
+        var a = c.createBufferSource(), bp = c.createBiquadFilter(), ag = c.createGain(), lf = c.createOscillator(), lq = c.createGain();
+        a.buffer = noiseBuffer(c, dur); bp.type = "bandpass"; bp.frequency.value = q[0]; bp.Q.value = q[3]; lf.frequency.value = q[1] * 2; lq.gain.value = q[2] * 0.7; ag.gain.value = q[2];
+        lf.connect(lq); lq.connect(ag.gain); a.connect(bp); bp.connect(ag); ag.connect(out); a.start(0); lf.start(q[0] / 900);
+      });
+      for (var w = rnd(1, 4); w < dur - 4; w += rnd(4, 8)) noise(c, out, w, rnd(1.8, 3.2), "bandpass", rnd(900, 1200), rnd(1200, 1700), 22, 0.10, 1.2);
     } else {
       // a fire: crackles and a low rumble
       sine(c, out, 0, 55, null, dur, 0.02);
@@ -428,6 +438,8 @@
     paper: function () { play("paper"); },
     seal: function () { play("seal"); },
     chest: function () { play("chest"); },
+    stamp: function () { play("stamp"); },
+    step: function () { play("step"); },
     crate: function () { if (kit.bell) play("bell", { gain: 0.8 }); play("crate", { delay: kit.bell ? 0.3 : 0 }); },
     bell: function () { play("bell"); },
     fall: function () { play("fall"); },

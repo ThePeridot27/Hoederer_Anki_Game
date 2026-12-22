@@ -405,6 +405,15 @@ def chest(i):  # the latch, then the lid
     return room(mix([(lp(sfx("rpg-audio/metalLatch.ogg"), 6000), 0.0, -6), (lp(pitch(sfx("rpg-audio/creak%d.ogg" % (2 - i)), -5), 2600), 0.12, -7), (lp(sfx("impact-sounds/impactWood_medium_00%d.ogg" % i), 1800), 0.66, -8)]), 0.16, 0.9)
 
 
+def stamp(i):  # a seal pressed into the map: a thud through the paper, the wax letting go
+    return room(mix([(lp(sfx("impact-sounds/impactSoft_medium_00%d.ogg" % i), 1500), 0.0, -2), (cut(bassdrum(1), 0.3, 0.22), 0.0, -9), (lp(sfx("impact-sounds/impactWood_medium_00%d.ogg" % (i + 1)), 1300), 0.004, -8),
+                     (lp(pitch(sfx("impact-sounds/impactGeneric_light_00%d.ogg" % i), -4), 2600), 0.16, -15)]), 0.10, 0.7)
+
+
+def step(i):  # the company, walking on through snow
+    return room(cut(lp(sfx("impact-sounds/footstep_snow_00%d.ogg" % i), 5200), 0.4, 0.2), 0.06, 0.5)
+
+
 def click(i): return room(cut(lp(pitch(sfx("impact-sounds/impactWood_light_00%d.ogg" % i), 3), 3600), 0.16, 0.12), 0.08, 0.4)
 
 
@@ -425,3 +434,5 @@ kind("paper", 3, paper, -28.0, tail=0.12)
 kind("seal", 2, seal, -22.0, tail=0.2)
 kind("chest", 2, chest, -22.0, tail=0.2)
 kind("click", 4, click, -27.0, tail=0.06, low=120)
+kind("stamp", 3, stamp, -21.0, tail=0.12)
+kind("step", 5, step, -30.0, tail=0.08, low=90)

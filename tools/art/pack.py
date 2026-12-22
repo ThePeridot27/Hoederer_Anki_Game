@@ -1,6 +1,7 @@
 """Packs the rendered artwork for the page: crops each picture to what can be seen, writes WebP, and writes where each belongs.
 
     python tools/art/pack.py RENDERS [SPREAD_RENDERS]      # -> addon/web/img/table/*.webp, addon/web/js/table_art.js
+    python tools/art/pack.py --map MAP_RENDERS             # -> addon/web/img/map/*.webp, addon/web/js/map_art.js
 """
 import json
 import os
@@ -10,26 +11,25 @@ import numpy as np
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-OUT = os.path.join(ROOT, "addon", "web", "img", "table")
-QUALITY = {"table": 74, "spread": 78}
-src, spread = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None
-os.makedirs(OUT, exist_ok=True)
+QUALITY = {"table": 74, "spread": 78, "day": 85, "night": 84, "height": 60}
+WHOLE = ("table", "day", "night", "height")   # filled to the edges: nothing to crop
 where, total = {}, 0
 
 
-def pack(path, name, box):
+def pack(path, name, box, out, fade=44.0):
+    """box: the picture's corner and size, in the page's (or the map's) units; fade: how wide a shadow's last edge is."""
     global total
     im = Image.open(path)
     x, y, w, h = box
-    if name == "table":
-        im = im.convert("RGB")
+    if name in WHOLE:
+        im = im.convert("L" if name == "height" else "RGB")
     else:
         im = im.convert("RGBA")
         # a wide soft shadow can run off the picture: let it die away before the edge, or the edge shows as a line
         px = np.asarray(im).copy()
         yy, xx = np.arange(im.height)[:, None], np.arange(im.width)[None, :]
         near = np.minimum(np.minimum(yy, im.height - 1 - yy), np.minimum(xx, im.width - 1 - xx)) * (w / im.width)
-        ease = np.clip(near / 44.0, 0, 1)
+        ease = np.clip(near / fade, 0, 1)
         px[..., 3] = (px[..., 3] * (ease * ease * (3 - 2 * ease))).astype(np.uint8)
         im = Image.fromarray(px)
         a = px[..., 3]
@@ -38,23 +38,49 @@ def pack(path, name, box):
         kx, ky = w / im.width, h / im.height
         im = im.crop((x0, y0, x1, y1))
         x, y, w, h = x + x0 * kx, y + y0 * ky, (x1 - x0) * kx, (y1 - y0) * ky
-    out = os.path.join(OUT, name + ".webp")
-    im.save(out, "WEBP", quality=QUALITY.get(name, 82), alpha_quality=88, method=6)
-    total += os.path.getsize(out)
+    os.makedirs(out, exist_ok=True)
+    f = os.path.join(out, name + ".webp")
+    im.save(f, "WEBP", quality=QUALITY.get(name, 82), alpha_quality=88, method=6)
+    total += os.path.getsize(f)
     where[name] = [round(v, 1) for v in (x, y, w, h)]
 
 
-for f in sorted(os.listdir(src)):
-    name, ext = os.path.splitext(f)
-    if ext == ".png" and not name.startswith("_"):
-        if name == "table":
-            pack(os.path.join(src, f), name, (-440, -170, 2160, 960))
-        else:
-            pack(os.path.join(src, f), name, [float(v) for v in open(os.path.join(src, name + ".txt")).read().split()])
-if spread:  # the same book, close: scaled so that it fills the page
-    k = 2.26
-    pack(os.path.join(spread, "book.png"), "spread", [float(v) * k for v in open(os.path.join(spread, "book.txt")).read().split()])
-with open(os.path.join(ROOT, "addon", "web", "js", "table_art.js"), "w", encoding="utf-8") as fh:
-    fh.write("/* Written by tools/art/pack.py: for each picture in img/table, where its corner lies from the thing's own corner, and its size. */\n"
-             "window.TABLE_ART = " + json.dumps(where) + ";\n")
-print(len(where), "pictures,", total // 1024, "KB")
+def pictures(folder):
+    for f in sorted(os.listdir(folder)):
+        name, ext = os.path.splitext(f)
+        if ext == ".png" and not name.startswith("_"):
+            yield os.path.join(folder, f), name
+
+
+def box_of(folder, name):
+    with open(os.path.join(folder, name + ".txt")) as fh:
+        return [float(v) for v in fh.read().split()]
+
+
+def write_js(file, name, folder, unit):
+    with open(os.path.join(ROOT, "addon", "web", "js", file), "w", encoding="utf-8") as fh:
+        fh.write("/* Written by tools/art/pack.py: for each picture in img/%s, where its corner lies from the thing's own corner, and its size%s. */\n"
+                 "window.%s = %s;\n" % (folder, unit, name, json.dumps(where)))
+    print(len(where), "pictures,", total // 1024, "KB")
+
+
+if sys.argv[1] == "--map":
+    src, out = sys.argv[2], os.path.join(ROOT, "addon", "web", "img", "map")
+    for path, name in pictures(src):
+        if name in ("colour", "rough"):
+            continue
+        whole = name in WHOLE
+        pack(path, name, (-290, -100, 1580, 850) if whole else box_of(src, name), out, fade=3.0)
+        if whole or name.startswith("token"):
+            del where[name]
+    # the scrap on the war table: only the country round Vell Toll, where everybody starts
+    k = Image.open(os.path.join(src, "day.png")).width / 1580
+    Image.open(os.path.join(src, "day.png")).convert("RGB").crop([round(v * k) for v in (92 + 290, 396 + 100, 380 + 290, 596 + 100)]).resize((420, 292), Image.LANCZOS).save(os.path.join(out, "mini.webp"), "WEBP", quality=84, method=6)
+    write_js("map_art.js", "MAP_ART", "map", ", in map units")
+else:
+    src, spread, out = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None, os.path.join(ROOT, "addon", "web", "img", "table")
+    for path, name in pictures(src):
+        pack(path, name, (-440, -170, 2160, 960) if name == "table" else box_of(src, name), out)
+    if spread:  # the same book, close: scaled so that it fills the page
+        pack(os.path.join(spread, "book.png"), "spread", [v * 2.26 for v in box_of(spread, "book")], out)
+    write_js("table_art.js", "TABLE_ART", "table", "")

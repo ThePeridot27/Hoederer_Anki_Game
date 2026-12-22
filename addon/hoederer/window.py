@@ -23,7 +23,7 @@ from .story import StoryBook
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.16.0 (The war table)"
+VERSION = "0.17.0 (The road north)"
 MIN_SIZE = (820, 520)  # fits a 1366 x 768 laptop at 125% scaling
 DESIGN = (1280, 720)  # the window size the page is laid out for; everything scales from it (D81)
 GEOMETRY_KEY = "hoederer_camp"
@@ -79,7 +79,7 @@ class GameWindow(QDialog):
             body = f.read()
         self.web.stdHtml(
             body,
-            css=[base + "css/fonts.css", base + "css/game.css", base + "css/table.css"],
+            css=[base + "css/fonts.css", base + "css/game.css", base + "css/table.css", base + "css/map.css"],
             js=[
                 base + "vendor/wanakana.min.js",
                 base + "vendor/ink.js",
@@ -90,6 +90,7 @@ class GameWindow(QDialog):
                 base + "js/unease.js",
                 base + "js/tiers.js",
                 base + "js/scene.js",
+                base + "js/map_art.js",
                 base + "js/map.js",
                 base + "js/chest.js",
                 base + "js/table_art.js",
@@ -219,8 +220,8 @@ class GameWindow(QDialog):
         return {"version": VERSION, "sounds": self._sounds(), **self.cmd_camp()}
 
     SOUND_KINDS = ("hit", "heavy", "rally", "miss", "fall", "complete", "reveal", "click", "charge", "charge_big",
-                   "heal", "heal_strong", "fizzle", "crate", "book", "close", "paper", "seal", "chest",
-                   "ambience_battle", "ambience_tent")
+                   "heal", "heal_strong", "fizzle", "crate", "book", "close", "paper", "seal", "chest", "stamp", "step",
+                   "ambience_battle", "ambience_tent", "ambience_wind")
 
     def _history(self) -> dict[str, Any]:
         """The ledger (kanji) and the casebook (medic's shelf): figures frozen when you answered (D72)."""
@@ -432,6 +433,12 @@ class GameWindow(QDialog):
         extra = self._story_extra()
         return {"story": self.story.payload(self.engine.today(), siege, extra), "stage": self.state.data.get("stage", 1),
                 "meters": self._meters_payload(extra)}
+
+    def cmd_story_map_shown(self, count: int) -> dict[str, Any]:
+        """How many played episodes the company's marker has walked past, so the next visit goes on from there (D84)."""
+        self.state.data["story"]["map_shown"] = max(0, min(int(count), 999))
+        self.state.save()
+        return {}
 
     def cmd_story_unlock(self, id: str) -> dict[str, Any]:  # noqa: A002
         """Open an episode on the campaign map: 30 supplies, one a day (D61)."""

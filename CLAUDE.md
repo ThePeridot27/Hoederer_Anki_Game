@@ -22,6 +22,7 @@ This is an Anki add-on game ("A Spared Life"). The plan of record is the **proje
 - Put a screen up with `draw(html, key)`, never with `innerHTML` on `#screen`: the same key only touches what changed, so nothing blinks. Don't attach listeners to elements inside a screen.
 - No `backdrop-filter`, `mix-blend-mode`, or `filter` on anything window-sized, and no screen that fades in from nothing: each made the whole window flash.
 - The camp and the summaries are `js/table.js`: things on a table at fixed places (1280 x 620). Pictures come from `tools/art/` and are original; text on them stays live.
+- The campaign map is `js/map.js` (D84): WebGL over two rendered pictures, with a plain-canvas version where WebGL can't run; change both when you change the fog. `tools/art/geography.py` and the points in `map.js` must agree. A new `map` knot tag needs a mark in `drawMarks` and a place in `PLACES`; what isn't reached is never named or drawn, only landscape lies under the fog.
 - Sounds are built by `tools/sounds/make_bank.py`. A sound starts after a moment of silence and rings out; what has a melody is never re-pitched.
 
 ## Before you hand anything over
