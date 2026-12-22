@@ -417,6 +417,73 @@ def step(i):  # the company, walking on through snow
 def click(i): return room(cut(lp(pitch(sfx("impact-sounds/impactWood_light_00%d.ogg" % i), 3), 3600), 0.16, 0.12), 0.08, 0.4)
 
 
+# ---------------------------------------------------------------- Dagmar's stall and the satchel (D86)
+def hiss(seconds, lo, hi):
+    n = nrng.standard_normal((int(seconds * SR), 2))
+    return hp(lp(n, hi), lo) / 3
+
+
+def coin(i):  # coppers counted out on the board, and the thing pushed across it
+    return room(mix([
+        (lp(pitch(sfx("rpg-audio/handleCoins%s.ogg" % ("" if i % 2 == 0 else "2")), -1.5 - i * 0.4), 8000), 0.0, -4), (lp(sfx("impact-sounds/impactWood_medium_00%d.ogg" % i), 2600), 0.42, -6),
+        (cut(bassdrum(1), 0.3, 0.2), 0.42, -14), (pan(ring(note("harp", "A4" if i % 2 else "D5"), 1.8, 0.6), 0.1), 0.50, -15),
+    ]), 0.14, 0.9)
+
+
+def satchel(i):
+    return room(mix([(lp(sfx("rpg-audio/handleSmallLeather%s.ogg" % ("" if i else "2")), 6000), 0.0, -3), (lp(sfx("rpg-audio/beltHandle%d.ogg" % (1 + i)), 5500), 0.10, -9)]), 0.09, 0.5)
+
+
+def shield(i):  # the blow lands on boards and iron, and stops there
+    return room(mix([
+        (lp(sfx("impact-sounds/impactWood_heavy_00%d.ogg" % i), 3200), 0.012, -2), (cut(bassdrum(5, 1 + i % 2), 0.8, 0.55), 0.012, -4), (lp(sfx("impact-sounds/impactPlate_heavy_00%d.ogg" % i), 4200), 0.02, -9),
+        (pan(ring(lp(pitch(anvil(i), -7), 3400), 1.1, 0.26), 0.15), 0.02, -14), (lp(sfx("rpg-audio/clothBelt.ogg"), 4200), 0.22, -18),
+    ]), 0.16, 1.1)
+
+
+def match(i):  # the strike, the flare, and the wick taking it
+    scratch = hiss(0.17, 2600, 8500) * (0.45 + 0.55 * np.abs(np.sin(np.linspace(0, 58 + 9 * i, int(0.17 * SR)))))[:, None]
+    flare = decay(swell(hiss(1.3, 300, 3200), 0.09), 0.34, 0.12)
+    return room(mix([(cut(scratch, 0.17, 0.05), 0.0, -7), (flare, 0.13, -5), (cut(lp(hiss(1.6, 60, 420), 420), 1.6, 1.2), 0.2, -9), (pan(ring(note("harp", "D5"), 2.0, 0.7), 0.0), 0.62, -14)]), 0.10, 0.7)
+
+
+def snuff(i):  # it burns to the last mark: a breath, two notes and the coppers
+    return room(mix([
+        (cut(swell(hiss(0.5, 350, 1900), 0.16), 0.5, 0.3), 0.0, -9), (pan(ring(note("harp", "D4"), 2.4, 0.9), -0.15), 0.34, -6), (pan(ring(note("harp", "A4"), 2.6, 0.9), 0.15), 0.56, -6),
+        (lp(pitch(sfx("rpg-audio/handleCoins%s.ogg" % ("" if i else "2")), -2), 7500), 0.74, -11),
+    ]), 0.18, 1.2)
+
+
+def boots(i):  # two of them, going off through the snow
+    out = []
+    for k in range(9):
+        far = k / 9
+        x = cut(lp(sfx("impact-sounds/footstep_snow_00%d.ogg" % ((k + i) % 5)), 5200 - 3600 * far), 0.4, 0.2)
+        out.append((pan(x, -0.25 + 0.7 * far + (0.12 if k % 2 else -0.12)), max(0.0, 0.30 * k + rng.uniform(-0.03, 0.03) + (0.09 if k % 2 else 0)), -3 - 15 * far))
+    return room(mix(out + [(lp(sfx("rpg-audio/clothBelt2.ogg"), 4000), 0.05, -14)]), 0.12, 0.8)
+
+
+def pour(i):  # the lid, the water, the cup set down
+    n = int(1.9 * SR)
+    t = np.arange(n) / SR
+    drops = np.zeros((n, 2))
+    for _ in range(170):
+        at, f, d = rng.uniform(0, 1.75), rng.uniform(420, 1500), rng.uniform(0.012, 0.04)
+        q = t - at
+        w = np.where(q > 0, np.exp(-np.maximum(q, 0) / d) * np.sin(2 * np.pi * f * (1 + 2.2 * np.maximum(q, 0)) * np.maximum(q, 0)), 0) * rng.uniform(0.2, 1)
+        p = rng.uniform(0.35, 0.65)
+        drops += np.stack([w * (1 - p), w * p], axis=1)
+    env = (np.clip(t / 0.15, 0, 1) * np.clip((1.9 - t) / 0.35, 0, 1))[:, None]
+    return room(mix([(lp(sfx("rpg-audio/metalPot%d.ogg" % (1 + i)), 4200), 0.0, -12), (norm(drops * env), 0.35, -6), (norm(hiss(1.9, 500, 3000) * env), 0.35, -17), (lp(sfx("impact-sounds/impactWood_light_00%d.ogg" % i), 2600), 2.35, -9)]), 0.10, 0.7)
+
+
+kind("coin", 4, coin, -21.0, tail=0.3)
+kind("satchel", 2, satchel, -25.0, tail=0.12)
+kind("shield", 3, shield, -15.5, tail=0.3)
+kind("match", 2, match, -23.0, tail=0.3)
+kind("snuff", 2, snuff, -20.5, tail=0.5)
+kind("boots", 2, boots, -24.0, tail=0.2)
+kind("pour", 2, pour, -24.0, tail=0.2)
 kind("heal", 10, heal, -20.5, tail=0.5)
 kind("heal_strong", 4, heal_strong, -18.5, tail=0.6)
 kind("fizzle", 8, fizzle, -22.0, tail=0.35)

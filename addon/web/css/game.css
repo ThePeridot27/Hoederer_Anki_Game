@@ -673,60 +673,6 @@ mark.term { background: rgba(169,196,138,.16); color: var(--good); border-radius
 @keyframes lamp { 0%, 100% { opacity: .92; } 22% { opacity: 1; } 41% { opacity: .86; } 63% { opacity: .98; } 80% { opacity: .89; } }
 .reduce .study-plate.page::after, .reduce .page-ribbon { animation: none; }
 
-/* the chest, drawn in ink on paper */
-.chest-svg { display: block; width: 100%; height: auto; }
-.ch-paper { fill: #eadfc4; }
-.chest-svg path, .chest-svg circle { stroke-linecap: round; stroke-linejoin: round; }
-.ch-floor { fill: none; stroke: #3a2a1b; stroke-opacity: .35; stroke-width: 1.2; }
-.ch-lidback { fill: #a98556; stroke: #2a1f16; stroke-width: 2.2; }
-.ch-lid { fill: #d9c49a; stroke: #2a1f16; stroke-width: 1.4; }
-.ch-line { fill: none; stroke: #2a1f16; stroke-opacity: .4; stroke-width: 1; }
-.ch-strap { fill: none; stroke: #6b3f22; stroke-width: 5; stroke-opacity: .75; }
-.ch-inside { fill: #5b4128; stroke: #2a1f16; stroke-width: 1.6; }
-.ch-front { fill: #b58d5b; stroke: #2a1f16; stroke-width: 2.4; }
-.ch-grain { fill: none; stroke: #4c331d; stroke-opacity: .42; stroke-width: 1; }
-.ch-planks { fill: none; stroke: #2a1f16; stroke-opacity: .7; stroke-width: 1.5; }
-.ch-iron { fill: #4a4540; stroke: #1f1712; stroke-width: 1.6; }
-.ch-nail { fill: #b9ab97; stroke: #1f1712; stroke-width: .8; } .ch-key { fill: #14100d; }
-.chest-svg .st { fill: none; stroke: #2a1f16; stroke-width: 1.5; }
-.chest-svg .st.hi { stroke: #fff2d6; stroke-opacity: .6; stroke-width: 1.4; }
-.pc { cursor: pointer; }
-.pc.ink .brass { fill: #c99a45; stroke: #3a2712; stroke-width: 1.6; }
-.pc.ink .wood { fill: #8a5b32; stroke: #2a1f16; stroke-width: 1.6; }
-.pc.ink .iron { fill: #57524d; stroke: #191310; stroke-width: 1.8; }
-.pc.ink .red { fill: #a8301f; stroke: #56140c; stroke-width: 1.6; }
-.pc.ink .glass { fill: #dfe6da; fill-opacity: .5; stroke: #2a1f16; stroke-width: 1.5; }
-.pc.ink .sand { fill: #d2a24c; stroke: none; } .pc.ink .flame { fill: #f08a2c; stroke: #b4531a; stroke-width: 1; }
-.pc.ink .leaf { fill: #6f7f4c; stroke: #38431f; stroke-width: .8; } .pc.ink .leaf.l1 { fill: #8c8450; } .pc.ink .leaf.l2 { fill: #5f7258; }
-.pc.ink .tie { fill: none; stroke: #a8301f; stroke-width: 2; }
-.pc.ink .steam { fill: none; stroke: #f6ecd6; stroke-opacity: .75; stroke-width: 2.2; animation: steam 4s ease-in-out infinite; }
-@keyframes steam { 50% { stroke-opacity: .25; transform: translateY(-4px); } }
-.reduce .pc.ink .steam { animation: none; }
-.pc.pencil path, .pc.pencil circle { fill: rgba(234,223,196,.16); stroke: #3b332a; stroke-opacity: .5; stroke-width: 1.1; stroke-dasharray: 3 3; }
-.pc.pencil .steam, .pc.pencil .sand, .pc.pencil .flame, .pc.pencil .hi { display: none; }
-.pc.pencil.sel path, .pc.pencil.sel circle { stroke: #a8301f; stroke-opacity: .95; stroke-width: 1.7; }
-.pc.pc-ribbon.pencil path { stroke: #1f1712; stroke-opacity: .55; } .pc.pc-ribbon.pencil.sel path { stroke: #8e1f12; }
-.pc.fresh { animation: inked 1.1s var(--ease) both; } @keyframes inked { from { opacity: 0; } }
-.spine { cursor: pointer; } .spine .bk { stroke: #1f1712; stroke-width: 1.3; } .spine .st { stroke: #ead7a8; stroke-opacity: .75; stroke-width: 1; }
-.spine:hover .bk { filter: brightness(1.25); } .spine .slip { fill: #f3e9d2; stroke: #5e1a10; stroke-width: 1; }
-.ghost-bk { fill: none; stroke: #d9c49a; stroke-opacity: .38; stroke-width: 1; stroke-dasharray: 3 3; }
-
-.chest-screen { width: min(1240px, 100%); display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(330px, 1fr); gap: 18px; align-items: start; }
-.ch-draw { padding: 10px; } .ch-draw .chest-svg { max-height: calc(100vh - 160px); border-radius: 4px; }
-.ch-side { padding: 14px 18px 16px; display: flex; flex-direction: column; min-height: 100%; }
-.ch-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
-.ch-tabs button { padding: 7px 8px; border: none; border-bottom: 2px solid var(--line-2); background: none; color: var(--ink-2); cursor: pointer; font-size: 17px; letter-spacing: .04em; }
-.ch-tabs button.on { color: var(--ink); border-bottom-color: var(--ember); font-weight: 600; }
-.ch-list { display: flex; flex-direction: column; gap: 1px; overflow: auto; max-height: calc(100vh - 380px); min-height: 150px; }
-.ch-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 5px 10px; border: 1px solid transparent; border-radius: 7px; background: none; cursor: pointer; text-align: left; font-family: var(--font-story); font-size: 20px; }
-.ch-row em { font-family: var(--font-ui); font-style: normal; font-size: 15px; letter-spacing: .06em; color: var(--ink-2); }
-.ch-row:hover { background: rgba(255,255,255,.03); } .ch-row.on { border-color: rgba(229,100,46,.5); background: var(--ember-soft); }
-.ch-row.owned em { color: var(--good); } .ch-row.far { color: var(--ink-3); } .ch-row.fresh em { color: var(--ember-2); }
-.ch-ahead { padding: 8px 10px; color: var(--ink-3); font-size: 16px; }
-.ch-detail { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line-2); }
-.ch-detail h3 { font-family: var(--font-story); font-size: 25px; margin: 0 0 2px; } .ch-detail p { margin: 4px 0; color: var(--ink-2); line-height: 1.42; font-size: 17px; }
-.ch-said { font-family: var(--font-story); font-size: 20px !important; color: var(--ink) !important; font-style: italic; } .ch-said b { font-family: var(--font-ui); font-style: normal; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--ember-2); margin-right: 6px; font-weight: 500; }
-.ch-detail .row { margin-top: 10px; } .ch-have { color: var(--good); font-size: 17px; } .ch-why { color: var(--gold); font-size: 17px; }
 .ch-page { width: min(680px, 92vw); padding: 34px 56px 38px 74px; color: #2a1c10; border-radius: 3px; position: relative; box-shadow: 0 24px 70px rgba(0,0,0,.7);
   background: linear-gradient(90deg, transparent 50px, rgba(160,68,44,.45) 50px 51px, transparent 51px 53px, rgba(160,68,44,.45) 53px 54px, transparent 54px), radial-gradient(120% 90% at 50% 40%, #f1e7ce, #dccba6); }
 .chp-run { text-align: center; font-family: "IM Fell English SC", Georgia, serif; font-size: 15px; letter-spacing: .1em; color: #6b5238; }
@@ -734,4 +680,3 @@ mark.term { background: rgba(169,196,138,.16); color: var(--good); border-radius
 .chp-print { font-family: "IM Fell English", Georgia, serif; font-size: 21px; line-height: 1.45; margin: 0; padding-bottom: 14px; }
 .chp-ink { font-family: "EB Garamond", "Cormorant Garamond", Georgia, serif; font-style: italic; font-size: 22px; line-height: 1.5; color: #7c2812; margin: 0; padding-top: 14px; border-top: 1px solid rgba(58,39,24,.35); transform: rotate(-.35deg); }
 .chp-row { justify-content: center; } .overlay:has(.ch-page) { align-content: center; }
-@media (max-width: 1100px) { .chest-screen { grid-template-columns: minmax(0, 1.2fr) minmax(300px, 1fr); } }

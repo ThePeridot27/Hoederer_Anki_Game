@@ -33,12 +33,14 @@
   var out = null, ambOut = null, ambReady = {}; // the sounds' own bus (limited), the ambience's (ducked under a spoken word)
   var kit = {}; // things in the medic's chest that make a sound: bell, kettle
   var GAIN = { hit: 0.5, heavy: 0.55, rally: 0.6, miss: 0.5, fall: 0.5, complete: 0.6, reveal: 0.75, click: 0.7, bell: 0.5,
-    charge: 0.45, charge_big: 0.5, heal: 0.62, heal_strong: 0.62, fizzle: 0.62, crate: 0.6, book: 0.7, close: 0.62, paper: 0.75, seal: 0.6, chest: 0.6, stamp: 0.7, step: 0.4 };
+    charge: 0.45, charge_big: 0.5, heal: 0.62, heal_strong: 0.62, fizzle: 0.62, crate: 0.6, book: 0.7, close: 0.62, paper: 0.75, seal: 0.6, chest: 0.6, stamp: 0.7, step: 0.4,
+    coin: 0.62, satchel: 0.7, shield: 0.55, match: 0.65, snuff: 0.62, boots: 0.7, pour: 0.7 };
   // recorded-only kinds; if their files can't load, the nearest code-made sound plays instead
   var FALLBACK = { charge: "rally", charge_big: "rally", heal: "bell", heal_strong: "bell", fizzle: "click", crate: "complete",
-    book: "reveal", close: "complete", paper: "reveal", seal: "click", chest: "click", stamp: "click", step: "click" };
+    book: "reveal", close: "complete", paper: "reveal", seal: "click", chest: "click", stamp: "click", step: "click",
+    coin: "click", satchel: "click", shield: "hit", match: "click", snuff: "bell", boots: "click", pour: "click" };
   // anything with a melody in it stays in tune; the rest is nudged so no two blows are the same
-  var IN_TUNE = { heal: 1, heal_strong: 1, fizzle: 1, close: 1, crate: 1, complete: 1, rally: 1, bell: 1 };
+  var IN_TUNE = { heal: 1, heal_strong: 1, fizzle: 1, close: 1, crate: 1, complete: 1, rally: 1, bell: 1, coin: 1, match: 1, snuff: 1 };
   // the shelf's tune: ten notes of the scale (0 = low D, 9 = high B), four to a phrase, and the chord on every fifth card
   var TUNE = [[3, 4, 6, 5], [5, 4, 3, 2], [2, 3, 5, 6], [6, 5, 4, 3], [3, 5, 7, 6], [5, 6, 4, 3], [2, 4, 5, 7], [6, 7, 5, 4]];
 
@@ -442,6 +444,15 @@
     step: function () { play("step"); },
     crate: function () { if (kit.bell) play("bell", { gain: 0.8 }); play("crate", { delay: kit.bell ? 0.3 : 0 }); },
     bell: function () { play("bell"); },
+    // Dagmar's stall and the satchel (D86)
+    coin: function () { play("coin"); },
+    satchel: function () { play("satchel"); },
+    shield: function () { play("shield"); },
+    match: function () { play("match"); },
+    snuff: function () { play("snuff"); },
+    boots: function () { play("boots"); },
+    pour: function () { play("pour"); },
+    deny: function () { play("click", { gain: 0.5 }); },
     fall: function () { play("fall"); },
     reveal: function () { play("reveal"); },
     click: function () { play("click"); },

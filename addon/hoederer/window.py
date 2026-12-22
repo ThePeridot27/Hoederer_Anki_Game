@@ -23,7 +23,7 @@ from .story import StoryBook
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.17.0 (The road north)"
+VERSION = "0.18.0 (Dagmar's stall)"
 MIN_SIZE = (820, 520)  # fits a 1366 x 768 laptop at 125% scaling
 DESIGN = (1280, 720)  # the window size the page is laid out for; everything scales from it (D81)
 GEOMETRY_KEY = "hoederer_camp"
@@ -80,7 +80,7 @@ class GameWindow(QDialog):
             body = f.read()
         self.web.stdHtml(
             body,
-            css=[base + "css/fonts.css", base + "css/game.css", base + "css/table.css", base + "css/map.css"],
+            css=[base + "css/fonts.css", base + "css/game.css", base + "css/table.css", base + "css/map.css", base + "css/stores.css"],
             js=[
                 base + "vendor/wanakana.min.js",
                 base + "vendor/ink.js",
@@ -94,6 +94,8 @@ class GameWindow(QDialog):
                 base + "js/map_art.js",
                 base + "js/map.js",
                 base + "js/chest.js",
+                base + "js/stall_art.js",
+                base + "js/stores.js",
                 base + "js/table_art.js",
                 base + "js/table.js",
                 base + "js/stage.js",
@@ -222,6 +224,7 @@ class GameWindow(QDialog):
 
     SOUND_KINDS = ("hit", "heavy", "rally", "miss", "fall", "complete", "reveal", "click", "charge", "charge_big",
                    "heal", "heal_strong", "fizzle", "crate", "book", "close", "paper", "seal", "chest", "stamp", "step",
+                   "coin", "satchel", "shield", "match", "snuff", "boots", "pour",
                    "ambience_battle", "ambience_tent", "ambience_wind")
 
     def _history(self) -> dict[str, Any]:

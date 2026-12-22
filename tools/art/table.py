@@ -755,6 +755,7 @@ def make_things():
     keep("report", sheet("report", 0.0, 0.0, 6.6, 4.9, PARCH, seed=17, ragged=0.045, lift=0.16, curl=(0.7, 1.0, 1.2, 0.9)))
     keep("report", *make_dagger(5.75, 0.12, turn=-0.30, s=0.95))
     keep("note", sheet("note", 0.0, 0.0, 4.6, 1.9, PARCH2, seed=23, ragged=0.03, lift=0.10, curl=(1, 0.6, 1, 0.6)))
+    keep("bill", sheet("bill", 0.0, 0.0, 3.94, 5.96, PARCH, seed=37, ragged=0.04, lift=0.14, curl=(0.3, 0.5, 1.2, 0.9)))  # Dagmar's, on the stall (stall.py)
     make_letter("letter", 0.0, 0.0, 2.50, 1.86)
     keep("letter_open", sheet("letter_open", 0.0, 0.0, 2.50, 1.86, PARCH2, seed=31, ragged=0.014, lift=0.10, curl=(0.6, 1.0, 1.0, 0.7)))
     keep("map", sheet("map", 0.0, 0.0, 2.05, 1.86, VELLUM, seed=29, ragged=0.05, lift=0.22, curl=(1.1, 0.5, 1.1, 0.7)))
@@ -861,7 +862,7 @@ def render(name, at=None):
 
 
 # where each thing lies (page px / 100); the page may move them a little, the light is made for here
-PLACE = {"sheet": (3.70, 0.20), "slip": (8.20, 2.26), "report": (4.4, 0.4), "note": (8.1, 0.3), "letter": (8.20, 0.14), "letter_open": (8.20, 0.14), "map": (10.70, 0.14),
+PLACE = {"sheet": (3.70, 0.20), "slip": (8.20, 2.26), "report": (4.4, 0.4), "note": (8.1, 0.3), "bill": (4.4, 0.12), "letter": (8.20, 0.14), "letter_open": (8.20, 0.14), "map": (10.70, 0.14),
          "book": (8.12, 3.20), "compass": (11.9, 1.2), "chest": (3.8, 4.55), "candle": (6.6, 4.9), "quill": (12.9, 2.4), "coins": (6.0, 5.6),
          "bell": (2.2, 5.0), "glass": (2.9, 5.0), "kettle": (13.0, 4.2), "herbs": (12.9, 0.3), "lamp": (7.4, 0.2), "wax": (13.0, 5.4)}
 

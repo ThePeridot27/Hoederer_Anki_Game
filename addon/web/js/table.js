@@ -2,7 +2,7 @@
  *
  * Every thing is a picture rendered for its place (tools/art/table.py, packed into web/img/table) with live text on
  * top: today's orders on a sheet held down by a dagger, the other deck on a slip, the next episode as a sealed letter,
- * the map under a compass, the ledgers as an open book, the medic's chest and whatever was traded for. The table is
+ * the map under a compass, the ledgers as an open book, a chest from Dagmar's stall and whatever was traded for. The table is
  * 1280 x 620 and never scrolls; stage.js scales it to the window. Pure string builders: app.js owns state and keys.
  */
 (function () {
@@ -169,14 +169,14 @@
     return '<section class="spread">' + art("spread") + '<div class="sp-page l">' + side(p[0]) + '</div><div class="sp-page r">' + side(p[1]) + '</div><button class="sp-close" data-action="close-overlay" title="Close (Esc)">' + U.kbd("Esc") + "</button></section>";
   }
 
-  // ---------- the medic's chest, and what came out of it ----------
+  // ---------- the chest: Dagmar's stall, and what came from it ----------
   function chest(c, kit) {
-    if (!c.chest || !(c.studies || {}).deck) return prop("candle", 424, 496) + prop("coins", 560, 528) + '<span class="t-flame" style="left:494px;top:566px"></span>';
-    var ch = c.chest, items = ch.items || [], owned = items.filter(function (i) { return i.owned; }).length, notes = (ch.notes || []).length;
-    var can = !ch.traded_today && items.some(function (i) { return !i.owned && i.afford; });
-    var news = ch.unread ? '<b class="hot">' + plural(ch.unread, "new page") + " to read</b>" : can ? '<b class="hot">Something you can afford</b>' :
-      owned + " of " + items.length + " things<br>" + notes + " of " + ch.total + " pages";
-    var out = thing("t-chest", 436, 470, 366, 140, prop("chest", 0, 0) + '<div class="t-tag"><h3>The medic\'s chest</h3><p>' + news + " " + U.kbd("C") + "</p></div>", ' data-action="chest-open" role="button" title="Open the medic\'s chest"');
+    var s = c.stores, ch = c.chest || {};
+    if (!s) return prop("candle", 424, 496) + prop("coins", 560, 528) + '<span class="t-flame" style="left:494px;top:566px"></span>';
+    var left = s.goods.filter(function (g) { return !g.sold; }), low = left.filter(function (g) { return g.price < g.full; })[0];
+    var news = s.road.news ? '<b class="hot">The pair is back</b>' : ch.unread ? '<b class="hot">' + plural(ch.unread, "new page") + " to read</b>" :
+      low && low.afford ? "Marked down today:<br><b>" + U.esc(low.name.toLowerCase()) + "</b>, " + low.price : plural(left.length, "thing") + " on the stall" + (s.road.out ? "<br>the pair is out" : "");
+    var out = thing("t-chest", 436, 470, 366, 140, prop("chest", 0, 0) + '<div class="t-tag"><h3>Dagmar\'s stall</h3><p>' + news + " " + U.kbd("C") + "</p></div>", ' data-action="stores" role="button" title="See what Dagmar has"');
     if (kit.kettle) out += prop("kettle", 334, 452, 0.52);
     // the light by the page: a candle, until there is a lamp
     out += prop(kit.lamp ? "lamp" : "candle", kit.lamp ? 350 : 346, kit.lamp ? 492 : 486, kit.lamp ? 0.92 : 0) + '<span class="t-flame" style="left:' + (kit.lamp ? 420 : 416) + "px;top:" + (kit.lamp ? 556 : 556) + 'px"></span>';

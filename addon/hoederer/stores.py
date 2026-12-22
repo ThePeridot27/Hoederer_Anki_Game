@@ -109,7 +109,7 @@ SLIPS = [
 # ------------------------------------------------------------------ the pair on the road
 THINGS = [  # what they can take, two at most
     {"id": "lantern", "name": "A lantern", "why": "for the dark"},
-    {"id": "rope", "name": "A long rope", "why": "to keep hold of each other, or of a bank"},
+    {"id": "rope", "name": "A long rope", "why": "for steep or blind ground"},
     {"id": "blankets", "name": "Blankets", "why": "for the cold"},
     {"id": "snowshoes", "name": "Snowshoes", "why": "for deep snow"},
     {"id": "canvas", "name": "Tarred canvas", "why": "for the wet"},

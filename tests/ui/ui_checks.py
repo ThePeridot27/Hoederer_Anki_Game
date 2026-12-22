@@ -2,7 +2,7 @@
 
     python tools/preview/build_preview.py && python tests/ui/ui_checks.py
 
-Covers what unit tests can't: held keys, reading long cards, summaries, errors after a grade, the war table, the chest,
+Covers what unit tests can't: held keys, reading long cards, summaries, errors after a grade, the war table, the stall,
 the zoom, and that the screen never blinks between two cards. The window always lays the page out for about 1280 x 720
 (D81), so that is the size used here. Never opens a story scene, so its output is spoiler-safe.
 """
@@ -243,16 +243,92 @@ def main() -> int:
         pg.wait_for_timeout(200)
         check("interface size is saved", st(pg, "G.settings.ui_zoom") in ("110", 110))
 
-        # the chest
+        # Dagmar's stall (D86)
+        roomy = """(function () { var t = document.querySelector('.s-sheet .t-in'), out = [], bill = document.querySelector('.s-sheet').getBoundingClientRect(), names;
+          if (t.scrollHeight > t.clientHeight + 1) out.push('sheet ' + t.scrollHeight + '>' + t.clientHeight);
+          names = [].slice.call(document.querySelectorAll('.s-name, .s-tag, .s-road, .s-bag, .s-foot .btn, .s-tabs button, .s-patter')).filter(function (e) { return e.offsetWidth; }).map(function (e) { return [e.textContent.slice(0, 30), e.getBoundingClientRect()]; });
+          names.forEach(function (n) { var r = n[1]; if (r.right > bill.left + 6 || r.left < -1 || r.bottom > innerHeight + 1) out.push('out: ' + n[0]); });
+          names.forEach(function (a, i) { names.forEach(function (b, k) { if (k > i && a[1].left < b[1].right - 3 && b[1].left < a[1].right - 3 && a[1].top < b[1].bottom - 4 && b[1].top < a[1].bottom - 4) out.push(a[0] + ' / ' + b[0]); }); });
+          return out.join('; '); })()"""
+        pictures = "[].every.call(document.querySelectorAll('.stall img'), function (i) { return i.complete && i.naturalWidth > 0; })"
+        for which in ("empty", "some", "full", "march", "news", "out"):
+            pg = page("state=siege&first=studies&chest=some&stores=" + which, 1280, 720)
+            press(pg, "c", wait=350)
+            pg.wait_for_function(pictures, timeout=8000)
+            for tab in "1234":
+                press(pg, tab, wait=60)
+                n = pg.evaluate("document.querySelectorAll('.stall .s-item[data-action], .s-road, .s-note').length")
+                bad = pg.evaluate(roomy)
+                for _ in range(n if tab in "13" else 3):
+                    press(pg, "ArrowRight", wait=25)
+                    bad = bad or pg.evaluate(roomy)
+                check(f"stall {which}, page {tab}: everything has its room", not bad, bad)
+            check(f"stall {which}: every picture is there", pg.evaluate(pictures))
+            pg.close()
         pg = page("state=siege&first=studies&chest=some")
-        press(pg, "c", "ArrowLeft", "Enter", wait=250)
-        check("a trade costs supplies and shows at once", st(pg, "[G.supplies, document.body.classList.contains('kit-herbs')].join()") == "164,true", st(pg, "G.supplies"))
-        press(pg, "ArrowDown", "ArrowDown", "Enter", wait=250)
-        check("one trade a day", st(pg, "G.supplies") == 164)
-        press(pg, "ArrowRight", "Enter", wait=250)
+        press(pg, "c")
+        cost = st(pg, "G.camp.stores.goods[0].price")
+        press(pg, "Enter", wait=250)
+        check("a trade costs supplies and leaves the shelf at once", st(pg, "G.supplies") == 214 - cost and st(pg, "G.camp.stores.goods[0].sold") and not pg.is_visible(".s-item.gone .s-pic"), st(pg, "G.supplies"))
+        press(pg, "Enter", wait=250)
+        check("nothing is paid for twice", st(pg, "G.supplies") == 214 - cost)
+        hold(pg, "Enter")
+        check("a held key buys nothing", st(pg, "G.supplies") == 214 - cost)
+        press(pg, "ArrowRight", "a", wait=250)
+        check("one thing can be kept back", st(pg, "G.camp.stores.goods[1].aside") and "kept for you" in pg.inner_text(".stall"))
+        press(pg, "2", "q", "e", wait=120)
+        check("two things can be packed for the road", pg.locator(".packed").count() == 2)
+        press(pg, "r", wait=120)
+        check("and no more than two", pg.locator(".packed").count() == 2)
+        press(pg, "Enter", wait=250)
+        check("the pair goes out", "The pair is out" in pg.inner_text(".s-sheet"))
+        press(pg, "4", "Enter", wait=250)
         check("a page of the margins opens", pg.is_visible(".ch-page"))
         press(pg, "Enter", "c", wait=250)
         check("and closes, back to camp", st(pg, "G.screen") == "camp")
+        press(pg, "Enter", wait=300)
+        press(pg, "Tab", wait=200)
+        check("Tab opens the satchel in a sitting", pg.is_visible(".satchel-box"))
+        shown = st(pg, "G.shownAt")
+        press(pg, "1", wait=900)
+        check("tea is a rest by the fire", pg.is_visible(".rest"))
+        press(pg, "Enter", wait=250)
+        check("and the rest isn't counted as answering", st(pg, "G.shownAt") - shown > 700 and st(pg, "G.screen") == "encounter" and not pg.is_visible(".rest"), st(pg, "G.shownAt") - shown)
+        press(pg, " ", wait=350)
+        press(pg, "n", wait=150)
+        pg.keyboard.type("my own hook")
+        press(pg, "Control+Enter", wait=200)
+        check("a note can be pinned to a card", "my own hook" in pg.inner_text(".pin-note"))
+        press(pg, "1", wait=400)
+        slips = 0
+        for _ in range(3):
+            press(pg, " ", wait=330)
+            slips += pg.locator(".slip-note").count()
+            press(pg, "1", wait=330)
+        check("the board has what slipped", st(pg, "(G.session.slipped || []).length") >= 2, st(pg, "(G.session.slipped || []).length"))
+        press(pg, "Escape", wait=200)
+        if pg.locator("[data-action=fall-back]").count():
+            pg.click("[data-action=fall-back]")
+            pg.wait_for_timeout(300)
+        press(pg, "w", wait=250)
+        check("and it can be read once more, question first", pg.is_visible(".board-box") and pg.locator(".board-box #cardAnswer").count() == 0)
+        press(pg, " ", wait=150)
+        check("then the answer", pg.locator(".board-box #cardAnswer").count() == 1)
+        pg.close()
+        pg = page("state=siege&first=studies&chest=some")
+        press(pg, "1", wait=400)
+        pg.evaluate("Game._state.momentum = 7")
+        pg.keyboard.type("zz")
+        press(pg, "Enter", wait=400)
+        check("the shield keeps the streak and the card is still lost", st(pg, "G.momentum") == 7 and st(pg, "G.phase") == "wrong" and pg.is_visible(".shield-line"))
+        check("the index shows what it was mixed up with", pg.locator(".kin").count() >= 2)
+        pg.close()
+        pg = page("state=siege&first=studies&chest=some&stores=letter")
+        pg.wait_for_timeout(200)
+        check("a letter to yourself is handed over at camp", pg.is_visible(".own-letter"))
+        press(pg, "Enter", wait=250)
+        check("and folded away", not pg.is_visible(".own-letter"))
+        pg.close()
         pg = page("state=siege&first=studies&chest=full")
         press(pg, "Enter")
         check("ribbon and sandglass are by the page", pg.is_visible(".page-ribbon") and pg.is_visible(".sandglass"))

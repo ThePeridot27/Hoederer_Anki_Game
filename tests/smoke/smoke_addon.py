@@ -208,12 +208,19 @@ def run():
             win.cmd_settings_set("studies_deck", "Smoke filtered")
             results["filtered_limits"] = bool(win.cmd_camp()["studies"]["limits"].get("filtered"))
         py(save_checks)
-        # the medic's chest, through the real bridge
-        def supplies(): win.state.data["supplies"] = 200; win.state.save()
+        # Dagmar's stall, through the real bridge: one lasting thing and one provision, then the satchel is used
+        def supplies(): win.state.data["supplies"] = 400; win.state.save()
         py(supplies)
-        js("window.__ch = null; Bridge.call('chest.trade', {item: 'bell'}).then(function (r) { return Bridge.call('camp').then(function (c) { window.__ch = r.supplies + ',' + c.chest.items.filter(function (i) { return i.owned; }).length; }); })")
+        js("window.__ch = null; Bridge.call('camp').then(function (c) { var g = c.stores.goods, a = g.filter(function (x) { return x.kind !== 'provision'; })[0], b = g.filter(function (x) { return x.kind === 'provision'; })[0];"
+           " return Bridge.call('stores.buy', {item: a.id}).then(function () { return Bridge.call('stores.buy', {item: b.id}); }).then(function (r) {"
+           " window.__ch = [400 - a.price - b.price === r.supplies, r.stores.yours.length, r.stores.satchel.used, r.stores.goods.filter(function (x) { return x.sold; }).length].join(); }); })")
         until("window.__ch !== null", 5000)
-        js("window.__ch", "chest_trade")
+        js("window.__ch", "stall_trade")
+        js("Bridge.call('camp').then(function (c) { Game._state.camp = c; Stores.open(); })"); wait(900)
+        js("[Game._state.screen, document.querySelectorAll('.stall .s-item[data-action]').length, [].every.call(document.querySelectorAll('.stall img'), function (i) { return i.complete && i.naturalWidth > 0; })].join()", "stall_screen")
+        def give(): win.state.data["stores"]["satchel"]["candle"] = 1; win.state.data["kit"]["almanac"] = 1; win.state.data["kit"]["index"] = 1; win.state.save(); results["almanac"] = len(win.cmd_stores_almanac()["days"]); results["candle"] = win.cmd_stores_use("candle")["stores"]["pack"]["candle"]["left"]
+        py(give)
+        js("Game._state.screen === 'stores' && document.querySelector('[data-action=st-leave]').click()"); wait(300)
         # Space held down on the shelf, as real key events with auto-repeat: it may reveal, never grade
         def fresh_cards():
             col = win.mw.col

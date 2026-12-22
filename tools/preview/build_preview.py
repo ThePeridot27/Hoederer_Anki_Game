@@ -85,7 +85,38 @@ def chests():
                 st.day(500 + d).update(studies_cards=30, studies_answered=30, answered=30, tracked=True)
             for m in margins[: max(0, days // 3 - 1)]:
                 st.data["margins_read"].append(m["id"])
-            out[name] = chest.payload(st, 600, margins)
+            out[name] = chest.payload(st, margins)
+    return out
+
+
+def stalls():
+    """Real payloads of Dagmar's stall (?stores=empty | some | full | march | out | news | letter), from the add-on's own rules."""
+    import tempfile
+    sys.path.insert(0, os.path.join(ROOT, "addon"))
+    from hoederer import stores
+    from hoederer.state import GameState
+    script = stores.load_road(os.path.join(ROOT, "addon", "story", "road.sealed"))
+    out = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        for name in ("empty", "some", "full", "march", "out", "news", "letter"):
+            st, kit = GameState(os.path.join(tmp, "s" + name)), {"empty": [], "full": list(stores.LASTING)}.get(name, ["ribbon", "lamp", "kettle", "board", "pins", "slips", "index", "almanac"])
+            st.data["created"], st.data["supplies"] = 1_760_000_000, {"empty": 35, "full": 640}.get(name, 214)
+            st.data["kit"] = {i: 1 for i in kit}
+            day, s = 600, st.data["stores"]
+            for cid in range(1, 13):
+                st.record_answer(day, rating="good", reading_right=False, typo=False, override=False, time_ms=60_000, momentum=0, track="studies", cid=cid, kind="new", now=day * 86400 + cid * 60)
+            if name != "empty":
+                s["satchel"] = {"tea": 1, "candle": 1, "shield": 1}
+                s["finds"] = {f["id"]: 1 for f in script["finds"][:: 1 if name == "full" else 4]}
+            if name in ("full", "march"):
+                s["order"], s["candle_ms"], st.day(day)["st"]["sledge"] = {"kind": "new", "day": day, "base": 3}, 13 * 60_000, True
+            if name in ("out", "news"):
+                road, sign = stores.ROADS[1], stores.sign_of(st, day)["need"]
+                stores.send(st, "road", [road["need"], sign], day, script, True)
+            if name == "letter":
+                s["letter"] = {"text": "Start with the long ones, and don't mix up the two kinds of conditioning again.", "day": day - 1}
+            out[name] = stores.payload(st, day + (1 if name == "news" else 0), script, name != "empty")
+            out[name]["supplies_now"] = st.data["supplies"]
     return out
 
 
@@ -99,13 +130,13 @@ def main():
     story = json.loads(read_sealed(story_path)) if os.path.exists(story_path) else None
     with open(os.path.join(ROOT, "addon", "hoederer", "window.py"), encoding="utf-8") as f:
         version = re.search(r'VERSION = "([^"]+)"', f.read()).group(1)
-    data = {"cards": payloads(), "lines": lines, "story": story, "version": version, "maps": maps(story), "chests": chests()}
+    data = {"cards": payloads(), "lines": lines, "story": story, "version": version, "maps": maps(story), "chests": chests(), "stores": stalls()}
     with open(os.path.join(ROOT, "tools", "preview", "mock_data.js"), "w", encoding="utf-8") as f:
         f.write("window.MOCK_DATA = " + json.dumps(data, ensure_ascii=False) + ";\n")
-    css = "".join(f'<link rel="stylesheet" href="{web}css/{n}">' for n in ("fonts.css", "game.css", "table.css", "map.css"))
+    css = "".join(f'<link rel="stylesheet" href="{web}css/{n}">' for n in ("fonts.css", "game.css", "table.css", "map.css", "stores.css"))
     js = "".join(f'<script src="{p}"></script>' for p in (
         "mock_data.js", "mock_bridge.js", web + "vendor/wanakana.min.js", web + "vendor/ink.js", web + "js/bridge.js", web + "js/checker.js",
-        web + "js/sfx.js", web + "js/embers.js", web + "js/unease.js", web + "js/tiers.js", web + "js/scene.js", web + "js/map_art.js", web + "js/map.js", web + "js/chest.js", web + "js/table_art.js", web + "js/table.js", web + "js/stage.js", web + "js/app.js"))
+        web + "js/sfx.js", web + "js/embers.js", web + "js/unease.js", web + "js/tiers.js", web + "js/scene.js", web + "js/map_art.js", web + "js/map.js", web + "js/chest.js", web + "js/stall_art.js", web + "js/stores.js", web + "js/table_art.js", web + "js/table.js", web + "js/stage.js", web + "js/app.js"))
     html = f"<!doctype html><html><head><meta charset='utf-8'><title>Preview</title>{css}</head><body>{body}{js}" \
            "<script>window.addEventListener('load',function(){Game.boot(window.__mockBoot())});</script></body></html>"
     with open(os.path.join(ROOT, "tools", "preview", "index.html"), "w", encoding="utf-8") as f:

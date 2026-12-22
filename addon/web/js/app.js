@@ -4,7 +4,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.17.0"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.18.0"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -173,6 +173,9 @@
 
   function boot(data) {
     Table.use({ esc: esc, fmt: fmt, mins: mins, btn: btn, kbd: kbd, metric: metric, chart: inkChart });
+    Stores.use({ G: G, esc: esc, fmt: fmt, btn: btn, kbd: kbd, draw: draw, art: Table.art, sfx: sfx, toast: toast, error: toastError, hotkeys: setHotkeys, overlay: openOverlay, close: closeOverlay,
+      call: function (cmd, args) { return Bridge.call(cmd, args); }, camp: function () { renderCamp(true); }, leave: leaveCamp, take: takeStores, redraw: function () { if (G.screen === "encounter" && G.card) renderEncounter(); },
+      ambience: function (kind) { ambience(kind || (G.screen !== "encounter" ? "tent" : G.mode === "studies" ? "tent" : "battle")); }, studyFront: studyFront, studyAnswer: function (c) { return studyAnswerBlock(c); }, ruby: wordRuby });
     G.loadedVersion = String(data.version || "");
     G.restart = G.loadedVersion.split(" ")[0] !== APP_VERSION;
     applyCamp(data);
@@ -208,6 +211,18 @@
     G.supplies = data.supplies || 0;
     setSupplies();
     applyKit();
+    Stores.hud();
+  }
+  // what a trade, or anything else at the stall, changed
+  function takeStores(r) {
+    G.camp.stores = r.stores; G.camp.chest = r.chest; G.supplies = G.camp.supplies = r.supplies;
+    setSupplies(); applyKit();
+  }
+  function leaveCamp(locus) {
+    if (window.Unease) Unease.stop();
+    ambience("tent");
+    G.card = null; G.mode = null; setMomentum();
+    setLocus(locus); setProgress(null);
   }
 
   // what is in the medic's chest shows and sounds at the shelf
@@ -455,7 +470,7 @@
     var keys = c.line_kind === "jp" ? [["T", "What he said"]] : [];
     setHotkeys(keys);
     if (window.Unease) Unease.start(c.clarity ? c.clarity.tier : 0, G.settings.horror_effects || "full");
-    if (!skipStory) maybeStory();
+    if (!skipStory) { maybeStory(); if (!G.storyPlaying) Stores.letter(); }
     if (storyReady() && !G.mapWarm) { G.mapWarm = true; setTimeout(function () { if (G.screen === "camp" && !Scene.active()) CampaignMap.warm(); else G.mapWarm = false; }, 2600); }
   }
 
@@ -476,7 +491,7 @@
   // ---------- sessions ----------
   function startSession(mode) {
     G.mode = mode;
-    G.session = { answered: 0, right: 0, checked: 0, again: 0, good: 0, met: 0, kept: 0, lost: 0, typos: 0, overrides: 0, timeMs: 0, bestMomentum: 0 };
+    G.session = { answered: 0, right: 0, checked: 0, again: 0, good: 0, met: 0, kept: 0, lost: 0, typos: 0, overrides: 0, timeMs: 0, bestMomentum: 0, slipped: [] };
     G.history = [];
     G.momentum = 0; setMomentum();
     if (mode === "studies") sfx("book");
@@ -491,7 +506,7 @@
       G.card = res.card;
       G.status = res.status || null;
       G.counts = res.counts || null;
-      G.check = null;
+      G.check = null; G.kin = null; G.shielded = false;
       G.commitText = "";
       if (G.mode === "studies") G.phase = G.card.check === "typed" && (G.settings.studies_commit || "think") !== "think" ? "sprompt" : "scommit";
       if (G.mode === "studies" && res.today) G.studiesToday = res.today;
@@ -567,14 +582,16 @@
     var typed = ck.typed ? '<span class="typed ' + (ph === "wrong" ? "bad" : "good") + '" lang="ja">' + esc(ck.typed) + "</span>" : "";
     var verdict = "";
     if (ph === "typo") verdict = '<div class="verdict warn">One slip from <span class="jp">' + esc(ck.closest) + "</span>. A slip of the tongue?</div>";
-    if (ph === "wrong") verdict = '<div class="verdict bad">' + typed + "Lost. " + 'The reading is <span class="jp">' + esc(c.readings.join("・")) + "</span></div>";
+    if (ph === "wrong") verdict = '<div class="verdict bad">' + typed + "Lost. " + 'The reading is <span class="jp">' + esc(c.readings.join("・")) + "</span></div>" + shieldLine() + Stores.kinHtml();
     if (ph === "reveal" || ph === "final") {
       var note = ck.typo ? "Held · a slip of the tongue" : ck.override ? "Held · another valid reading" : "Held" + (G.momentum >= 3 ? " · " + G.momentum + " in a row" : "");
       verdict = '<div class="verdict ' + (ck.typo || ck.override ? "warn" : "good") + '">' + typed + esc(note) + "</div>";
     }
     var reveal = ph === "dossier" || answered ? revealHtml(c) : "";
-    return head + input + verdict + reveal;
+    return head + input + verdict + reveal + (answered || ph === "dossier" ? Stores.pinHtml(c) : "");
   }
+  function shieldLine() { return G.shielded ? '<div class="shield-line">' + Stores.icon("shield", 40) + "The shield takes it. Your streak of " + G.momentum + " holds.</div>" : ""; }
+  function pinHint() { return Stores.canPin() && ["wrong", "reveal", "final", "swrong", "sright", "scompare"].indexOf(G.phase) >= 0 ? (G.card.pin ? "N change the note · " : "N pin a note · ") : ""; }
 
   function actionsHtml() {
     var ph = G.phase, siege = G.mode === "siege";
@@ -609,7 +626,7 @@
       '<section class="panel plate' + (c.leech ? " elite" : "") + '" id="plate">' + plateHtml() + "</section>" +
       '<div class="actions">' + actionsHtml() + "</div>" +
       '<div class="enc-foot"><span>' + (G.mode === "siege" ? "Held " + G.session.kept + " · Lost " + G.session.lost : "Held " + G.session.good + " · Lost " + G.session.again) +
-      "</span><span>" + (G.history.length ? "Ctrl+Z undo · " : "") + "E edit · B bury · S suspend · F flag</span></div></div>", "encounter:" + G.cardKey);
+      "</span><span>" + (G.history.length ? "Ctrl+Z undo · " : "") + pinHint() + "E edit · B bury · S suspend · F flag</span></div></div>", "encounter:" + G.cardKey);
     setHotkeys([["Esc", "Pause"]]);
     var input = $("#answer");
     if (input && G.phase === "prompt") {
@@ -647,9 +664,16 @@
     }
   }
 
+  /** A lost reading ends the streak, unless there is a shield to take it. The card is lost all the same. */
+  function breakStreak() {
+    G.shielded = G.momentum >= 5 && (((G.camp.stores || {}).pack || {}).satchel || {}).shield > 0;
+    if (!G.shielded) { G.momentum = 0; setMomentum(); }
+    return G.shielded;
+  }
   function markWrong() {
-    G.momentum = 0; setMomentum();
-    G.phase = "wrong"; renderEncounter(); flash("miss"); sfx(G.mode === "siege" ? "fall" : "miss"); autoplay();
+    var held = breakStreak();
+    G.phase = "wrong"; renderEncounter(); flash("miss"); sfx(held ? "shield" : G.mode === "siege" ? "fall" : "miss"); autoplay();
+    Stores.kinAsk();
   }
 
   function dontKnow() { G.check = { verdict: "wrong", typed: "" }; markWrong(); }
@@ -682,8 +706,9 @@
       nid: G.card.nid,
       time_ms: Math.round(performance.now() - G.shownAt),
       momentum: G.momentum,
+      shield: rating === "again" && !!G.shielded,
     };
-    var studies = G.mode === "studies";
+    var studies = G.mode === "studies", lost = rating === "again" && !opts.dossier ? G.card : null;
     if (studies) { meta.nid = G.card.cid; meta.checked = G.card.check === "typed"; }
     var call = G.mode === "siege"
       ? Bridge.call("siege.answer", { cid: G.card.cid, outcome: rating === "good" ? "keep" : "lost", meta: meta })
@@ -696,18 +721,20 @@
       if (meta.reading_right) s.right += 1;
       if (rating === "good") { s.good += 1; s.kept += G.mode === "siege" ? 1 : 0; } else { s.again += 1; s.lost += G.mode === "siege" ? 1 : 0; }
       if (opts.dossier) { s.again -= 1; s.met += 1; } // introduced, not lost
+      if (lost && !s.slipped.some(function (x) { return x.cid === lost.cid; })) s.slipped.push(lost);
       if (ck.typo) s.typos += 1;
       if (ck.override) s.overrides += 1;
       s.bestMomentum = Math.max(s.bestMomentum, G.momentum);
       if (studies && meta.checked) s.checked += 1;
-      G.history.push({ rating: rating, reading_right: meta.reading_right, typo: !!ck.typo, override: !!ck.override, time: meta.time_ms, studies: studies, checked: !!meta.checked, dossier: !!opts.dossier });
+      G.history.push({ rating: rating, reading_right: meta.reading_right, typo: !!ck.typo, override: !!ck.override, time: meta.time_ms, studies: studies, checked: !!meta.checked, dossier: !!opts.dossier, lost: lost && lost.cid });
       if (!studies && res) {
         if (res.lang_today) G.langToday = res.lang_today;
         if (res.paid) {
           G.supplies += res.paid; setSupplies();
           s.paid = (s.paid || 0) + res.paid;
-          toast("A bundle of supplies: +" + res.paid, 1800);
-          sfx("charge");
+          var bundle = payLine(res, "A bundle of supplies");
+          toast(bundle.text, 2200);
+          sfx(bundle.sound || "charge");
         }
       }
       if (studies && res) {
@@ -716,16 +743,28 @@
           G.supplies += res.paid; setSupplies();
           s.paid = (s.paid || 0) + res.paid;
           G.history[G.history.length - 1].paid = res.paid;
-          toast(res.goal ? "Today's goal reached: +" + res.paid + " supplies" : "A crate of supplies: +" + res.paid, 2600);
-          sfx("crate");
+          var crate = payLine(res, res.goal ? "Today's goal reached" : "A crate of supplies");
+          toast(crate.text, 2600);
+          sfx(crate.sound || "crate");
         }
       }
+      if (res && res.pack) Stores.hud(res.pack);
       if (res && res.line) toastLine(res.line);
       nextCard();
     }, function (err) {
       // whatever went wrong, never leave the player on a card that can't be answered: show what Anki has next
       G.busy = false; toastError(err); nextCard();
     });
+  }
+
+  // What an answer brought: its crate or bundle, and what the stall's things added (D86).
+  var EXTRA = { sledge: "on the sledge", tea: "after the tea", pot: "from the warm pot", baskets: "for both baskets", whetstone: "for a frayed card", candle: "The candle is out", order: "The order is done" };
+  function payLine(res, what) {
+    var extras = res.extras || [], more = extras.reduce(function (a, e) { return a + e.n; }, 0), base = res.paid - more;
+    var parts = base > 0 ? [what + ": +" + base] : [];
+    extras.forEach(function (e) { parts.push(e.k === "candle" || e.k === "order" ? EXTRA[e.k] + ": +" + e.n : "+" + e.n + " " + EXTRA[e.k]); });
+    var kinds = extras.map(function (e) { return e.k; });
+    return { text: parts.join(" · "), sound: kinds.indexOf("order") >= 0 ? "seal" : kinds.indexOf("candle") >= 0 ? "snuff" : base > 0 ? "" : "coin" };
   }
 
   // ---------- card tools ----------
@@ -742,6 +781,8 @@
       if (h.typo) s.typos -= 1;
       if (h.override) s.overrides -= 1;
       if (h.checked) s.checked -= 1;
+      if (h.lost) s.slipped = s.slipped.filter(function (x) { return x.cid !== h.lost; });
+      if (res && res.pack) Stores.hud(res.pack);
       var refund = res && res.refund != null ? res.refund : (h.studies ? 0 : 1);
       if (refund) { G.supplies = Math.max(0, G.supplies - refund); setSupplies(); }
       if (refund) G.session.paid = Math.max(0, (G.session.paid || 0) - refund);
@@ -820,7 +861,8 @@
   function debriefRow() {
     var can = G.history.length > 0;
     setHotkeys([]);
-    return '<div class="row">' + btn("Back to camp", "Enter", "primary", "to-camp") + (can ? btn("Undo the last answer", "Ctrl+Z", "ghost", "undo") : "") + "</div>";
+    var slipped = ((G.session || {}).slipped || []).length;
+    return '<div class="row">' + btn("Back to camp", "Enter", "primary", "to-camp") + (slipped && (G.camp.stores || {}).board ? btn("What slipped · " + slipped, "W", "", "board") : "") + (can ? btn("Undo the last answer", "Ctrl+Z", "ghost", "undo") : "") + "</div>";
   }
 
   function fallBack() {
@@ -921,9 +963,10 @@
     }
     var typed = ck.typed ? '<span class="typed ' + (ph === "swrong" ? "bad" : "good") + '">' + esc(ck.typed) + "</span>" : "";
     if (ph === "stypo") body += '<div class="verdict warn">One slip from <b>' + esc(ck.closest) + "</b>. A typo?</div>";
-    if (ph === "swrong") body += '<div class="verdict bad">' + typed + "Lost.</div>";
+    if (ph === "swrong") body += '<div class="verdict bad">' + typed + "Lost.</div>" + shieldLine();
     if (ph === "sright") body += '<div class="verdict ' + (ck.typo || ck.override ? "warn" : "good") + '">' + typed +
       (ck.typo ? "Held · a typo" : ck.override ? "Held · another valid answer" : "Held" + (G.momentum >= 3 ? " · " + G.momentum + " in a row" : "")) + "</div>";
+    if (ph === "sright" || ph === "swrong" || ph === "scompare") body += Stores.slip(c, (t || {}).answered || 0) + Stores.pinHtml(c);
     if (ph === "sright" || ph === "swrong") body += '<div class="sa-wrap">' + studyAnswerBlock(c) + "</div>";
     if (ph === "scompare") {
       if (G.commitText) {
@@ -949,7 +992,7 @@
       '<section class="panel plate study-plate page' + (c.leech ? " elite" : "") + '" id="plate">' + (t && owns("ribbon") ? Chest.ribbon((t.crate_size || 10) - t.to_next_crate, t.crate_size || 10) : "") + body + "</section>" +
       '<div class="actions study-actions">' + actions + '<button class="more-below" data-action="read-on" hidden>' + kbd("Space") + " read on</button></div>" +
       '<div class="enc-foot"><span>This sitting: held ' + G.session.good + " · lost " + G.session.again + "</span><span>" +
-      (G.history.length ? "Ctrl+Z undo · " : "") + "L layout · E edit · B bury · S suspend · F flag · Esc pause</span></div></div>", "encounter:" + G.cardKey);
+      (G.history.length ? "Ctrl+Z undo · " : "") + pinHint() + "L layout · E edit · B bury · S suspend · F flag · Esc pause</span></div></div>", "encounter:" + G.cardKey);
     setHotkeys([]);
     var scr = $("#screen"), bar = $(".study-actions");
     if (scr && bar) bar.classList.toggle("stuck", scr.scrollHeight > scr.clientHeight + 4);
@@ -1004,7 +1047,7 @@
       studyMarkWrong();
     }
   }
-  function studyMarkWrong() { G.momentum = 0; setMomentum(); G.phase = "swrong"; renderEncounter(); flash("miss"); sfx("fizzle"); }
+  function studyMarkWrong() { var held = breakStreak(); G.phase = "swrong"; renderEncounter(); flash("miss"); sfx(held ? "shield" : "fizzle"); }
   function studyDontKnow() { G.check = { verdict: "wrong", typed: "" }; studyMarkWrong(); }
   function studyAcceptTypo() { G.check.typo = true; G.phase = "sright"; renderEncounter(); flash("hit"); sfx("heal", G.momentum); }
   function studyOverride() {
@@ -1090,6 +1133,7 @@
       else if (lower === "b") cardTool("card.bury", "Buried until tomorrow.", true);
       else if (lower === "s") cardTool("card.suspend", "Suspended. Unsuspend it in Anki's browser.", true);
       else if (lower === "f") cardTool("card.flag", "", false);
+      else if (lower === "n" && pinHint()) Stores.pinEdit();
       else handled = false;
     }
     if (handled) e.preventDefault();
@@ -1120,17 +1164,18 @@
   // ---------- overlays ----------
   function openOverlay(html, onKey) {
     var o = $("#overlay");
+    if (G.overlay && G.overlay.onClose) G.overlay.onClose();
     o.innerHTML = html;
     o.hidden = false;
     G.overlay = { onKey: onKey };
   }
   function closeOverlay() {
-    var o = $("#overlay");
-    var wasCustomize = !!o.querySelector(".customize, .plan, .ch-page");
+    var o = $("#overlay"), was = G.overlay;
+    var wasCustomize = !!o.querySelector(".customize, .plan");
     o.hidden = true; o.innerHTML = "";
     G.overlay = null;
+    if (was && was.onClose) was.onClose();
     if (wasCustomize && G.screen === "camp") renderCamp(true);
-    if (wasCustomize && G.screen === "chest") renderChest();
     var input = $("#answer");
     if (input && !input.disabled) input.focus();
   }
@@ -1501,63 +1546,6 @@
   }
 
   // ---------- the medic's chest ----------
-  function openChest() {
-    if (!G.camp.chest) return;
-    sfx("chest");
-    var ch = G.camp.chest;
-    G.chest = { tab: ch.unread ? "margins" : "stores", sel: ((ch.items.filter(function (i) { return !i.owned; })[0] || ch.items[0]) || {}).id };
-    renderChest();
-  }
-  function renderChest() {
-    if (window.Unease) Unease.stop();
-    ambience("tent");
-    G.screen = "chest"; G.card = null; G.mode = null; setMomentum();
-    setLocus("The medic's chest");
-    setProgress(null);
-    draw(Chest.screen(G.camp.chest, { tab: G.chest.tab, selected: G.chest.sel, supplies: fmt(G.supplies), button: btn }), "chest");
-    setHotkeys([["↑↓", "Choose"], ["←→", "Stores or margins"], ["Enter", G.chest.tab === "stores" ? "Trade" : "Read"], ["C", "Back to camp"]]);
-  }
-  function chestSel() { return G.camp.chest.items.filter(function (i) { return i.id === G.chest.sel; })[0]; }
-  function chestTrade() {
-    var it = chestSel();
-    if (G.busy || !it || it.owned) return;
-    G.busy = true;
-    Bridge.call("chest.trade", { item: it.id }).then(function (res) {
-      G.busy = false;
-      G.camp.chest = res.chest; G.supplies = res.supplies; G.camp.supplies = res.supplies; setSupplies();
-      applyKit();
-      sfx(it.id === "bell" ? "bell" : "crate");
-      renderChest();
-      var piece = $(".chest-svg .pc-" + it.id);
-      if (piece) piece.classList.add("fresh");
-      toast("Traded: " + esc(it.name.toLowerCase()) + ". −" + it.price + " supplies", 2600);
-    }, function (err) { G.busy = false; toastError(err); });
-  }
-  function chestRead(id) {
-    var ch = G.camp.chest, n = ch.notes.filter(function (x) { return x.id === id; })[0];
-    if (!n) return;
-    G.chest = G.chest || {}; G.chest.note = id; G.chest.tab = "margins";
-    openOverlay(Chest.page(n) + '<div class="row chp-row">' + btn("Close the book", "Enter", "primary", "close-overlay") + "</div>", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); closeOverlay(); } });
-    if (!n.read) Bridge.call("chest.read", { id: id }).then(function (res) { G.camp.chest = res.chest; }, toastError);
-  }
-  function chestKey(e) {
-    var k = e.key, ch = G.camp.chest, stores = G.chest.tab === "stores";
-    if (k === "c" || k === "C") { e.preventDefault(); renderCamp(true); return; }
-    if (k === "ArrowLeft" || k === "ArrowRight") { e.preventDefault(); G.chest.tab = stores ? "margins" : "stores"; renderChest(); return; }
-    var list = stores ? ch.items : ch.notes, key = stores ? "sel" : "note", ids = list.map(function (i) { return i.id; }), at = ids.indexOf(G.chest[key]);
-    if (k === "ArrowDown" || k === "ArrowUp") {
-      e.preventDefault();
-      if (!ids.length) return;
-      G.chest[key] = ids[Math.max(0, Math.min(ids.length - 1, at < 0 ? 0 : at + (k === "ArrowDown" ? 1 : -1)))];
-      renderChest();
-      if (!stores) { var row = $('.ch-row[data-id="' + G.chest.note + '"]'); if (row) row.classList.add("on"); }
-    } else if (k === "Enter") {
-      e.preventDefault();
-      if (stores) chestTrade();
-      else { var fresh = ch.notes.filter(function (n) { return !n.read; })[0]; if (ids.length) chestRead(at >= 0 ? G.chest.note : fresh ? fresh.id : ids[0]); }
-    }
-  }
-
   // ---------- customize ----------
   var CZ = [
     { who: "Hoederer", role: "Commander", always: true, slots: [["hoederer", "Neutral"], ["hoederer_stern", "Stern"], ["hoederer_soft", "Soft"], ["hoederer_smile", "Smiling"], ["hoederer_troubled", "Troubled"]] },
@@ -1737,8 +1725,7 @@
       "s-submit": studySubmit, "s-dontknow": studyDontKnow, "s-typo": studyAcceptTypo, "s-nottypo": studyMarkWrong,
       "s-override": studyOverride, "s-reveal": studyReveal, "s-layout": openStudyLayout,
       "studies-plan": openStudiesPlan, "studies-rebuild": rebuildShelf, "undo": undo, "read-on": function () { readOn(1); },
-      "ledgers": openLedgers, "chest-open": openChest, "chest-pick": function () { G.chest.tab = "stores"; G.chest.sel = el.dataset.id; renderChest(); },
-      "chest-tab": function () { G.chest.tab = el.dataset.tab; renderChest(); }, "chest-trade": chestTrade, "chest-read": function () { chestRead(el.dataset.id); },
+      "ledgers": openLedgers, "stores": function () { Stores.open(); },
       "hasty-show": function () { G.camp.hasty = 0; Bridge.call("hasty", { show: true }).catch(toastError); renderCamp(true); },
       "hasty-leave": function () { G.camp.hasty = 0; Bridge.call("hasty", { show: false }).catch(toastError); renderCamp(true); },
       "plan": function () { var v = el.dataset.v; planSet(el.dataset.k, v === "usual" ? "usual" : el.dataset.k === "commit" ? v : Number(v)); },
@@ -1763,6 +1750,7 @@
       "cz-slot": function () { G.cz.slot = el.dataset.slot; openCustomize(); },
       "cz-choose": czChoose, "cz-remove": czRemove, "cz-reset": czReset, "cz-name": czSaveName,
     };
+    if (!map[a]) { try { if (Stores.click(a, el)) e.preventDefault(); } catch (err) { reportError(err, "action"); } return; }
     if (map[a]) {
       e.preventDefault();
       try { map[a](); } catch (err) { reportError(err, "action"); }
@@ -1787,11 +1775,12 @@
     }
     if (G.overlay) { if (G.overlay.onKey) G.overlay.onKey(e); return; }
     if (G.busy) return;
+    if (e.key === "Tab" && ["camp", "encounter", "debrief", "stores"].indexOf(G.screen) >= 0) { e.preventDefault(); Stores.satchel(); return; }
     if (G.screen === "encounter" && scrollKey(e)) return;
     if (G.screen === "camp") {
       if (e.key === "Enter") { e.preventDefault(); campPrimary(); }
       else if (e.key === "1") { e.preventDefault(); startLanguage(); }
-      else if ((e.key === "c" || e.key === "C") && G.camp.chest && (G.camp.studies || {}).deck) { e.preventDefault(); openChest(); }
+      else if ((e.key === "c" || e.key === "C") && G.camp.stores) { e.preventDefault(); Stores.open(); }
       else if (e.key === "2" && studiesTotal()) { e.preventDefault(); startSession("studies"); }
       else if ((e.key === "p" || e.key === "P") && G.camp.studies && G.camp.studies.deck) { e.preventDefault(); openStudiesPlan(); }
       else if ((e.key === "j" || e.key === "J") && storyDue()) { e.preventDefault(); G.storySnooze = false; maybeStory(true); }
@@ -1802,9 +1791,10 @@
       return;
     }
     if (G.screen === "map") { mapKey(e); return; }
-    if (G.screen === "chest") { chestKey(e); return; }
+    if (G.screen === "stores") { Stores.key(e); return; }
     if (G.screen === "debrief") {
       if (e.key === "Enter") { e.preventDefault(); reloadCamp(); }
+      else if ((e.key === "w" || e.key === "W") && $('[data-action="board"]')) { e.preventDefault(); Stores.board(); }
       else if ((e.key === "j" || e.key === "J") && storyDue()) { e.preventDefault(); G.storySnooze = false; maybeStory(true); }
       else if ((e.key === "j" || e.key === "J") && episodeOpen()) { e.preventDefault(); openEpisode(G.camp.story.map.next.id); }
       else if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z")) { e.preventDefault(); undo(); }
@@ -1865,6 +1855,7 @@
       else if (lower === "b") cardTool("card.bury", "Buried until tomorrow.", true);
       else if (lower === "s") cardTool("card.suspend", "Suspended. Unsuspend it in Anki's browser.", true);
       else if (lower === "f") cardTool("card.flag", "", false);
+      else if (lower === "n" && pinHint()) Stores.pinEdit();
       else handled = false;
     }
     if (handled) e.preventDefault();

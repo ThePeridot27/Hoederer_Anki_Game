@@ -7,14 +7,14 @@ This is an Anki add-on game ("A Spared Life"). The plan of record is the **proje
 - Anki's scheduler decides when cards are due. The game only shows Anki's queue and passes back Again or Good. The only other schedule change is the Siege reset, after a backup.
 - Rewards come only from checked answers or from showing up, never from self-grades.
 - The player experiences the story as a player. Plot twists live only in the sealed story bible; never quote sealed material in chat, commit messages or this repo's docs. Never send the player screenshots of story scenes.
-- Story sources are sealed (`story/sealed/*.sealed`: story bible, voice guide, Ink; `addon/content/camp_lines.sealed`; `addon/story/margins.sealed`). Work on them with `python tools/seal.py open`, edit in `.story_work/` (git-ignored), then `python tools/seal.py close` and `python tools/build_story.py`. The old review reports open only with `--all`. No readable file (tests and comments included) may say who leaves the story or when. Before writing a scene read `digest.md` (two pages: where everyone stands), the chapter's own entry in `story_bible.md`, and `voice_guide.md`. Update the digest when a chapter ships. The build's output never prints story text; keep it that way.
+- Story sources are sealed (`story/sealed/*.sealed`: story bible, voice guide, Ink; `addon/content/camp_lines.sealed`; `addon/story/margins.sealed`; `addon/story/road.sealed`). Work on them with `python tools/seal.py open`, edit in `.story_work/` (git-ignored), then `python tools/seal.py close` and `python tools/build_story.py`. The old review reports open only with `--all`. No readable file (tests and comments included) may say who leaves the story or when. Before writing a scene read `digest.md` (two pages: where everyone stands), the chapter's own entry in `story_bible.md`, and `voice_guide.md`. Update the digest when a chapter ships. The build's output never prints story text; keep it that way.
 - Rewriting a scene the player may already have seen: raise its `# rev:` knot tag. The Journal marks it Revised, and replaying it records the new choices.
 - Story quality: every act passes the sealed quality bar and an independent review before it ships (sealed bible, sections 14–16; decisions in `review_log`). Keep reviews cheap: one reviewer at a time, Sonnet for checks, reading only the files it needs. Never fan out several agents in parallel; it once used the player's whole usage limit.
 - Check every new character name against Arknights operator and NPC names before using it.
 - No official Arknights art, audio or text in the repo. The portrait slot loads whatever the player puts in `user_files/portraits`.
 - Every collection change goes through Anki's undo system.
 - A held key never grades (D73), and an error after a grade never leaves the player stuck on a card.
-- Supplies never buy Trust, Respect, Bond, story, speed or a better grade, and nothing bought or opened is ever lost (D76).
+- Supplies never buy Trust, Respect, Bond, story, speed or a better grade, and nothing bought or opened is ever lost (D76). What the stall's things add (`effects.py`, D86) may only depend on showing up: cards met, minutes, days. Never on a grade; `test_stores.py` checks it. An answer taken back takes its effect back.
 
 ## The page
 
@@ -23,6 +23,8 @@ This is an Anki add-on game ("A Spared Life"). The plan of record is the **proje
 - No `backdrop-filter`, `mix-blend-mode`, or `filter` on anything window-sized, and no screen that fades in from nothing: each made the whole window flash.
 - The camp and the summaries are `js/table.js`: things on a table at fixed places (1280 x 620). Pictures come from `tools/art/` and are original; text on them stays live.
 - The campaign map is `js/map.js` (D84): WebGL over two rendered pictures, with a plain-canvas version where WebGL can't run; change both when you change the fog. `tools/art/geography.py` and the points in `map.js` must agree. A new `map` knot tag needs a mark in `drawMarks` and a place in `PLACES`; what isn't reached is never named or drawn, only landscape lies under the fog.
+- Zoom (`stage.js`, D85) glides: events only move a target, a frame loop follows it, and `will-change` is on only while it moves. Read `Stage.resting()` before measuring. Anything that draws every frame waits until it rests.
+- Dagmar's stall is `stores.py` (goods, satchel, road), `effects.py` (what an answer brings) and `js/stores.js`. A new thing needs: an entry in `stores.py`, a model in `tools/art/stall.py`, its effect with undo, a test. The pictures are placed by the point the thing stands on.
 - Sounds are built by `tools/sounds/make_bank.py`. A sound starts after a moment of silence and rings out; what has a melody is never re-pitched.
 
 ## Before you hand anything over

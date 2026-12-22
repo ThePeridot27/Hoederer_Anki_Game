@@ -302,6 +302,8 @@ def test_page_add_on_and_preview_speak_the_same_language():
     app, window, mock = read("addon", "web", "js", "app.js"), read("addon", "hoederer", "window.py"), read("tools", "preview", "mock_bridge.js")
     calls = set(re.findall(r'Bridge\.call\("([\w.]+)"', app)) | set(re.findall(r'cardTool\("([\w.]+)"', app))
     calls |= {m + s for m in ("siege", "contract", "studies") for s in (".next", ".answer")}
+    stall = read("addon", "web", "js", "stores.js")
+    calls |= set(re.findall(r'A\.call\("([\w.]+)"', stall)) - {"stores."} | {"stores." + c for c in re.findall(r'\bact\("(\w+)"', stall)}
     handlers = set(re.findall(r"def cmd_(\w+)", window))
     assert {c.replace(".", "_") for c in calls} == handlers
     known = set(re.findall(r'case "([\w.]+)"', mock))

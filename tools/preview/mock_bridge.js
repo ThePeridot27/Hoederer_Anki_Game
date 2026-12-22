@@ -1,6 +1,6 @@
 /* Mock of the Python bridge, for previewing the UI in a plain browser.
  * ?state=unstarted (default) | siege | campaign | capped  ·  &new=1 makes contract cards new
- * &first=studies puts the shelf in front  ·  &chest=empty | some | full  ·  &hasty=8 shows the held-key notice
+ * &first=studies puts the shelf in front  ·  &chest=empty | some | full  ·  &stores=empty | some | full | march | out | news | letter  ·  &hasty=8 shows the held-key notice
  * &fail=1 makes the first answer fail the way a Python error does (Anki has graded, the page hears an error)
  * tests/test_bridge.py checks that every command and camp field here also exists in the add-on. */
 (function () {
@@ -17,6 +17,9 @@
   var ST = D.story;
   var seenParam = (params.get("seen") || "").split(",").filter(Boolean);
   var CHEST = (D.chests || {})[params.get("chest") || "some"];
+  var STORES = (D.stores || {})[params.get("stores") || params.get("chest") || "some"];
+  function bag(g) { if (!STORES.satchel.items.some(function (i) { return i.id === g.id; })) STORES.satchel.items.push({ id: g.id, name: g.name, effect: g.effect, use: g.id === "shield" ? "" : "Use it", n: 0 }); STORES.satchel.items.forEach(function (i) { i.n = STORES.pack.satchel[i.id] || i.n; }); }
+  function stall() { STORES.goods.forEach(function (x) { x.afford = x.price <= S.supplies; }); return { stores: STORES, chest: CHEST, supplies: S.supplies }; }
   var fails = params.get("fail") === "1" ? 1 : 0;
   function failOnce() { if (!fails) return null; fails--; return { error: "Something went wrong (PermissionError). Details saved to error.log." }; }
   var SP = { seen: {}, vars: {}, met: (params.get("met") || "hoederer,ilse").split(","), due: params.get("due") || "" };
@@ -72,7 +75,7 @@
       line: mode === "unstarted" ? "" : mode === "capped" ? pick("siege_capped") : mode === "campaign" ? "Your watch. 169 words today, 20 of them new. Start." : "Wall's still standing. Get to work.",
       line_kind: "speech", line_tr: "", past_siege: false,
       study_today: { minutes: 12, needed: 30, done: false },
-      first: params.get("first") || "language", chest: CHEST, hasty: Number(params.get("hasty") || 0), history: { kanji: stats(hist(11, 150, 0.12)), studies: stats(hist(5, 240, 0.08)) },
+      first: params.get("first") || "language", chest: CHEST, stores: STORES, hasty: Number(params.get("hasty") || 0), history: { kanji: stats(hist(11, 150, 0.12)), studies: stats(hist(5, 240, 0.08)) },
       clarity: { value: 100, tier: Number(params.get("clarity") || 0), missed: 0 },
       studies: studiesInfo(),
       portraits: PORTRAITS, player: PLAYER, stage: 1, story: storyPayload(),
@@ -133,7 +136,7 @@
     LANG.cards++;
     var paid = LANG.cards % 10 === 0 ? 2 : 0;
     S.supplies += paid;
-    return { leech: false, reset: false, paid: paid, bundle: !!paid, lang_today: Object.assign(camp().lang_today, { cards: LANG.cards, to_next_bundle: 10 - LANG.cards % 10 }) };
+    return { leech: false, reset: false, paid: paid, extras: [], pack: STORES.pack, bundle: !!paid, lang_today: Object.assign(camp().lang_today, { cards: LANG.cards, to_next_bundle: 10 - LANG.cards % 10 }) };
   }
   function dayLedger() { return { answered: 172, supplies_earned: 48, bundles: 5, siege_kept: S.siege.kept, siege_lost: S.siege.lost }; }
   var sidx = 0, studiesDone = 0;
@@ -162,7 +165,7 @@
       case "studies.answer":
         sidx++; studiesDone++; STUD.answered++;
         var paid = STUD.answered % 10 === 0 ? 10 : 0;
-        return failOnce() || { leech: false, reset: false, paid: paid, crate: !!paid, goal: false, today: today() };
+        return failOnce() || { leech: false, reset: false, paid: paid, extras: [], pack: STORES.pack, crate: !!paid, goal: false, today: today() };
       case "studies.rebuild": return { studies: studiesInfo(), count: 40 };
       case "studies.plan":
         if (a.goal != null) S.settings.studies_goal = a.goal;
@@ -183,12 +186,29 @@
       case "card.edit": case "open_portraits": case "open_sounds": case "quit": case "hasty": return { ok: true };
       case "save.export": return { path: "C:/Users/you/a_spared_life_save.json" };
       case "save.import": return { camp: camp() };
-      case "chest.trade":
-        var it = CHEST.items.filter(function (i) { return i.id === a.item; })[0];
-        if (CHEST.traded_today) return { error: "Dagmar trades once a day. Come back tomorrow." };
-        it.owned = true; CHEST.traded_today = true; S.supplies -= it.price;
-        CHEST.items.forEach(function (i) { i.afford = i.price <= S.supplies; });
-        return { chest: CHEST, supplies: S.supplies };
+      case "stores.buy": var g = STORES.goods.filter(function (x) { return x.id === a.item; })[0];
+        if (g.price > S.supplies) return { error: "Not enough supplies." };
+        S.supplies -= g.price; g.sold = true;
+        if (g.kind === "provision") { STORES.pack.satchel[g.id] = (STORES.pack.satchel[g.id] || 0) + 1; bag(g); }
+        else { STORES.yours.push({ id: g.id, name: g.name, effect: g.effect, tool: g.kind === "tool", on: true }); CHEST.items.forEach(function (i) { if (i.id === g.id) i.owned = true; }); }
+        return stall();
+      case "stores.aside": STORES.goods.forEach(function (x) { x.aside = x.id === a.item && !x.aside; }); return stall();
+      case "stores.shuffle": S.supplies -= STORES.shuffle.price; STORES.shuffle.done = true; STORES.goods.reverse(); return stall();
+      case "stores.use":
+        STORES.pack.satchel[a.item]--; if (!STORES.pack.satchel[a.item]) delete STORES.pack.satchel[a.item];
+        STORES.satchel.items = STORES.satchel.items.filter(function (i) { return STORES.pack.satchel[i.id]; });
+        if (a.item === "candle") STORES.pack.candle = { left: 25, of: 25, pay: 16 };
+        if (a.item === "sledge") STORES.pack.sledge = { units: 0, of: 10, pay: 2 };
+        if (a.item === "tea") STORES.pack.rested = 3;
+        if (a.item === "order") STORES.pack.order = { text: "Fifteen new cards, as slowly as you like.", unit: "new cards", done: 0, need: 15, pay: 18 };
+        return stall();
+      case "stores.toggle": STORES.yours.forEach(function (y) { if (y.id === a.item) y.on = !y.on; }); return stall();
+      case "stores.send": S.supplies -= 8; STORES.road.out = { place: "The woods", days: 1 }; return stall();
+      case "stores.news": STORES.road.news = null; return stall();
+      case "stores.letter": STORES.letter = null; return stall();
+      case "stores.pin": return { pin: a.text };
+      case "stores.kin": return { mixed: a.typed ? [{ word: "公園", reading: "こうえん", meaning: "park" }] : [], family: [{ word: "学校", reading: "がっこう", meaning: "school" }, { word: "学生", reading: "がくせい", meaning: "student" }] };
+      case "stores.almanac": return { days: [31, 44, 12, 60, 25, 38, 19].map(function (n, i) { return { "in": i + 1, studies: n, kanji: (i * 7) % 11 }; }) };
       case "chest.read":
         CHEST.notes.forEach(function (n) { if (n.id === a.id && !n.read) { n.read = true; CHEST.unread--; } });
         return { chest: CHEST };
