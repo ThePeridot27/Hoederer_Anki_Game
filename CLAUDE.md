@@ -7,7 +7,7 @@ This is an Anki add-on game ("A Spared Life"). The plan of record is the **proje
 - Anki's scheduler decides when cards are due. The game only shows Anki's queue and passes back Again or Good. The only other schedule change is the Siege reset, after a backup.
 - Rewards come only from checked answers or from showing up, never from self-grades.
 - The player experiences the story as a player. Plot twists live only in the sealed story bible; never quote sealed material in chat, commit messages or this repo's docs. Never send the player screenshots of story scenes.
-- Story sources are sealed (`story/sealed/*.sealed`: story bible, voice guide, Ink; `addon/content/camp_lines.sealed`; `addon/story/margins.sealed`). Work on them with `python tools/seal.py open`, edit in `.story_work/` (git-ignored), then `python tools/seal.py close` and `python tools/build_story.py`. The old review reports open only with `--all`. No readable file (tests and comments included) may say who leaves the story or when. Read `story_bible.md` and `voice_guide.md` before writing any scene. The build's output never prints story text; keep it that way.
+- Story sources are sealed (`story/sealed/*.sealed`: story bible, voice guide, Ink; `addon/content/camp_lines.sealed`; `addon/story/margins.sealed`). Work on them with `python tools/seal.py open`, edit in `.story_work/` (git-ignored), then `python tools/seal.py close` and `python tools/build_story.py`. The old review reports open only with `--all`. No readable file (tests and comments included) may say who leaves the story or when. Before writing a scene read `digest.md` (two pages: where everyone stands), the chapter's own entry in `story_bible.md`, and `voice_guide.md`. Update the digest when a chapter ships. The build's output never prints story text; keep it that way.
 - Rewriting a scene the player may already have seen: raise its `# rev:` knot tag. The Journal marks it Revised, and replaying it records the new choices.
 - Story quality: every act passes the sealed quality bar and an independent review before it ships (sealed bible, sections 14–16; decisions in `review_log`). Keep reviews cheap: one reviewer at a time, Sonnet for checks, reading only the files it needs. Never fan out several agents in parallel; it once used the player's whole usage limit.
 - Check every new character name against Arknights operator and NPC names before using it.
@@ -21,7 +21,7 @@ This is an Anki add-on game ("A Spared Life"). The plan of record is the **proje
 ```
 python tools/build_story.py             # dialogue linter + Ink compile; must report 0 errors, 0 warnings
 python -m pytest tests -q
-node tests/checker.test.js && node tests/tiers.test.js
+node tests/checker.test.js && node tests/tiers.test.js && node tests/story_paths.test.js   # the last walks every episode down random paths
 bash tests/smoke/run_smoke.sh      # real Anki, headless; must print only PASS lines
 python tools/preview/build_preview.py && python tests/ui/ui_checks.py   # the page at small-laptop size; then screenshot the screens you touched
 python tools/build.py

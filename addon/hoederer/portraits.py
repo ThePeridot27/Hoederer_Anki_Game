@@ -13,7 +13,7 @@ IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 MAX_BYTES = 25 * 1024 * 1024
 
 HOEDERER_SLOTS = ["hoederer", "hoederer_stern", "hoederer_soft", "hoederer_smile", "hoederer_troubled"]
-CAST_SLOTS = ["luke", "ilse", "hugo", "marthe", "pim", "dagmar", "erich", "wenzel", "mirka", "rolf", "benno", "mercer", "halloran"]
+CAST_SLOTS = ["luke", "ilse", "hugo", "marthe", "pim", "dagmar", "erich", "wenzel", "mirka", "rolf", "benno", "mercer", "halloran", "stoke", "jory"]
 RENAMED_SLOTS = {"olga": "dagmar"}  # v0.6: a character renamed; her portrait file follows her
 SLOTS = HOEDERER_SLOTS + CAST_SLOTS
 

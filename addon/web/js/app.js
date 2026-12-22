@@ -4,7 +4,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.14.0"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.15.0"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -1661,6 +1661,8 @@
     { who: "Rolf", role: "Sentry", meet: "rolf", slots: [["rolf", "Portrait"]] },
     { who: "Mercer", role: "Envoy", meet: "mercer", slots: [["mercer", "Portrait"]] },
     { who: "Halloran", role: "Enemy captain", meet: "halloran", slots: [["halloran", "Portrait"]] },
+    { who: "Stoke", role: "Factor of Grauwacke", meet: "stoke", slots: [["stoke", "Portrait"]] },
+    { who: "Jory", role: "Of the Row", meet: "jory", slots: [["jory", "Portrait"]] },
   ];
   var FRAME0 = { zoom: 1, x: 50, y: 15, backdrop: "dark" };
 

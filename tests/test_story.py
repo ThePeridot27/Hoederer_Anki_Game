@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 from anki.collection import Collection  # noqa: E402,F401  (first, avoids a circular import)
 
 from hoederer import portraits  # noqa: E402
-from hoederer.seal import SealError, seal, unseal  # noqa: E402
+from hoederer.seal import SealError, read_sealed, seal, unseal  # noqa: E402
 from hoederer.state import GameState  # noqa: E402
 from hoederer.story import StoryBook, evaluate  # noqa: E402
 
@@ -348,3 +348,22 @@ def test_map_reveals_only_what_played_episodes_showed(state):
         assert set(m["features"]) == allowed
         counts = [int(s["count"]) for s in sorted(book.scenes, key=lambda s: s["order"]) if s["id"] in seen and str(s.get("count", "")).isdigit()]
         assert m["count"] == (counts[-1] if counts else None)
+
+
+def test_every_face_and_place_the_story_uses_exists():
+    """A person met in a scene has a portrait slot, a place in Customize and a figure in the scene player;
+    every background has its rule; every map mark is one the map can draw. Names only, never text."""
+    import re
+    from hoederer.portraits import CAST_SLOTS
+    root = os.path.join(os.path.dirname(__file__), "..", "addon")
+    read = lambda *p: open(os.path.join(root, *p), encoding="utf-8").read()
+    data = json.loads(read_sealed(STORY))
+    text = data["story"] if isinstance(data["story"], str) else json.dumps(data["story"], ensure_ascii=False)
+    app, scene, css, marks = read("web", "js", "app.js"), read("web", "js", "scene.js"), read("web", "css", "game.css"), read("web", "js", "map.js")
+    for who in set(re.findall(r"\^meet: (\w+)", text)):
+        assert 'slot: "%s"' % who in scene, who
+        assert who == "hoederer" or (who in CAST_SLOTS and 'meet: "%s"' % who in app), who
+    for bg in set(re.findall(r"\^bg: (\w+)", text)) - {"black"}:
+        assert "[data-bg=%s]" % bg in css, bg
+    for mark in {m.strip() for s in data["scenes"] for m in str(s.get("map", "")).split(",") if m.strip()} - {"kesselhall", "fort"}:
+        assert "feats." + mark in marks, mark

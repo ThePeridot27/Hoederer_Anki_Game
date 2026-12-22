@@ -42,6 +42,8 @@
     Benno: { slot: "benno", label: "Benno", color: "#8a7f6c" },
     Mercer: { slot: "mercer", label: "Mercer", color: "#8a94ad", horned: false },
     Halloran: { slot: "halloran", label: "Halloran", color: "#7d8596", horned: false },
+    Stoke: { slot: "stoke", label: "Stoke", color: "#a08c5e", horned: false },
+    Jory: { slot: "jory", label: "Jory", color: "#8c8a72", horned: false },
     Luke: { slot: "luke", label: "Luke", player: true, horned: false, color: "#a7a39a" },
     Voice: { voice: true },
   };
@@ -147,7 +149,7 @@
     var el = layer();
     el.setAttribute("data-bg", name);
     el.classList.remove("fx-cold", "fx-dim");
-    if (window.Embers) Embers.setMode(name === "snow" || name === "gate" ? (S.snow ? "snow" : "embers") : "embers");
+    if (window.Embers) Embers.setMode(name === "snow" || name === "gate" || name === "town" || name === "row" ? (S.snow ? "snow" : "embers") : "embers");
   }
   function effect(name) {
     var el = layer(), reduce = S.settings.reduce_motion || S.settings.quick_mode;
@@ -184,7 +186,9 @@
       el.setAttribute("data-bg", "black");
       el.innerHTML =
         '<div class="sc-bg"><div class="sc-glow"></div><svg class="sc-ridge" viewBox="0 0 1600 400" preserveAspectRatio="none"><use href="#bg-ridge"/></svg>' +
-        '<svg class="sc-pines" viewBox="0 0 1600 400" preserveAspectRatio="none"><use href="#bg-pines"/></svg><div class="sc-lamp"></div></div>' +
+        '<svg class="sc-pines" viewBox="0 0 1600 400" preserveAspectRatio="none"><use href="#bg-pines"/></svg>' +
+        '<svg class="sc-town" viewBox="0 0 1600 400" preserveAspectRatio="none"><use href="#bg-town"/></svg>' +
+        '<svg class="sc-row" viewBox="0 0 1600 400" preserveAspectRatio="none"><use href="#bg-row"/></svg><div class="sc-lamp"></div></div>' +
         '<div class="sc-flash"></div>' +
         '<div class="sc-top"><span class="sc-title">' + esc(S.title) + '</span><span class="sc-help">' + kbd("Enter") + "next " + kbd("T") + "translate " + kbd("L") + "log " + kbd("Esc") + "menu</span></div>" +
         '<div class="sc-portrait gone"></div>' +

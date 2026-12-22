@@ -217,6 +217,19 @@
       '<path class="smoke" d="M' + (x + 24) + " " + (y - 8) + ' q-6 -8 2 -14 t-2 -14 t6 -12"/>' +
       '<text class="lbl ' + (named ? "caps" : "it") + ' sm" x="' + (x - 4) + '" y="' + (y + 44) + '">' + (named ? "Grauwacke" : "a mining town") + "</text></g>";
   }
+  // the road the ore goes down, out of the town to the east
+  function oreRoad() {
+    var x = P[1].x + 52, y = P[1].y + 16;
+    return '<g class="mk-ore"><path d="M' + x + " " + y + " q26 16 54 10 t58 12 t50 -2 m-9 -6 l10 6 l-9 7\"/>" +
+      '<text class="lbl it sm" x="' + (x + 58) + '" y="' + (y + 42) + '">the ore road</text></g>';
+  }
+  // a turned-down corner, held by a tin
+  function fold() {
+    return '<g class="mk-fold"><path class="shade" d="M734 566 Q800 500 918 414 L926 430 Q812 512 746 574 z"/>' +
+      '<path class="back" d="M726 556 L910 406 Q838 420 790 450 Q742 490 726 556 z"/>' +
+      '<path class="crease" d="M726 556 L910 406"/><circle class="tin" cx="782" cy="482" r="11"/><circle class="tin" cx="782" cy="482" r="7.5"/>' +
+      '<text class="lbl it sm end" x="694" y="512">folded under</text></g>';
+  }
   function destination() {
     return '<g class="mk-dest"><path d="M884 66 q30 -8 54 -26 m-12 -2 l12 2 l-4 11"/>' +
       '<text class="lbl caps sm" x="900" y="86">Kesselhall</text></g>';
@@ -265,6 +278,8 @@
       var g = legGeom(leg); add(g.a, 70); add(g.b, 100); add(g.c, 50);
     }
     if (feats.white) add({ x: 250, y: 262 }, 70);
+    if (feats.ore_road) add({ x: P[1].x + 200, y: P[1].y + 40 }, 40);
+    if (feats.fold) add({ x: 800, y: 490 }, 100);
     var aspect = IW / IH, w = Math.max(b.x1 - b.x0, 700), h = b.y1 - b.y0;
     if (w / h < aspect) w = h * aspect; else h = w / aspect;
     if (w >= W) { w = W; h = W / aspect; return { x: 0, y: (H - h) / 2, w: w, h: h }; }
@@ -319,7 +334,7 @@
       [0.1, 0.4, 0.7, 1].forEach(function (t) { var q = bez(g.a, g.c, g.b, t); holes += '<circle cx="' + f1(q.x) + '" cy="' + f1(q.y) + '" r="120"/>'; });
       roads += '<path id="mpLeg' + leg + '" class="mp-road' + (info.done ? " done" : " reached") + (selectedLeg === leg ? " selected" : "") + '" d="' + g.d + '"/>' +
         '<path class="mp-road-hit" data-action="map-leg" data-leg="' + leg + '" d="' + g.d + '"/>';
-      if (info.title) labels += '<text class="lbl leg" dy="-15"><textPath href="#mpLeg' + leg + '" startOffset="50%" text-anchor="middle">' + esc(info.title) + "</textPath></text>";
+      if (info.title && !(leg === 2 && feats.town)) labels += '<text class="lbl leg" dy="-15"><textPath href="#mpLeg' + leg + '" startOffset="50%" text-anchor="middle">' + esc(info.title) + "</textPath></text>";
     }
     if (feats.town) holes += '<circle cx="' + P[1].x + '" cy="' + P[1].y + '" r="110"/>';
     var here = { x: FORT.x, y: FORT.y - 44 };
@@ -335,7 +350,7 @@
       '<path class="pole" d="M0 0 v-28"/><circle class="knob" cy="-29" r="1.6"/><path class="flag" d="M0.8 -27 q9 -3 18 0 l-6 5.5 l6 5.5 q-9 -3 -18 0 z"/></g>';
     var marks = (feats.lances ? lances() : "") + (feats.goat_path ? goatPath() : "") + (feats.crossing ? crossing() : "") +
       (feats.ring ? ring() : "") + (feats.white ? white() : "") + (feats.town ? town((legs[2] || {}).reached) : "") +
-      "";
+      (feats.ore_road ? oreRoad() : "") + (feats.fold ? fold() : "");
     // the Siege's track: inked as far as the episodes reached, pencil after
     var l0 = legs[0] || {}, n0 = (l0.nodes || []).length, siege = "", k = 0;
     (l0.nodes || []).forEach(function (n, i) { if (n.status !== "hidden") k = i; });

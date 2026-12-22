@@ -23,7 +23,7 @@ from .story import StoryBook
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.14.0 (the medic's chest, a safer shelf)"
+VERSION = "0.15.0 (Chapter Two: Grauwacke)"
 MIN_SIZE = (820, 520)  # fits a 1366 x 768 laptop at 125% scaling
 GEOMETRY_KEY = "hoederer_camp"
 STAGE_GATES = {  # D45, tuned in M3 (D60): leg opened + Trust, Respect, Bond
