@@ -217,7 +217,7 @@
     // the brass bell from the medic's chest: small, struck once, on the fifth of the old crate sound's key
     bell: { n: 2, dur: 2.4, wet: 0.22, make: function (c, out) {
       var f0 = 1174.7 * rnd(0.998, 1.002);
-      [[1, 1.5, 0.16], [2.01, 0.9, 0.07], [2.98, 0.55, 0.045], [4.2, 0.3, 0.025]].forEach(function (p) { sine(c, out, 0.01, f0 * p[0], null, p[1], p[2]); });
+      [[1, 1.5, 0.38], [2.01, 0.9, 0.16], [2.98, 0.55, 0.1], [4.2, 0.3, 0.05]].forEach(function (p) { sine(c, out, 0.01, f0 * p[0], null, p[1], p[2]); });
       noise(c, out, 0.008, 0.012, "highpass", 5200, null, 0.7, 0.08, 0.001);
     } },
     click: { n: 3, dur: 0.2, wet: 0.05, make: function (c, out) {
@@ -255,8 +255,8 @@
       for (var k = 0.1; k < dur - 0.2; k += rnd(0.04, 0.35)) noise(c, out, k, rnd(0.004, 0.015), "bandpass", rnd(1800, 5200), null, 3, rnd(0.05, 0.2), 0.001);
       if (withKettle) {
         // a kettle at the simmer: small bubbles low down, and the lid ticking now and then
-        for (var b = 0.2; b < dur - 0.3; b += rnd(0.05, 0.16)) sine(c, out, b, rnd(210, 420), rnd(480, 760), rnd(0.02, 0.05), rnd(0.006, 0.02));
-        for (var l = rnd(1, 2.5); l < dur - 0.5; l += rnd(1.6, 4)) for (var n = 0; n < 2 + Math.floor(rnd(0, 3)); n++) noise(c, out, l + n * rnd(0.05, 0.09), 0.014, "bandpass", rnd(2600, 3400), null, 9, rnd(0.03, 0.07), 0.001);
+        for (var b = 0.2; b < dur - 0.3; b += rnd(0.05, 0.16)) sine(c, out, b, rnd(210, 420), rnd(480, 760), rnd(0.02, 0.05), rnd(0.02, 0.06));
+        for (var l = rnd(1, 2.5); l < dur - 0.5; l += rnd(1.6, 4)) for (var n = 0; n < 2 + Math.floor(rnd(0, 3)); n++) noise(c, out, l + n * rnd(0.05, 0.09), 0.014, "bandpass", rnd(2600, 3400), null, 9, rnd(0.12, 0.26), 0.001);
       }
     }
     return c.startRendering();
