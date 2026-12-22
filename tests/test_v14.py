@@ -265,35 +265,16 @@ def test_grades_from_a_held_key_are_found_not_touched(world):  # noqa: F811
 # the chest --------------------------------------------------------------------------
 
 
-def test_one_trade_a_day_for_supplies_and_nothing_else(state):
-    state.data["supplies"] = 200
-    meters = state.meters(5)
-    chest.trade(state, "ribbon", 5)
-    assert state.data["supplies"] == 160
-    for again in ("ribbon", "herbs"):
-        with pytest.raises(ValueError):
-            chest.trade(state, again, 5)
-    chest.trade(state, "herbs", 6)
-    with pytest.raises(ValueError):
-        chest.trade(state, "a horse", 7)
-    state.data["supplies"] = 10
-    with pytest.raises(ValueError):
-        chest.trade(state, "bell", 8)
-    assert state.data["supplies"] == 10 and set(state.data["kit"]) == {"ribbon", "herbs"}
-    assert state.meters(5) == meters
-    assert GameState(state.folder, state.mirror).data["kit"] == {"ribbon": 5, "herbs": 6}
-
-
 def test_pages_open_by_showing_up_whatever_the_grades(state):
     for day in range(1, 8):
         for cid in range(10 if day != 4 else 9):  # day 4 falls short of a crate
             ans(state, day, day * 100 + cid + 1, rating="again" if day % 2 else "good")
-    p = chest.payload(state, 7, MARGINS)
+    p = chest.payload(state, MARGINS)
     assert state.shelf_days() == 6 and len(p["notes"]) == 2 and p["unread"] == 2 and p["next_in"] == 3
     chest.mark_read(state, p["notes"][0]["id"], MARGINS)
     with pytest.raises(ValueError):
         chest.mark_read(state, MARGINS[5]["id"], MARGINS)
-    assert chest.payload(state, 30, MARGINS)["unread"] == 1  # three weeks away took nothing
+    assert chest.payload(state, MARGINS)["unread"] == 1  # three weeks away took nothing
 
 
 def test_shelf_days_count_from_before_the_chest(state):

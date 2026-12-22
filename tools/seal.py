@@ -26,6 +26,7 @@ ARCHIVE = {"review_reports.md"}  # decided long ago; review_log.md keeps the dec
 SHIPPED = {
     "camp_lines.json": os.path.join(ROOT, "addon", "content", "camp_lines.sealed"),
     "margins.json": os.path.join(ROOT, "addon", "story", "margins.sealed"),
+    "road.json": os.path.join(ROOT, "addon", "story", "road.sealed"),
 }
 
 

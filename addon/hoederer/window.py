@@ -14,7 +14,7 @@ from aqt.qt import QColor, QDialog, QFileDialog, Qt, QTimer, QVBoxLayout
 from aqt.utils import restoreGeom, saveGeom, tooltip
 from aqt.webview import AnkiWebView
 
-from . import chest, portraits
+from . import chest, effects, portraits, stores
 from .engine import Engine, GameError
 from .lines import Lines, part_of_day
 from .state import GameState, SaveError
@@ -65,6 +65,7 @@ class GameWindow(QDialog):
                            os.path.join(ADDON_ROOT, "content", "camp_lines.sealed"))
         self.story = StoryBook(os.path.join(ADDON_ROOT, "story", "story.sealed"), self.state)
         self.margins = chest.load_margins(os.path.join(ADDON_ROOT, "story", "margins.sealed"))
+        self.road = stores.load_road(os.path.join(ADDON_ROOT, "story", "road.sealed"))
         self._hasty_ids: list[int] | None = None
         self._last_dir = os.path.expanduser("~")
         self._studies_session = 0  # cards answered in the current studies session
@@ -363,7 +364,8 @@ class GameWindow(QDialog):
             "past_siege": self.story.seen("a1_breakout"),
             "study_today": self.state.study_today(today),
             "first": self.state.data.get("last_track") or "language",  # the deck studied last comes first
-            "chest": chest.payload(self.state, today, self.margins),
+            "stores": self._stores(),
+            "chest": chest.payload(self.state, self.margins),
             "hasty": self._hasty(),
         }
 
@@ -385,23 +387,67 @@ class GameWindow(QDialog):
             aqt.dialogs.open("Browser", self.mw, search=("cid:" + ",".join(str(i) for i in ids),))
         return {"ok": True}
 
-    # commands: the medic's chest ---------------------------------------------------
+    # commands: Dagmar's stall and the medic's chest (D76, D86) ------------------------
 
-    def cmd_chest_trade(self, item: str) -> dict[str, Any]:
-        """One thing a day from Dagmar's stores, for supplies. Never for Trust, Respect, Bond or story (D76)."""
-        today = self.engine.today()
+    def _stores(self) -> dict[str, Any]:
+        return stores.payload(self.state, self.engine.today(), self.road, self.story.seen("a1_breakout"))
+
+    def _stores_do(self, act: Any, *args: Any) -> dict[str, Any]:
+        """One thing at the stall, for supplies. Never for Trust, Respect, Bond, story or a grade."""
         try:
-            chest.trade(self.state, str(item), today)
+            act(self.state, *args)
         except ValueError as err:
             raise GameError(str(err)) from err
-        return {"chest": chest.payload(self.state, today, self.margins), "supplies": self.state.data["supplies"]}
+        return {"stores": self._stores(), "chest": chest.payload(self.state, self.margins), "supplies": self.state.data["supplies"]}
+
+    def cmd_stores_buy(self, item: str) -> dict[str, Any]:
+        return self._stores_do(stores.buy, str(item), self.engine.today())
+
+    def cmd_stores_aside(self, item: str) -> dict[str, Any]:
+        return self._stores_do(stores.set_aside, str(item), self.engine.today())
+
+    def cmd_stores_shuffle(self) -> dict[str, Any]:
+        return self._stores_do(stores.shuffle, self.engine.today())
+
+    def cmd_stores_use(self, item: str, text: str = "") -> dict[str, Any]:
+        return self._stores_do(stores.use, str(item), self.engine.today(), text)
+
+    def cmd_stores_toggle(self, item: str) -> dict[str, Any]:
+        return self._stores_do(stores.toggle, str(item))
+
+    def cmd_stores_send(self, road: str, things: list[str]) -> dict[str, Any]:
+        return self._stores_do(stores.send, str(road), things, self.engine.today(), self.road, self.story.seen("a1_breakout"))
+
+    def cmd_stores_news(self) -> dict[str, Any]:
+        return self._stores_do(stores.news_read)
+
+    def cmd_stores_letter(self) -> dict[str, Any]:
+        return self._stores_do(stores.letter_read)
+
+    def cmd_stores_pin(self, cid: int, text: str) -> dict[str, Any]:
+        try:
+            return {"pin": stores.pin(self.state, int(cid), text)}
+        except ValueError as err:
+            raise GameError(str(err)) from err
+
+    def cmd_stores_kin(self, cid: int, typed: str = "") -> dict[str, Any]:
+        """The interpreter's index: only looked at, nothing is written."""
+        return self.engine.kin(int(cid), str(typed or "")) if effects.has(self.state.data, "index") else {"mixed": [], "family": []}
+
+    def cmd_stores_almanac(self) -> dict[str, Any]:
+        return {"days": self.engine.coming_back(7) if effects.has(self.state.data, "almanac") else []}
+
+    def _with_pin(self, res: dict[str, Any]) -> dict[str, Any]:
+        if res.get("card"):
+            res["card"]["pin"] = stores.pin_of(self.state, res["card"]["cid"])
+        return res
 
     def cmd_chest_read(self, id: str) -> dict[str, Any]:  # noqa: A002
         try:
             chest.mark_read(self.state, str(id), self.margins)
         except ValueError as err:
             raise GameError(str(err)) from err
-        return {"chest": chest.payload(self.state, self.engine.today(), self.margins)}
+        return {"chest": chest.payload(self.state, self.margins)}
 
     def cmd_settings_set(self, key: str, value: Any) -> dict[str, Any]:
         if key == "deck" and value and value not in self.engine.deck_names():
@@ -546,7 +592,7 @@ class GameWindow(QDialog):
         return {"status": status}
 
     def cmd_siege_next(self) -> dict[str, Any]:
-        res = self.engine.siege_next()
+        res = self._with_pin(self.engine.siege_next())
         if res["done"]:
             day = self.state.day(self.engine.today())
             res["watch_bonus"] = self.state.complete_watch(self.engine.today())
@@ -579,7 +625,7 @@ class GameWindow(QDialog):
     # commands: contract ----------------------------------------------------------
 
     def cmd_contract_next(self) -> dict[str, Any]:
-        res = self.engine.contract_next()
+        res = self._with_pin(self.engine.contract_next())
         if res["done"]:
             day = self.state.day(self.engine.today())
             res["watch_bonus"] = self.state.complete_watch(self.engine.today())
@@ -639,7 +685,7 @@ class GameWindow(QDialog):
         return {"studies": self._studies_info(), "count": count}
 
     def cmd_studies_next(self) -> dict[str, Any]:
-        res = self.engine.studies_next()
+        res = self._with_pin(self.engine.studies_next())
         today = self.engine.today()
         if res["done"]:
             bonus = 0
@@ -669,6 +715,7 @@ class GameWindow(QDialog):
         delta = self._record(meta, rating=rating, track="studies", cid=int(cid), info=info)
         self._studies_session += 1
         result["paid"] = delta["supplies"]
+        result.update(self._extras(delta))
         result["crate"] = bool(delta["studies_crates"])
         result["goal"] = bool(delta["studies_goal"])
         result["today"] = self.state.studies_today(self.engine.today())
@@ -681,7 +728,7 @@ class GameWindow(QDialog):
             self.state.set_studies_layout(note_type, field, role)
         except ValueError as err:
             raise GameError(str(err)) from err
-        return {"card": self.engine.refresh_current()}
+        return self._with_pin({"card": self.engine.refresh_current()})
 
     def cmd_fell_back(self) -> dict[str, Any]:
         # nothing is lost by stopping: studies pay by the crate, and today's count is saved
@@ -693,7 +740,11 @@ class GameWindow(QDialog):
         return res
 
     def _pay_info(self, delta: dict) -> dict[str, Any]:
-        return {"paid": delta["supplies"], "bundle": bool(delta.get("bundles")), "lang_today": self.state.lang_today(self.engine.today())}
+        return {"paid": delta["supplies"], "bundle": bool(delta.get("bundles")), "lang_today": self.state.lang_today(self.engine.today()), **self._extras(delta)}
+
+    def _extras(self, delta: dict) -> dict[str, Any]:
+        """What the stall's things added to this answer, and what is still at work."""
+        return {"extras": delta.get("extras", []), "pack": effects.pack(self.state.data, self.engine.today())}
 
     def _record(self, meta: dict, rating: str, siege_outcome: str | None = None, track: str = "language",
                 cid: int = 0, info: dict | None = None) -> dict:
@@ -713,6 +764,7 @@ class GameWindow(QDialog):
             kind=info.get("kind", "review"),
             leech=bool(info.get("leech")),
             intro=bool(meta.get("dossier")) and info.get("kind") == "new",
+            shield=bool(meta.get("shield")),
         )
         reading = (meta.get("accept_reading") or "").strip()
         if meta.get("override") and reading and meta.get("nid"):
@@ -727,7 +779,8 @@ class GameWindow(QDialog):
         self.state.undo_last_answer()
         if last and last.get("studies_answered"):
             self._studies_session = max(0, self._studies_session - 1)
-        return {"undone": name, "refund": last["supplies"] if last else 0, "today": self.state.studies_today(self.engine.today())}
+        return {"undone": name, "refund": last["supplies"] if last else 0, "today": self.state.studies_today(self.engine.today()),
+                "pack": effects.pack(self.state.data, self.engine.today())}
 
     def cmd_card_bury(self, cid: int) -> dict[str, Any]:
         self.engine.bury(int(cid))
@@ -746,7 +799,7 @@ class GameWindow(QDialog):
         return {"ok": True}
 
     def cmd_card_refresh(self) -> dict[str, Any]:
-        return {"card": self.engine.refresh_current()}
+        return self._with_pin({"card": self.engine.refresh_current()})
 
     def cmd_open_portraits(self) -> dict[str, Any]:
         from aqt.utils import openFolder

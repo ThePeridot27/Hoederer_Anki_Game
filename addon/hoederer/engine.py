@@ -54,6 +54,7 @@ class Engine:
         self._current: dict[str, Any] | None = None
         self._last_undo_step: int | None = None
         self._field_stats: dict[tuple[int, int], tuple[float, int]] = {}
+        self._words: tuple[Any, list[dict[str, Any]]] | None = None
 
     # deck ------------------------------------------------------------------
 
@@ -239,6 +240,66 @@ class Engine:
                 if word in wanted:
                     known.add(word)
         return sorted(known)
+
+    # the stall's two reading aids (D86): looked at, never written ------------------
+
+    def _word_index(self) -> list[dict[str, Any]]:
+        """Every word of the language deck once: {nid, word, readings, meaning, days}. Read once a day."""
+        key = (self.deck_name(), self.today())
+        if self._words and self._words[0] == key:
+            return self._words[1]
+        ids = self.col.find_cards(f"{self.deck_search()} -is:suspended")
+        rows = self.col.db.all(
+            f"select n.id, n.mid, n.flds, max(case when c.type = 2 then c.ivl else 0 end) from cards c join notes n on c.nid = n.id where c.id in {ids2str(ids)} group by n.id"
+        ) if ids else []
+        where: dict[int, tuple[int | None, ...]] = {}
+        out = []
+        for nid, mid, flds, days in rows:
+            if mid not in where:
+                nt = self.col.models.get(mid)
+                names = [f["name"] for f in nt["flds"]] if nt else []
+                _, mapping = fieldmap.detect(names)
+                mapping.update({r: f for r, f in self.state.settings.get("field_overrides", {}).get(nt["name"] if nt else "", {}).items() if f in names})
+                where[mid] = tuple(names.index(mapping[r]) if mapping.get(r) in names else None for r in ("word", "reading", "meaning"))
+            parts = flds.split("\x1f")
+            word, reading, meaning = (parts[i] if i is not None and i < len(parts) else "" for i in where[mid])
+            if text.plain(word):
+                out.append({"nid": nid, "word": text.plain(word), "readings": text.split_readings(reading), "meaning": text.plain(meaning), "days": int(days or 0)})
+        self._words = (key, out)
+        return out
+
+    def kin(self, cid: int, typed: str) -> dict[str, Any]:
+        """For a lost word: the words of this deck read the way the player typed it, and words they know that share a kanji."""
+        nid = self.col.db.scalar("select nid from cards where id = ?", cid)
+        words = self._word_index()
+        this = next((w for w in words if w["nid"] == nid), None)
+        if this is None:
+            return {"mixed": [], "family": []}
+        said = text.normalize_reading(typed)
+        mixed = [w for w in words if said and w["nid"] != nid and w["word"] != this["word"] and any(text.normalize_reading(r) == said for r in w["readings"])]
+        mixed.sort(key=lambda w: (-min(1, w["days"]), -sum(ch in this["word"] for ch in w["word"]), len(w["word"])))
+        kanji = [ch for ch in this["word"] if "\u4e00" <= ch <= "\u9fff"]
+        family = [w for w in words if w["days"] >= 1 and w["word"] != this["word"] and w not in mixed[:2] and any(ch in w["word"] for ch in kanji)]
+        family.sort(key=lambda w: (-sum(ch in w["word"] for ch in kanji), -w["days"]))
+        show = lambda w: {"word": w["word"], "reading": (w["readings"] or [""])[0], "meaning": w["meaning"][:60]}  # noqa: E731
+        return {"mixed": [show(w) for w in mixed[:2]], "family": [show(w) for w in family[:3]]}
+
+    def coming_back(self, days: int = 7) -> list[dict[str, int]]:
+        """How many cards are due on each of the next days, from tomorrow, for both decks. Cards studied in a filtered deck
+        count for the day they had before."""
+        today = self.today()
+        out = [{"in": d, "kanji": 0, "studies": 0} for d in range(1, days + 1)]
+        for key, name in (("studies", self.studies_deck_name()), ("kanji", self.deck_name())):
+            did = self.col.decks.id_for_name(name) if name else None
+            if not did:
+                continue
+            ids = ids2str(self.col.decks.deck_and_child_ids(did))
+            for due, n in self.col.db.all(
+                f"select case when odid and odue then odue else due end d, count() from cards where (did in {ids} or odid in {ids}) and type in (2, 3) and queue != -1 group by d"
+            ):
+                if 1 <= due - today <= days:
+                    out[due - today - 1][key] += n
+        return out
 
     # the campaign pool (chapter gates) -------------------------------------------
 

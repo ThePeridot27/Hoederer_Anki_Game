@@ -2,9 +2,8 @@
 
 Two halves, and they never mix:
 
-- What is traded for. Dagmar parts with one thing a day for supplies. Each one is a lasting
-  comfort that is seen or heard at the shelf. None of them buys Trust, Respect, Bond, story,
-  speed or a better grade, nothing touches Anki, and nothing is ever lost again.
+- What is bought: the comforts, lasting things that are seen or heard at the shelf. They lie on Dagmar's
+  stall among the rest of her goods (stores.py, D86). Nothing bought is ever lost again.
 - What comes from showing up. Ilse argues with her textbook in its margins. Every MARGIN_DAYS
   days with at least a crate's worth of shelf cards, she leaves one more page open. Grades and
   amounts don't matter, and missed days take nothing away.
@@ -58,27 +57,19 @@ def _open_notes(state: GameState, margins: list[dict[str, str]]) -> int:
     return min(len(margins), state.shelf_days() // MARGIN_DAYS)
 
 
-def payload(state: GameState, today: int, margins: list[dict[str, str]]) -> dict[str, Any]:
-    kit, supplies = state.data["kit"], int(state.data["supplies"])
+def payload(state: GameState, margins: list[dict[str, str]]) -> dict[str, Any]:
+    kit = state.data["kit"]
     read = set(state.data["margins_read"])
     days, opened = state.shelf_days(), _open_notes(state, margins)
     notes = [dict(m, read=m["id"] in read) for m in margins[:opened]]
     return {
-        "items": [dict(i, owned=i["id"] in kit, afford=i["price"] <= supplies) for i in ITEMS],
-        "traded_today": state.data.get("last_trade_day") == today,
+        "items": [dict(i, owned=i["id"] in kit) for i in ITEMS],
         "notes": notes,
         "unread": sum(1 for n in notes if not n["read"]),
         "total": len(margins),
         "days": days,
         "next_in": MARGIN_DAYS - days % MARGIN_DAYS if opened < len(margins) else 0,
     }
-
-
-def trade(state: GameState, item_id: str, today: int) -> None:
-    item = next((i for i in ITEMS if i["id"] == item_id), None)
-    if item is None:
-        raise ValueError("Dagmar doesn't have that.")
-    state.buy(item["id"], item["price"], today)
 
 
 def mark_read(state: GameState, note_id: str, margins: list[dict[str, str]]) -> None:

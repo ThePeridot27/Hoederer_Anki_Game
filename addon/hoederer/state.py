@@ -18,6 +18,8 @@ import shutil
 import time
 from typing import Any
 
+from . import effects
+
 SCHEMA_VERSION = 1
 BACKUPS_KEPT = 10
 IMPORT_BACKUPS_KEPT = 5  # copies made before an import, kept apart from the daily ones
@@ -120,8 +122,23 @@ DEFAULT_STATE: dict[str, Any] = {
     "lines_recent": {},  # line key -> recently used indexes
     "last_track": None,  # the deck studied last: "language" or "studies" (it comes first at camp)
     "faced": {},  # frayed shelf cards: card id (str) -> days it was answered on, up to FACED_DAYS
-    "kit": {},  # things traded for the medic's chest: id -> day (chest.py)
-    "last_trade_day": None,  # Dagmar trades once a day
+    "kit": {},  # lasting things bought from Dagmar: id -> day (stores.py)
+    "stores": {  # Dagmar's stall, the satchel and the pair on the road (D86)
+        "stall": None,  # {"day", "offers": [{"id", "price", "full", "sold"}], "shuffled"}
+        "aside": None,  # the one lasting thing she keeps back for the player
+        "satchel": {},  # provisions carried: id -> how many
+        "candle_ms": None,  # what is left of the lit candle, in answered time
+        "rested": False,  # tea by the fire: the next crate or bundle pays more
+        "order": None,  # the opened order: {"kind", "day", "base"}
+        "orders_done": 0,
+        "road": None,  # the pair that is out: {"road", "pack", "sign", "day", "back"}
+        "news": None,  # what they came back with, until it is read
+        "trips": 0,
+        "finds": {},  # found things: id -> day
+        "letter": None,  # a line the player wrote to themselves: {"text", "day"}
+        "pins": {},  # the player's own notes: card id (str) -> text
+        "off": [],  # lasting things put away for now
+    },
     "margins_read": [],  # ids of Ilse's margin notes the player has opened
     "hasty_seen": False,  # the one-time check for grades from a held key (D73)
 }
@@ -160,6 +177,7 @@ EMPTY_DAY: dict[str, Any] = {
     "watch_done": False,  # today's watch or Siege share finished (Trust, Clarity)
     "watch_bonus": 0,  # the watch bonus paid today
     "beaten_cards": [],  # frayed cards that earned Respect today
+    "st": {},  # what the stall's things did today (effects.py)
 }
 
 
@@ -504,6 +522,8 @@ class GameState:
         kind: str = "review",
         leech: bool = False,
         intro: bool = False,
+        shield: bool = False,
+        now: float | None = None,
     ) -> dict:
         """Write one answer into the ledger; returns the delta so it can be undone.
 
@@ -516,10 +536,13 @@ class GameState:
         Respect: a frayed card answered right in a typed check. A self-grade never earns it (D74); on the
         shelf, meeting the same frayed card on FACED_DAYS different days does, whatever the grade.
         intro: a new word being introduced (the dossier), which is neither held nor lost.
+        shield: the round shield took this lost reading for the streak; it leaves the satchel.
         """
         day = self.day(day_number)
         if not day["tracked"]:
             self._seed_tracks(day)
+        effects.before_answer(day, day_number, self.data.get("last_day_played"))
+        before = effects.snapshot(self.data, day)
         totals = self.data["totals"]
         studies = track == "studies"
         first = not cid or cid not in day["paid_cards"]
@@ -604,6 +627,12 @@ class GameState:
             self.data["prev_day_played"] = self.data.get("last_day_played")
         self.data["last_day_played"] = day_number
         self.data["last_track"] = track
+        extras = effects.after_answer(self.data, day, day_number, time.time() if now is None else now, first=first, unit=unit,
+                                      paid=paid, leech=bool(leech), time_ms=delta["time_ms"], shield=shield)
+        more = sum(e["n"] for e in extras)
+        delta.update(extras=extras, before=before, supplies=delta["supplies"] + more)
+        day["supplies_earned"] += more
+        self.data["supplies"] += more
         self._undo_stack.append(delta)
         del self._undo_stack[:-50]
         self.save()
@@ -653,6 +682,7 @@ class GameState:
             self.data["siege"]["kept"] = max(0, self.data["siege"]["kept"] - 1)
         if delta["siege_lost"]:
             self.data["siege"]["lost"] = max(0, self.data["siege"]["lost"] - 1)
+        effects.restore(self.data, day, delta.get("before"))
         self.save()
 
     def complete_studies_goal(self, day_number: int) -> int:
@@ -701,18 +731,6 @@ class GameState:
         """Days with at least a crate's worth of shelf cards. Showing up is what counts, not the grades."""
         return sum(1 for d in self.data["days"].values()
                    if max(d.get("studies_cards", 0), 0 if d.get("tracked") else d.get("studies_answered", 0)) >= SHELF_DAY_CARDS)
-
-    def buy(self, item: str, price: int, day_number: int) -> None:
-        if item in self.data["kit"]:
-            raise ValueError("You already have that.")
-        if self.data.get("last_trade_day") == day_number:
-            raise ValueError("Dagmar trades once a day. Come back tomorrow.")
-        if price > self.data["supplies"]:
-            raise ValueError("Not enough supplies.")
-        self.data["supplies"] -= price
-        self.data["kit"][item] = day_number
-        self.data["last_trade_day"] = day_number
-        self.save()
 
     def studies_today(self, day_number: int) -> dict:
         day = self.day(day_number)
