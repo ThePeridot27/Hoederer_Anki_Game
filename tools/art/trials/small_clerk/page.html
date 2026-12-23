@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Clerk: one cut per answer</title>
+<style>
+:root{--bg:#141010;--panel:#1d1716;--line:rgba(236,222,200,.13);--ink:#ede3d2;--dim:#a3978a;--ember:#e5642e}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:radial-gradient(60% 55% at 50% 60%,#211917,var(--bg) 75%);color:var(--ink);font:17px/1.4 system-ui,"Segoe UI",sans-serif;display:grid;place-items:center;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+main{position:relative;width:min(94vw,900px)}
+#stage{position:relative;z-index:2;height:300px;pointer-events:none}
+#fig{position:absolute;left:50%;bottom:0;display:block}
+#glow{position:absolute;left:50%;bottom:-10px;width:240px;height:30px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(229,140,80,.34),transparent)}
+.card{position:relative;margin:0 auto;width:min(100%,560px);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 24px 18px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.4)}
+#word{font-family:"Noto Sans JP","Yu Gothic UI","Hiragino Sans","Noto Sans CJK JP",sans-serif;font-size:58px;line-height:1.2;font-weight:500}
+#ans{min-height:56px;margin-top:6px}#ans b{display:block;font-weight:500;font-size:21px}#ans span{color:var(--dim)}
+.row{display:flex;gap:10px;justify-content:center;margin-top:12px}
+button{font:inherit;color:var(--ink);background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:9px;padding:10px 20px;min-width:128px;cursor:pointer}
+button:hover{border-color:rgba(236,222,200,.35)}button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+button.main{border-color:rgba(229,100,46,.6)}kbd{font:inherit;font-size:13px;color:var(--dim);margin-left:8px}
+</style></head><body><main>
+<div id="stage"><div id="glow"></div><canvas id="fig"></canvas></div>
+<div class="card" id="card"><div id="word" lang="ja"></div><div id="ans"><b lang="ja"></b><span></span></div>
+<div class="row"><button id="again">Again<kbd>1</kbd></button><button id="go" class="main">Reveal<kbd>Space</kbd></button></div></div>
+</main>
+<script>
+const M = /*META*/, SHEET = "/*SHEET*/", HITS = /*HITS*/;
+const WORDS = [['水','みず','water'],['山','やま','mountain'],['手紙','てがみ','letter'],['夜','よる','night'],['道','みち','road'],['雪','ゆき','snow'],['声','こえ','voice'],['森','もり','forest'],['朝','あさ','morning'],['橋','はし','bridge'],['友達','ともだち','friend'],['風','かぜ','wind'],['歩く','あるく','to walk'],['読む','よむ','to read'],['静か','しずか','quiet']];
+const $ = s => document.querySelector(s), cv = $('#fig'), cx = cv.getContext('2d'), img = new Image();
+const HEIGHT = 285, FILM = location.hash === '#film';             // height of the figure's box on the page
+let scale, now = 0, mode = 'idle', t0 = 0, queued = false, wi = 0, open = false, ac, bufs = [], last = -1;
+const log = []; window.log = log;
+function size() { const k = HEIGHT / M.h, d = FILM ? 1.5 : (devicePixelRatio || 1); cv.width = Math.round(M.w * k * d); cv.height = Math.round(M.h * k * d); cv.style.width = M.w * k + 'px'; cv.style.height = HEIGHT + 'px'; cv.style.marginLeft = -M.mid * k + 'px'; cv.style.bottom = -(M.h - M.foot) * k + 3 + 'px'; scale = k * d; last = -1; }
+function frame(i) { if (i === last) return; last = i; cx.clearRect(0, 0, cv.width, cv.height); cx.imageSmoothingQuality = 'high'; const [x, y, w, h, ox, oy] = M.at[i]; cx.drawImage(img, x, y, w, h, ox * scale, oy * scale, w * scale, h * scale); }
+const cutFrame = f => { let k = 0; while (k < M.cut.length - 1 && M.cut[k + 1] <= f) k++; return k; };
+// Two stances. Each answer cuts from the one he is in to the other, and he keeps the beat where he lands.
+let stance = 0;
+function draw() {
+  let f = (now - t0) * .06;                                       // 60 pictures a second
+  if (mode !== 'idle' && queued && f >= 7) { queued = false; begin(); f = 0; }
+  if (mode !== 'idle' && f >= 36) { mode = 'idle'; t0 += 600; f = (now - t0) * .06; }
+  if (mode === 'idle') { const n = Math.floor(f / 72), i = Math.floor(f % 72 / 2); frame(n % 3 === 1 && i >= 10 && i <= 13 ? M.blink[stance] + i - 10 : M.idle[stance] + i); }
+  else frame(M[mode] + cutFrame(f));
+}
+function begin() { mode = stance ? 'B' : 'A'; stance = 1 - stance; t0 = now; ring(); }
+function cut() { if (mode !== 'idle' && (now - t0) * .06 < 7) queued = true; else begin(); }      // a right answer
+let lastHit = -1;
+function ring() { let i; do i = Math.floor(Math.random() * HITS.length); while (i === lastHit); if (FILM) i = (lastHit + 1) % HITS.length; lastHit = i; log.push([now, i]); if (!ac || !bufs[i]) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = bufs[i]; g.gain.value = .55; s.connect(g).connect(ac.destination); s.start(); }
+async function wake() { if (ac) { if (ac.state === 'suspended') ac.resume(); return; } ac = new (window.AudioContext || webkitAudioContext)(); HITS.forEach(async (h, i) => { const b = Uint8Array.from(atob(h), c => c.charCodeAt(0)); bufs[i] = await ac.decodeAudioData(b.buffer); }); }
+function show() { const w = WORDS[wi % WORDS.length]; $('#word').textContent = w[0]; $('#ans b').textContent = open ? w[1] : ''; $('#ans span').textContent = open ? w[2] : ''; $('#go').firstChild.textContent = open ? 'Good' : 'Reveal'; $('#again').style.display = open ? '' : 'none'; }
+function press(good = true) { wake(); if (!open) { open = true; show(); return; } if (good) cut(); open = false; wi++; show(); }
+window.press = press;
+addEventListener('keydown', e => { if (e.repeat) return; if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); press(); } if (e.key === '1' && open) press(false); });
+$('#go').onclick = e => { e.stopPropagation(); press(); e.currentTarget.blur(); }; $('#again').onclick = e => { e.stopPropagation(); press(false); e.currentTarget.blur(); };
+$('#card').onclick = () => press();
+img.onload = () => { size(); show(); draw(); if (FILM) { window.tick = ms => { now += ms; draw(); }; window.ready = 1; return; } addEventListener('resize', () => { size(); draw(); }); (function go(n) { now = n; draw(); requestAnimationFrame(go); })(performance.now()); };
+img.src = SHEET;
+</script></body></html>
