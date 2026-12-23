@@ -97,10 +97,10 @@ def render(sc, size, view, ss=3, light=(-.45, -.62, .64), line=(2.0, 1.2), pitch
         A, B = (slice(None, -1), slice(1, None)) if ax == 0 else (slice(None), slice(None)), None
         s1 = (slice(None, -1), slice(None)) if ax == 0 else (slice(None), slice(None, -1)); s2 = (slice(1, None), slice(None)) if ax == 0 else (slice(None), slice(1, None))
         e_out = al[s1] != al[s2]; dz = np.abs(Z[s1] - Z[s2]); same = G[s1] == G[s2]
-        e_in = al[s1] & al[s2] & (~same & (G[s1] != g[-1])); e_sm = al[s1] & al[s2] & same & (dz > np.where(H_[s1], .022, np.where(T_[s1], .09, .055)))
+        e_in = al[s1] & al[s2] & (~same & (G[s1] != g[-1])); e_sm = al[s1] & al[s2] & same & (dz > np.where(H_[s1], getattr(sc, 'hair_dz', .022), np.where(T_[s1], .09, .055)))
         out_[s1] |= e_out; inn[s1] |= e_in; own[s1] |= e_sm
     nc, lab, st, _ = cv2.connectedComponentsWithStats(own, connectivity=8)      # crumbs of line are dropped, strokes stay
-    if nc > 1: inn |= ((st[:, cv2.CC_STAT_AREA] >= .055 * k)[lab] & (own > 0)).astype(np.uint8)
+    if nc > 1: inn |= ((st[:, cv2.CC_STAT_AREA] >= getattr(sc, 'crumb', .055) * k)[lab] & (own > 0)).astype(np.uint8)
     ker = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
     ro, ri = max(1, round(line[0] * ss / 2)), max(1, round(line[1] * ss / 2))
     lo, li = cv2.dilate(out_, ker(ro)) > 0, cv2.dilate(inn, ker(ri)) > 0
