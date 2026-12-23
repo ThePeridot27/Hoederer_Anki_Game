@@ -4,7 +4,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.18.0"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.18.1"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }

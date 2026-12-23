@@ -23,7 +23,7 @@ from .story import StoryBook
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.18.0 (Dagmar's stall)"
+VERSION = "0.18.1 (Dagmar's stall)"
 MIN_SIZE = (820, 520)  # fits a 1366 x 768 laptop at 125% scaling
 DESIGN = (1280, 720)  # the window size the page is laid out for; everything scales from it (D81)
 GEOMETRY_KEY = "hoederer_camp"

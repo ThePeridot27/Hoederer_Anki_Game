@@ -12,6 +12,7 @@ from __future__ import annotations
 import functools
 import http.server
 import os
+import random
 import sys
 import threading
 import time
@@ -243,6 +244,56 @@ def main() -> int:
         pg.wait_for_timeout(200)
         check("interface size is saved", st(pg, "G.settings.ui_zoom") in ("110", 110))
 
+        # the way out from a sharp picture is glided on a copy, which needs nothing drawn (D88)
+        wheel = """async (a) => { const el = document.querySelector('#screen'); for (let i = 0; i < a[1]; i++) { el.dispatchEvent(new WheelEvent('wheel', { deltaY: a[0], ctrlKey: true, clientX: 640, clientY: 330, bubbles: true, cancelable: true })); await new Promise(r => setTimeout(r, 16)); } }"""
+        pg = page("state=siege&first=studies&chest=full", 1280, 720)
+        press(pg, "1", wait=400)
+        pg.keyboard.insert_text("がっ")
+        whole = "(function () { var r = document.querySelector('#app').getBoundingClientRect(); return [r.left, r.top, r.width === innerWidth, getComputedStyle(document.querySelector('#app')).willChange].join(); })()"
+        pg.evaluate(wheel, [-4, 24])
+        pg.wait_for_function("Stage.understudy().ready", timeout=5000)
+        check("a copy waits while the picture is sharp", pg.evaluate("document.querySelectorAll('#app').length") == 1 and not pg.evaluate("Stage.understudy().acting"))
+        pg.evaluate(wheel, [4, 6])
+        check("the way out is glided on the copy", pg.evaluate("Stage.understudy().acting"))
+        pg.mouse.click(640, 660)
+        pg.evaluate(wheel, [4, 24])
+        pg.wait_for_function("Stage.resting()")
+        s2 = pg.evaluate("Stage.understudy()")
+        check("then the page itself is back, whole, with what was typed", pg.evaluate(whole) == "0,0,true,auto" and not s2["ready"] and not s2["acting"] and pg.evaluate("[].some.call(document.querySelectorAll('input'), function (i) { return i.value === 'がっ'; })") and st(pg, "G.phase") == "prompt", (pg.evaluate(whole), s2, st(pg, "G.phase")))
+        rnd = random.Random(4)
+        for _ in range(40):  # in, out and across in any order, stopping anywhere
+            pg.evaluate(wheel, [rnd.choice([-6, 6, -3, 3]), rnd.randint(1, 9)])
+            if rnd.random() < 0.3:
+                pg.wait_for_timeout(rnd.choice([80, 320, 700]))
+            if rnd.random() < 0.3:
+                pg.mouse.wheel(rnd.randint(-200, 200), rnd.randint(-200, 200))
+        press(pg, "Control+0", wait=100)
+        pg.wait_for_function("Stage.resting()")
+        check("any mix of in and out ends whole", pg.evaluate(whole) == "0,0,true,auto", pg.evaluate(whole))
+        pg.close()
+        tight = p.chromium.launch(args=["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-gpu-rasterization", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader", "--force-gpu-mem-available-mb=64"])
+        pg = tight.new_context(viewport={"width": 1280, "height": 720}, device_scale_factor=1.5).new_page()
+        pg.goto(base + "?map=early&state=siege&first=studies&chest=full")
+        pg.wait_for_timeout(900)
+        pg.evaluate("Game._state.storySnooze = true")
+        pg.add_style_tag(content="body, html { background: #000 !important; } #app { background: repeating-linear-gradient(45deg, #fff, #dde 3px) !important; } .vignette, .veil, .t-back { opacity: .25 !important; }")
+        pg.evaluate(wheel, [-4, 28])
+        pg.wait_for_timeout(1500)
+        shots, cdp = [], pg.context.new_cdp_session(pg)
+
+        def on_shot(e):
+            shots.append(e["data"])
+            cdp.send("Page.screencastFrameAck", {"sessionId": e["sessionId"]})
+        cdp.on("Page.screencastFrame", on_shot)
+        cdp.send("Page.startScreencast", {"format": "png", "maxWidth": 160, "maxHeight": 90, "everyNthFrame": 1})
+        pg.wait_for_timeout(100)
+        pg.evaluate(wheel, [4, 28])
+        pg.wait_for_timeout(700)
+        cdp.send("Page.stopScreencast")
+        black = pg.evaluate("""async (list) => { var out = []; for (var d of list) { var i = new Image(); i.src = "data:image/png;base64," + d; await i.decode(); var c = document.createElement("canvas"); c.width = 80; c.height = 45; var g = c.getContext("2d"); g.drawImage(i, 0, 0, 80, 45);
+            var p = g.getImageData(0, 0, 80, 45).data, n = 0; for (var k = 0; k < p.length; k += 4) n += p[k] + p[k + 1] + p[k + 2] < 42; out.push(n / 3600); } return out; }""", shots)
+        check("no piece of the page goes missing, even with little graphics memory", len(black) > 15 and max(black) < 0.1, (len(black), max(black or [1])))
+        tight.close()
         # Dagmar's stall (D86)
         roomy = """(function () { var t = document.querySelector('.s-sheet .t-in'), out = [], bill = document.querySelector('.s-sheet').getBoundingClientRect(), names;
           if (t.scrollHeight > t.clientHeight + 1) out.push('sheet ' + t.scrollHeight + '>' + t.clientHeight);
