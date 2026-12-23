@@ -52,7 +52,7 @@ class Scene:
         s.P.append(np.full(len(T), len(s.mats))); s.mats.append((mat, cast)); s.grp.append(group); s.n += n * m
 
 
-def render(sc, size, view, ss=3, light=(-.45, -.62, .64), line=(2.0, 1.2), pitch=8., back_line='#1d1418', rim=None):
+def render(sc, size, view, ss=3, light=(-.45, -.62, .64), line=(2.0, 1.2), pitch=8., back_line='#1d1418', rim=None, shadow=2400):
     """view: (centre x, centre height, units across). Returns premultiplied RGBA, 0..1."""
     W = H = size * ss; cx, cz, span = view; k = W / span
     a = np.radians(pitch); up, dep = np.array([0, np.sin(a), np.cos(a)]), np.array([0, np.cos(a), -np.sin(a)])
@@ -62,7 +62,7 @@ def render(sc, size, view, ss=3, light=(-.45, -.62, .64), line=(2.0, 1.2), pitch
     D = np.full(W * H, 1e9, F); I = np.full(W * H, -1, np.int32); NO = np.zeros((W * H, 3), F); UO = np.zeros((W * H, 2), F)
     n32 = N.astype(F); _l.raster(W, H, _p(S), _p(n32), _p(U), len(T), _p(T), _p(P), _p(D), _p(I), _p(NO), _p(UO))
     # the lamp's own picture of him, for the shadows he throws on himself
-    l = unit(np.array(light)); lu = unit(np.cross([0, 0, 1.], l)); lv = np.cross(l, lu); M = 2400; ks = M / 4.4
+    l = unit(np.array(light)); lu = unit(np.cross([0, 0, 1.], l)); lv = np.cross(l, lu); M = shadow; ks = M / 4.4
     c0 = np.array([cx, 0, 1.3]); cast = np.array([m[1] for m in sc.mats])[P]
     proj = lambda X: np.stack([((X - c0) @ lu) * ks + M / 2, ((X - c0) @ lv) * ks + M / 2, -(X - c0) @ l], -1).astype(F)
     LV = proj(V); LD = np.full(M * M, 1e9, F); Tc = np.ascontiguousarray(T[cast]); Pc = np.ascontiguousarray(P[cast])
@@ -81,7 +81,7 @@ def render(sc, size, view, ss=3, light=(-.45, -.62, .64), line=(2.0, 1.2), pitch
         if m.back: b = isback[j]; base[b], shade[b] = m.back
         dark = np.zeros(len(j), bool)
         if m.lit: dark |= nl[j] < m.th
-        if m.recv: dark |= sh[j] > 0
+        if m.recv: dark |= (sh[j] > 0) & (m.recv(u[j], v[j]) if callable(m.recv) else True)
         c = np.where(dark[:, None], shade, base)
         if m.spec is not None:
             hl, col2 = m.spec(u[j], v[j], nn[j], dark); c[hl] = col2
@@ -91,14 +91,16 @@ def render(sc, size, view, ss=3, light=(-.45, -.62, .64), line=(2.0, 1.2), pitch
     g = np.full(len(sc.grp) + 1, -1, np.int32); names = {}; 
     for i, s_ in enumerate(sc.grp): g[i] = names.setdefault(s_, len(names))
     G = g[I].reshape(H, W); Z = np.where(I >= 0, D, 50).reshape(H, W)
-    H_ = G == names.get('hair', -9)
-    out_ = np.zeros((H, W), np.uint8); inn = np.zeros((H, W), np.uint8)
+    H_ = G == names.get('hair', -9); T_ = G == names.get('tail_', -9)
+    out_ = np.zeros((H, W), np.uint8); inn = np.zeros((H, W), np.uint8); own = np.zeros((H, W), np.uint8)
     for ax in (0, 1):
         A, B = (slice(None, -1), slice(1, None)) if ax == 0 else (slice(None), slice(None)), None
         s1 = (slice(None, -1), slice(None)) if ax == 0 else (slice(None), slice(None, -1)); s2 = (slice(1, None), slice(None)) if ax == 0 else (slice(None), slice(1, None))
         e_out = al[s1] != al[s2]; dz = np.abs(Z[s1] - Z[s2]); same = G[s1] == G[s2]
-        e_in = al[s1] & al[s2] & ((~same & (G[s1] != g[-1])) | (same & (dz > np.where(H_[s1], .020, .055))))
-        out_[s1] |= e_out; inn[s1] |= e_in
+        e_in = al[s1] & al[s2] & (~same & (G[s1] != g[-1])); e_sm = al[s1] & al[s2] & same & (dz > np.where(H_[s1], .022, np.where(T_[s1], .09, .055)))
+        out_[s1] |= e_out; inn[s1] |= e_in; own[s1] |= e_sm
+    nc, lab, st, _ = cv2.connectedComponentsWithStats(own, connectivity=8)      # crumbs of line are dropped, strokes stay
+    if nc > 1: inn |= ((st[:, cv2.CC_STAT_AREA] >= .055 * k)[lab] & (own > 0)).astype(np.uint8)
     ker = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
     ro, ri = max(1, round(line[0] * ss / 2)), max(1, round(line[1] * ss / 2))
     lo, li = cv2.dilate(out_, ker(ro)) > 0, cv2.dilate(inn, ker(ri)) > 0
