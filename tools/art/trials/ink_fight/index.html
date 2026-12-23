@@ -1,0 +1,6 @@
+<!doctype html><meta charset="utf-8"><title>Ink fight, trial</title>
+<style>html,body{margin:0;background:#1c1614;height:100%}canvas{display:block;margin:auto;width:min(100vw,177.78vh);height:auto}</style>
+<canvas id="c"></canvas><script src="fight.js"></script>
+<script>
+if (!location.hash) { const cv = document.getElementById('c'), x = Fight.setup(cv, 1.25); let last; (function go(n) { const dt = last ? Math.min(.04, (n - last) / 1000) : 1 / 60; last = n; Fight.step(dt); Fight.draw(x); if (Fight.sim.t > Fight.T.end) Fight.reset(); requestAnimationFrame(go); })(performance.now()); }
+</script>
