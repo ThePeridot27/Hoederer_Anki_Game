@@ -121,8 +121,7 @@ def stalls():
 
 
 def mind(cards):
-    """What reflection.py sends (?state=siege | campaign), for the player's real words with made-up memories, and a shelf of
-    made-up topics. The sorting, the places and their spots are the add-on's own."""
+    """What reflection.py sends (?state=siege | campaign), for the player's real words with made-up memories. The sorting, the places and their spots are the add-on's own."""
     import math
     import random
     from hoederer import reflection as rf
@@ -149,18 +148,7 @@ def mind(cards):
             places.append({"key": k, "title": k.lstrip("~"), "kana": k.startswith("~"), "r": round(rf.radius(len(fam[k])), 2), **spots[k],
                            "kind": "station" if k.startswith("~") else rf.KINDS[j % len(rf.KINDS)],
                            "words": [[mine.get(rows[i][1], 20000 + i), rows[i][1], rows[i][2], rows[i][3], *light(care, i >= 1415, state == "siege")] for i in sorted(fam[k])]})
-        topics = ["01 Uvod v svetovanje", "02 Osnovne veščine", "03 Teoretski pristopi", "04 Transakcijska analiza", "05 Razvojna psihologija", "06 Navezanost", "07 Krizno svetovanje", "08 Etika in meje",
-                  "09 Skupinska dinamika", "10 Družinski sistemi", "11 Kognitivno vedenjska terapija", "12 Psihodinamski pogled", "13 Humanistični pristop", "14 Vrednotenje", "15 Supervizija"]
-        asks = ["Katere so štiri življenjske pozicije v transakcijski analizi?", "Kaj je brezpogojno sprejemanje?", "Kako prepoznamo kontratransfer in kaj z njim naredimo?", "Naštej tri vrste vprašanj, ki odpirajo pogovor.", "V čem se empatija razlikuje od simpatije?", "Kdaj svetovalec prekine zaupnost?"]
-        sizes = {t: 12 + (i * 17) % 50 for i, t in enumerate(topics)}
-        at, shelf, cid = rf.lay_out(sizes, {}, 23, rf.TOPIC_ROOM), [], 40000
-        for t in topics:
-            care, words = rand.betavariate(1.1, 0.9), []
-            for q in range(sizes[t]):
-                cid += 1
-                words.append([9009 if t.startswith("03") and q == 0 else cid, asks[q % len(asks)], "", "", *light(care, rand.random() < 0.35, False)])
-            shelf.append({"key": t.lower(), "title": t, "kana": False, "r": round(rf.radius(sizes[t]), 2), **at[t], "kind": "library", "words": words})
-        out[state] = {"regions": [{"key": "words", "deck": "KANJI::Core 2000 kanji vocab", "places": places}, {"key": "shelf", "deck": "Psihologija", "places": shelf}], "day": 600}
+        out[state] = {"places": places, "day": 600}
     return out
 
 

@@ -4,7 +4,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.19.0"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.19.1"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -179,7 +179,7 @@
       call: function (cmd, args) { return Bridge.call(cmd, args); }, camp: function () { renderCamp(true); }, leave: leaveCamp, take: takeStores, redraw: function () { if (G.screen === "encounter" && G.card) renderEncounter(); },
       ambience: function (kind) { ambience(kind || (G.screen !== "encounter" ? "tent" : G.mode === "studies" ? "tent" : "battle")); }, studyFront: studyFront, studyAnswer: function (c) { return studyAnswerBlock(c); }, ruby: wordRuby });
     Reflection.init({ call: function (cmd, args) { return Bridge.call(cmd, args); }, report: function (e) { reportError(e, "reflection"); }, clarity: function () { return ((G.camp || {}).clarity || {}).tier || 0; },
-      leave: function () { renderCamp(true); }, study: function (region) { if (region === "shelf") startSession("studies"); else startLanguage(); }, studyLabel: studyLabel });
+      leave: function () { renderCamp(true); }, study: startLanguage, studyLabel: studyLabel });
     G.loadedVersion = String(data.version || "");
     G.restart = G.loadedVersion.split(" ")[0] !== APP_VERSION;
     applyCamp(data);
@@ -483,9 +483,8 @@
 
   // ---------- Reflection (D98): what reflection.js can't know ----------
   function warmMind() { return Reflection.warm().catch(function (e) { reportError(e, "reflection"); }); }
-  function studyLabel(region) {
+  function studyLabel() {
     var c = G.camp, k = c.counts || {};
-    if (region === "shelf") return studiesTotal() ? "Open the books" : "";
     if (c.phase === "siege") return !c.siege.started || c.siege.today >= c.siege.cap ? "" : c.past_siege ? "Count" : "Hold the line";
     return (k.new || 0) + (k.learning || 0) + (k.review || 0) ? "Take the watch" : "";
   }
@@ -494,15 +493,15 @@
     ambience(null); if (window.Unease) Unease.stop();
     G.screen = "mind"; G.card = null; G.mode = null; setLocus("Reflection"); setProgress(null); setHotkeys([]);
     draw('<div class="mind-screen"></div>', "mind");
-    Reflection.open(lead() === "studies" ? "shelf" : "words");
+    Reflection.open();
   }
   /** The word's own door and lamp beside its card. The card never waits for it, and without it the card stands in the middle. */
   function lampBeside() {
     var c = G.card, asks = ["prompt", "typo"].indexOf(G.phase) >= 0;
     // a card that asks for the word itself must not have it written on the door
-    if (!G.settings.lamp_beside || !Reflection.can("words", c.nid) || !Reflection.beside("words", c.nid, { secret: c.kana_only && asks })) Reflection.close();
+    if (!G.settings.lamp_beside || !Reflection.can(c.nid) || !Reflection.beside(c.nid, { secret: c.kana_only && asks })) Reflection.close();
   }
-  /** The end of a sitting: the lights that were answered, then the summary. */
+  /** The end of a sitting: the lights of the kanji that were answered, then the summary. */
   function sessionEnd(res) {
     var s = G.session || {};
     if (G.settings.lights_after && !G.settings.quick_mode && s.answered && Reflection.lights(function () { renderDebrief(res); })) {
@@ -535,7 +534,7 @@
     if (mode === "studies") sfx("book");
     clearTimeout(G.mindWarm); Reflection.forget();
     nextCard(); // before the water is asked for: Python answers in turn, and a card never waits
-    if (G.settings.lamp_beside || G.settings.lights_after) warmMind();
+    if (mode !== "studies" && (G.settings.lamp_beside || G.settings.lights_after)) warmMind();
   }
 
   function nextCard() {
@@ -1263,7 +1262,7 @@
       group("Look and comfort", true, [
         setting("Interface size", "Everything in the camp, cards included.", pickOne("ui_zoom", [[90, "Smaller"], [100, "Normal"], [110, "Larger"], [125, "Largest"]], s.ui_zoom || 100)),
         setting("Lamp beside the card", "The word's own door in Reflection, next to its card. Its lamp catches when you know the reading.", toggle("lamp_beside")),
-        setting("Lights after a session", "The words you answered come on over the water before the summary. Any key goes on.", toggle("lights_after")),
+        setting("Lights after a session", "The kanji words you answered come on over the water before the summary. Any key goes on.", toggle("lights_after")),
         setting("Horror effects", "How far the camp, and the places in Reflection, can unsettle you.", pickOne("horror_effects", [["full", "Full"], ["reduced", "Reduced"], ["off", "Off"]], s.horror_effects || "full")),
         setting("Quick mode", "Skip animations on tired days.", toggle("quick_mode")),
         setting("Reduce motion", "No embers, no sway.", toggle("reduce_motion")),
@@ -1314,7 +1313,7 @@
       G.settings = res.settings;
       if (G.camp) G.camp.settings = res.settings;
       applySettings();
-      if (key === "deck" || key === "studies_deck") Reflection.stale();
+      if (key === "deck") Reflection.stale();
       if (key === "lamp_beside" && G.screen === "encounter" && G.card && G.mode !== "studies") { if (value) warmMind(); lampBeside(); }
       if (key === "deck" || key === "siege_daily_cap" || key === "studies_deck") {
         reloadCampQuiet().then(function () { if (key === "studies_deck" && $("#overlay .plan")) openStudiesPlan(); });

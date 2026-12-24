@@ -1,7 +1,8 @@
-"""Reflection (D98): every word and every shelf card as a lamp. It must read the collection right and never write to it."""
+"""Reflection (D98, D100): every word of the kanji deck as a lamp. It must read the collection right and never write to it."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -38,9 +39,8 @@ def mind(world):  # noqa: F811
     return Reflection(engine)
 
 
-def lamps(payload, region="words"):
-    reg = next((r for r in payload["regions"] if r["key"] == region), None)
-    return {w[ID]: w for p in reg["places"] for w in p["words"]} if reg else {}
+def lamps(payload):
+    return {w[ID]: w for p in payload["places"] for w in p["words"]}
 
 
 def deck_words():
@@ -69,6 +69,15 @@ def test_every_word_of_the_deck_has_one_place():
             assert all(any(key == c or key in parts.get(c, (0, ""))[1] for c in words[i][0]) for i in members), key
 
 
+def test_the_water_is_the_one_the_player_knows():
+    """What v0.19 drew for his deck: every word's place and every place's spot and kind. Nothing may change this."""
+    fam = rf.families(deck_words(), rf.load_parts())
+    ranked = sorted(fam, key=lambda k: (-len(fam[k]), fam[k][0]))
+    spots = rf.lay_out({k: len(fam[k]) for k in ranked}, {}, 11)
+    known = [[k, spots[k]["x"], spots[k]["z"], rf.KINDS[j % len(rf.KINDS)], fam[k]] for j, k in enumerate(ranked)]
+    assert hashlib.sha256(json.dumps(known).encode()).hexdigest()[:16] == "666f7ddc8040daca"
+
+
 def test_places_do_not_overlap_and_never_move():
     sizes = {k: len(m) for k, m in rf.families(deck_words(), rf.load_parts()).items()}
     spots = rf.lay_out(sizes, {}, 11)
@@ -84,9 +93,9 @@ def test_places_do_not_overlap_and_never_move():
 
 def test_grown_places_make_room_and_the_rest_stay():
     sizes = {f"t{i}": 4 + i % 7 for i in range(40)}
-    spots = rf.lay_out(sizes, {}, 23, rf.TOPIC_ROOM)
+    spots = rf.lay_out(sizes, {}, 11)
     grown = {**sizes, **{f"t{i}": 70 for i in range(0, 40, 4)}}
-    again = rf.lay_out(grown, spots, 23, rf.TOPIC_ROOM)
+    again = rf.lay_out(grown, spots, 11)
     keys = list(again)
     for i, a in enumerate(keys):
         for b in keys[i + 1:]:
@@ -95,19 +104,19 @@ def test_grown_places_make_room_and_the_rest_stay():
     assert sum(again[k] == spots[k] for k in spots) > 15
 
 
-def test_hundreds_of_topics_are_placed_quickly():
+def test_hundreds_of_places_are_laid_out_quickly():
     t = time.time()
-    rf.lay_out({f"t{i}": 4 + (i * 13) % 60 for i in range(400)}, {}, 23, rf.TOPIC_ROOM)
+    rf.lay_out({f"t{i}": 4 + (i * 13) % 60 for i in range(400)}, {}, 11)
     assert time.time() - t < 4
 
 
 def test_a_place_keeps_its_spot_and_kind_in_the_save(mind):
-    first = {p["key"]: (p["x"], p["z"], p["kind"]) for p in mind.payload()["regions"][0]["places"]}
+    first = {p["key"]: (p["x"], p["z"], p["kind"]) for p in mind.payload()["places"]}
     reopened = GameState(mind.state.folder)
     assert set(first) <= set(reopened.data["reflection"]["spots"]["words"])
     mind.state = reopened
-    mind._cache = {}
-    assert {p["key"]: (p["x"], p["z"], p["kind"]) for p in mind.payload()["regions"][0]["places"]} == first
+    mind._cache = (None, {})
+    assert {p["key"]: (p["x"], p["z"], p["kind"]) for p in mind.payload()["places"]} == first
 
 
 # --- the light -----------------------------------------------------------------------------
@@ -124,7 +133,7 @@ def test_states_of_words(world, mind):  # noqa: F811
     kept = engine.siege_next()["card"]
     engine.siege_answer(kept["cid"], "keep")
     light = mind.light(kept["cid"])
-    assert light["region"] == "words" and light["id"] == kept["nid"] and light["light"][0] == "h" and light["light"][2] < 0.01
+    assert light["id"] == kept["nid"] and light["light"][0] == "h" and light["light"][2] < 0.01
     lost = engine.siege_next()["card"]
     engine.siege_answer(lost["cid"], "lost")
     assert mind.light(lost["cid"])["light"][0] == "l"
@@ -206,10 +215,10 @@ def test_a_missed_card_is_a_candle_even_without_relearning_steps(world, mind):  
 
 def test_a_suspended_word_is_not_drawn_but_nothing_else_moves(world, mind):  # noqa: F811
     col, state, engine, overdue = world
-    before = {p["key"]: [w[ID] for w in p["words"]] for p in mind.payload()["regions"][0]["places"]}
+    before = {p["key"]: [w[ID] for w in p["words"]] for p in mind.payload()["places"]}
     card = col.get_card(overdue[0])
     col.sched.suspend_cards([card.id])
-    after = {p["key"]: [w[ID] for w in p["words"]] for p in mind.payload()["regions"][0]["places"]}
+    after = {p["key"]: [w[ID] for w in p["words"]] for p in mind.payload()["places"]}
     assert {k: [i for i in v if i != card.nid] for k, v in before.items() if v != [card.nid]} == after
 
 
@@ -219,10 +228,9 @@ def test_it_never_writes_to_the_collection(world, mind):  # noqa: F811
     state.settings["studies_deck"] = PSY
     dump = lambda: [col.db.all(f"select * from {t} order by 1") for t in ("cards", "notes", "revlog")]  # noqa: E731
     before, step, mod = dump(), col.undo_status().last_step, col.mod
-    payload = mind.payload()
+    mind.payload()
     mind.light(overdue[0])
     mind.lit()
-    mind.card(next(iter(lamps(payload, "shelf"))))
     assert dump() == before and col.undo_status().last_step == step and col.mod == mod
 
 
@@ -235,97 +243,40 @@ def test_the_bowl_counts_what_burns(world, mind):  # noqa: F811
     assert mind.lit()["lit"] == 1
 
 
-# --- the medic's shelf --------------------------------------------------------------------
-
-def shelf_notes(col, topics, each=6, deck=PSY, field="Topic"):
-    mm = col.models
-    if not mm.by_name("Shelf"):
-        nt = mm.new("Shelf")
-        for name in (field, "Question", "Answer"):
-            mm.add_field(nt, mm.new_field(name))
-        t = mm.new_template("Card 1")
-        t["qfmt"], t["afmt"] = "{{" + field + "}} {{Question}}", "{{FrontSide}}<hr id=answer>{{Answer}}"
-        mm.add_template(nt, t)
-        mm.add(nt)
-    nt, did = mm.by_name("Shelf"), col.decks.id(deck)
-    for topic in topics:
-        for i in range(each):
-            n = col.new_note(nt)
-            n[field], n["Question"], n["Answer"] = topic, f"What about <b>{topic}</b>, part {i}?", f"Because of reason {i}."
-            col.add_note(n, did)
+def test_an_older_save_keeps_its_water_and_loses_the_shelfs(world, mind, tmp_path):  # noqa: F811
+    """A v0.19 save: the kanji's places stay exactly where they were, even in a spot nobody would choose today."""
+    mind.payload()
+    memo = mind.state.data["reflection"]
+    odd = next(iter(memo["spots"]["words"]))
+    memo["spots"]["words"][odd].update(x=-91.25, z=40.5, kind="office")
+    kept = json.loads(json.dumps(memo["spots"]["words"]))
+    memo["spots"]["shelf"], memo["shelf_decks"] = {"memory": {"x": 1.0, "z": 2.0}}, {"17": [18]}
+    mind.state.save()
+    mind.state = GameState(mind.state.folder)
+    mind.engine.state = mind.state
+    assert mind.state.data["reflection"] == {"spots": {"words": kept}}
+    assert {p["key"]: {"x": p["x"], "z": p["z"], "kind": p["kind"]} for p in mind.payload()["places"]} == kept
 
 
-def test_shelf_cards_go_by_their_topic(world, mind):  # noqa: F811
+def test_the_shelf_is_not_on_the_water(world, mind):  # noqa: F811
     col, state, engine, overdue = world
-    shelf_notes(col, ["1. Memory", "2. Attention", "3. Attachment"])
-    shelf_notes(col, ["Odd one"], each=1)
+    before = mind.payload()
+    add_studies_notes(col)
     state.settings["studies_deck"] = PSY
-    region = next(r for r in mind.payload()["regions"] if r["key"] == "shelf")
-    titles = {p["title"]: len(p["words"]) for p in region["places"]}
-    assert titles == {"1. Memory": 6, "2. Attention": 6, "3. Attachment": 6, "Everything else": 1}
-    assert {p["kind"] for p in region["places"]} == {"library"}
-    card = next(p for p in region["places"] if p["title"] == "1. Memory")["words"][0]
-    assert card[WORD] == "What about 1. Memory, part 0?" and card[STATE] == "n"
-    full = mind.card(card[ID])
-    assert "<b>1. Memory</b>" in full["question"] and "reason 0" in full["answer"]
-    assert mind.card(1) == {"question": "", "answer": ""}
-    # answering one of them gives back its own lamp
+    assert mind.payload()["places"] == before["places"]
     engine.select_deck(PSY)
     shown = engine.studies_next()["card"]
     engine.studies_answer(shown["cid"], "good")
-    light = mind.light(shown["cid"])
-    assert light["region"] == "shelf" and light["id"] == shown["cid"] and light["light"][0] in "ch"
-
-
-def test_a_large_topic_is_several_places_and_plain_decks_still_work(world, mind):  # noqa: F811
-    col, state, engine, overdue = world
-    state.settings["studies_deck"] = PSY
-    add_studies_notes(col)  # no topic, no subdeck: one place
-    places = next(r for r in mind.payload()["regions"] if r["key"] == "shelf")["places"]
-    assert len(places) == 1 and places[0]["title"] == PSY.split("::")[-1]
-    cloze = next(w for w in places[0]["words"] if "neutral stimulus" in w[WORD])
-    assert "{{" not in cloze[WORD] and ("[…]" in cloze[WORD] or "[stimulus type]" in cloze[WORD])
-    assert any(w[WORD].startswith("Discomfort") for w in places[0]["words"])  # the reversed card asks from its other side
-    shelf_notes(col, ["Big"], each=150)
-    shelf_notes(col, ["Small"], each=20)
-    places = next(r for r in mind.payload()["regions"] if r["key"] == "shelf")["places"]
-    assert {p["title"]: len(p["words"]) for p in places if p["title"].startswith("Big")} == {"Big 1": 70, "Big 2": 70, "Big 3": 10}
-    assert [p["key"] for p in places if p["title"].startswith("Big")] == ["big", "big#2", "big#3"]  # the first piece stays where the topic was
-
-
-def test_a_filtered_shelf_shows_the_decks_its_cards_come_from(world, mind):  # noqa: F811
-    col, state, engine, overdue = world
-    shelf_notes(col, ["Memory", "Attention"], each=8)
-    did = col.decks.new_filtered("Cram")
-    deck = col.sched.get_or_create_filtered_deck(did)
-    deck.config.search_terms[0].search = f'"deck:{PSY}"'
-    deck.config.search_terms[0].limit = 3
-    col.sched.add_or_update_filtered_deck(deck)
-    col.sched.rebuild_filtered_deck(did)
-    state.settings["studies_deck"] = "Cram"
-    assert len(lamps(mind.payload(), "shelf")) == 16
-    col.sched.empty_filtered_deck(did)
-    assert len(lamps(mind.payload(), "shelf")) == 16  # an empty gathering doesn't empty the water
-    # another filtered deck has its own water
-    shelf_notes(col, ["Tests", "Samples"], each=5, deck="Statistics")
-    did = col.decks.new_filtered("Cram stats")
-    deck = col.sched.get_or_create_filtered_deck(did)
-    deck.config.search_terms[0].search = "deck:Statistics"
-    col.sched.add_or_update_filtered_deck(deck)
-    col.sched.rebuild_filtered_deck(did)
-    state.settings["studies_deck"] = "Cram stats"
-    titles = {p["title"] for p in next(r for r in mind.payload()["regions"] if r["key"] == "shelf")["places"]}
-    assert titles == {"Tests", "Samples"}
-
-
-def test_no_shelf_no_region(mind):
-    assert [r["key"] for r in mind.payload()["regions"]] == ["words"]
+    assert mind.light(shown["cid"]) is None and mind.light(1) is None
 
 
 def test_a_full_deck_is_read_quickly(world, mind):  # noqa: F811
     col, state, engine, overdue = world
-    shelf_notes(col, [f"Topic {i}" for i in range(100)], each=30)
-    state.settings["studies_deck"] = PSY
+    nt, did = col.models.by_name("Core 2000"), col.decks.id_for_name(engine.deck_name())
+    for word, reading in deck_words():
+        n = col.new_note(nt)
+        n["Vocabulary-Kanji"], n["Vocabulary-Kana"] = word, reading
+        col.add_note(n, did)
     t = time.time()
     mind.payload()
     cold = time.time() - t

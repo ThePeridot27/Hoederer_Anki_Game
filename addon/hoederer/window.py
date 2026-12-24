@@ -24,7 +24,7 @@ from .story import StoryBook
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.19.0 (Reflection)"
+VERSION = "0.19.1 (Reflection)"
 MIN_SIZE = (820, 520)  # fits a 1366 x 768 laptop at 125% scaling
 DESIGN = (1280, 720)  # the window size the page is laid out for; everything scales from it (D81)
 GEOMETRY_KEY = "hoederer_camp"
@@ -71,7 +71,7 @@ class GameWindow(QDialog):
         self._hasty_ids: list[int] | None = None
         self._last_dir = os.path.expanduser("~")
         self._studies_session = 0  # cards answered in the current studies session
-        self._lit = 0  # the card answered last, whose lamp an undo turns back
+        self._lit = 0  # the kanji card answered last, whose lamp an undo turns back
         self._save_warned: str | None = None
         if self.state.data["phase"] == "unset":
             self.state.data["phase"] = "siege" if self.engine.siege_pool() else "campaign"
@@ -473,9 +473,6 @@ class GameWindow(QDialog):
             self._log_error("reflection.light")
             return None
 
-    def cmd_reflection_card(self, cid: int) -> dict[str, Any]:
-        return self.mind.card(int(cid))
-
     def cmd_settings_set(self, key: str, value: Any) -> dict[str, Any]:
         if key == "deck" and value and value not in self.engine.deck_names():
             raise GameError("No deck with that name.")
@@ -742,7 +739,7 @@ class GameWindow(QDialog):
         info = self.engine.current_info(int(cid))
         result = self.engine.studies_answer(int(cid), rating)
         delta = self._record(meta, rating=rating, track="studies", cid=int(cid), info=info)
-        result["light"] = self._lamp(int(cid))
+        self._lit = 0  # the shelf has no lamps
         self._studies_session += 1
         result["paid"] = delta["supplies"]
         result.update(self._extras(delta))

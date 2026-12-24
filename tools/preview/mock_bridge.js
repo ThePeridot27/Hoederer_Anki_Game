@@ -87,11 +87,11 @@
     };
   }
   // Reflection: real words, made-up memories (?lamp=1 the lamp beside the card, ?lights=1 the lights after a session)
-  var MIND = JSON.parse(JSON.stringify((D.mind || {})[mode === "campaign" ? "campaign" : "siege"] || { regions: [], day: 600 }));
-  function lampOf(region, id) { var hit = null; MIND.regions.forEach(function (r) { if (r.key === region) r.places.forEach(function (p) { p.words.forEach(function (w) { if (w[0] === id) hit = w; }); }); }); return hit; }
-  function light(region, id, to) { var w = lampOf(region, id); if (!w) return null; light.was = [region, id, w.slice(4)]; [].splice.apply(w, [4, 4].concat(to)); return { region: region, id: id, light: to }; }
-  function unlight() { var u = light.was; light.was = null; return u ? light(u[0], u[1], u[2]) : null; }
-  function litNow() { var n = { lit: 0, met: 0, day: MIND.day }; MIND.regions.slice(0, 1).forEach(function (r) { r.places.forEach(function (p) { p.words.forEach(function (w) { if (w[4] !== "n") n.met++; if (w[4] === "h" && Math.pow(1 + (Math.pow(0.9, -1 / w[7]) - 1) * w[6] / w[5], -w[7]) > 0.8235) n.lit++; }); }); }); return n; }
+  var MIND = JSON.parse(JSON.stringify((D.mind || {})[mode === "campaign" ? "campaign" : "siege"] || { places: [], day: 600 }));
+  function lampOf(id) { var hit = null; MIND.places.forEach(function (p) { p.words.forEach(function (w) { if (w[0] === id) hit = w; }); }); return hit; }
+  function light(id, to) { var w = lampOf(id); if (!w) return null; light.was = [id, w.slice(4)]; [].splice.apply(w, [4, 4].concat(to)); return { id: id, light: to }; }
+  function unlight() { var u = light.was; light.was = null; return u ? light(u[0], u[1]) : null; }
+  function litNow() { var n = { lit: 0, met: 0, day: MIND.day }; MIND.places.forEach(function (p) { p.words.forEach(function (w) { if (w[4] !== "n") n.met++; if (w[4] === "h" && Math.pow(1 + (Math.pow(0.9, -1 / w[7]) - 1) * w[6] / w[5], -w[7]) > 0.8235) n.lit++; }); }); return n; }
   function part(field, role, html, auto) { return { field: field, role: role, html: html, auto: auto !== false }; }
   var studyCards = [
     { cid: 9009, nid: 9009, mode: "studies", kind: "review", leech: true, lapses: 2, flag: 0, card_type: "basic", check: "self", note_type: "Psiho vprašanja",
@@ -163,20 +163,18 @@
         var c = cards[idx]; c.mode = cmd.split(".")[0];
         return { done: false, card: c, status: S.siege, counts: { new: 20 - Math.min(idx, 20), learning: 6, review: 143 - idx } };
       case "siege.answer":
-        var sl = light("words", cards[idx].nid, a.outcome === "lost" ? ["l", 0, 0, 0] : ["h", 24, 0, 0.154]);
+        var sl = light(cards[idx].nid, a.outcome === "lost" ? ["l", 0, 0, 0] : ["h", 24, 0, 0.154]);
         idx++; S.siege.today++; S.siege.remaining--; if (a.outcome === "keep") S.siege.kept++; else S.siege.lost++;
         return failOnce() || Object.assign(pay(), { reset: a.outcome === "lost", light: sl });
-      case "contract.answer": var cl = light("words", cards[idx].nid, a.rating === "good" ? ["h", 24, 0, 0.154] : ["c", 1, 0, 0.154]); idx++; return failOnce() || Object.assign(pay(), { light: cl });
+      case "contract.answer": var cl = light(cards[idx].nid, a.rating === "good" ? ["h", 24, 0, 0.154] : ["c", 1, 0, 0.154]); idx++; return failOnce() || Object.assign(pay(), { light: cl });
       case "reflection": return JSON.parse(JSON.stringify(MIND));
-      case "reflection.card": return { question: "Katere so <b>štiri življenjske pozicije</b> v transakcijski analizi?", answer: "<ul><li>Jaz sem OK, ti si OK</li><li>Jaz nisem OK, ti si OK</li><li>Jaz sem OK, ti nisi OK</li><li>Jaz nisem OK, ti nisi OK</li></ul>" };
       case "studies.next":
         if (sidx >= studyCards.length) { var n = studiesDone; studiesDone = 0; return { done: true, counts: { new: 0, learning: 0, review: 0 }, later: 0, bonus: n ? 10 : 0, cards: n, today: today(), line: n ? "Good. Put the books back where you found them." : "Nothing left on the shelf for today." }; }
         return { done: false, card: studyCards[sidx], counts: { new: 252, learning: 3, review: 20 - sidx }, today: today() };
       case "studies.answer":
-        var tl = light("shelf", studyCards[sidx].cid, a.rating === "good" ? ["h", 24, 0, 0.154] : ["c", 1, 0, 0.154]);
         sidx++; studiesDone++; STUD.answered++;
         var paid = STUD.answered % 10 === 0 ? 10 : 0;
-        return failOnce() || { leech: false, reset: false, paid: paid, extras: [], pack: STORES.pack, crate: !!paid, goal: false, today: today(), light: tl };
+        return failOnce() || { leech: false, reset: false, paid: paid, extras: [], pack: STORES.pack, crate: !!paid, goal: false, today: today() };
       case "studies.rebuild": return { studies: studiesInfo(), count: 40 };
       case "studies.plan":
         if (a.goal != null) S.settings.studies_goal = a.goal;

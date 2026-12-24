@@ -46,7 +46,6 @@ checks = {"camp rendered": bool(r.get("camp_number")), "kept one": r.get("kept")
           "the bowl counts the lit words": "lit" in str(r.get("mind_bowl")),
           "the water is drawn in Anki, one light a word": (lambda a: a[0] == "false" and int(a[1]) >= 60 and int(a[2]) >= 2 and int(a[3]) > 20 and int(a[4]) >= 1)((str(r.get("mind_water")) + ",0,0,0,0").split(",")),
           "a place opens and its doors have names": str(r.get("mind_place", "")).startswith("true,") and int(str(r.get("mind_place")).split(",")[1]) > 5,
-          "a shelf card's answer can be read at its door": int(r.get("mind_answer") or 0) > 20,
           "R leads back to the table": r.get("mind_left") == "camp,off",
           "a card has its own word's lamp beside it": (lambda a: a[0] == a[1] and a[2] == "u")((str(r.get("mind_beside")) + ",,").split(",")),
           "a right reading lights it": r.get("mind_lit") == "h1",

@@ -1,5 +1,5 @@
 /* Reflection (D98): Luke's mind as black water with one light for each word, and the empty places under it, where every
- * lamp is one word (or one card of the medic's shelf).
+ * lamp is one word. The words of the kanji deck and nothing else (D100).
  *
  * Player: what happens in the dark is written in here. Don't read it if you want to meet it yourself.
  *
@@ -34,8 +34,8 @@
   function many(n, one, more) { return fmt(n) + " " + (n === 1 ? one : more || one + "s"); }
 
   // ---------- words and their light ----------
-  // W: {id, region, w, r, m, st, S, ago, dec, place, at} · P: places · st: n not met, l lost, u not counted, c being learned, h held
-  var W = [], P = [], META = window.REFLECTION_ART || {}, days = 0, byId = {}, homes = {}, loaded = null;
+  // W: {id, w, r, m, st, S, ago, dec, place, at} · P: places · st: n not met, l lost, u not counted, c being learned, h held
+  var W = [], P = [], META = window.REFLECTION_ART || {}, days = 0, byId = {}, home = null, loaded = null; // home: the camera that sees all the water
   // Anki's own curve (FSRS): how likely a word is still there after t days, if it lasts S days
   function recall(w) { return Math.pow(1 + (Math.pow(.9, -1 / w.dec) - 1) * (w.ago + days) / w.S, -w.dec); }
   // The numbers themselves fall slowly, so the light exaggerates them: 97% is full, 74% is out
@@ -69,36 +69,31 @@
   }
   function take(w, light) { w.st = light[0]; w.S = light[1] || 1; w.ago = light[2] || 0; w.dec = light[3] || .5; relight(w); }
 
-  /** What reflection.py sends: regions of places of words. The shelf lies far off over the same water. */
+  /** What reflection.py sends: places of words. */
   function accept(data) {
-    putBack(); W = []; P = []; byId = {}; homes = {}; place = null; hover = -1; going++; changed = false;
-    (data.regions || []).forEach(function (reg, ri) {
-      byId[reg.key] = {};
-      var mine = [];
-      reg.places.forEach(function (p) {
-        var pi = P.length, q = { key: p.key, title: p.title, kana: p.kana, kind: p.kind, region: reg.key, r: p.r, x: p.x + ri * 170, z: p.z, words: [] };
-        p.words.forEach(function (a, k) {
-          var w = { id: a[0], region: reg.key, w: a[1], r: a[2], m: a[3], place: pi, at: k, L: 0, lit: null, shown: null };
-          byId[reg.key][w.id] = w; q.words.push(W.length); W.push(w); w.st = a[4]; w.S = a[5] || 1; w.ago = a[6]; w.dec = a[7] || .5;
-        });
-        P.push(q); mine.push(q);
+    putBack(); W = []; P = []; byId = {}; place = null; hover = -1; going++; changed = false;
+    (data.places || []).forEach(function (p, pi) {
+      var q = { key: p.key, title: p.title, kana: p.kana, kind: p.kind, r: p.r, x: p.x, z: p.z, words: [] };
+      p.words.forEach(function (a, k) {
+        var w = { id: a[0], w: a[1], r: a[2], m: a[3], place: pi, at: k, L: 0, lit: null, shown: null };
+        byId[w.id] = w; q.words.push(W.length); W.push(w); w.st = a[4]; w.S = a[5] || 1; w.ago = a[6]; w.dec = a[7] || .5;
       });
-      homes[reg.key] = fit(mine);
+      P.push(q);
     });
+    home = fit(P);
     W.forEach(function (w) { w.L = strength(w); }); P.forEach(share); waterDirty = true;
     if (gl) buildWater();
     loaded = data; session.list = renew(session.list); if (end) end.list = renew(end.list);
-    if (mode === "beside") { var b = side; side = null; if (!b || !beside(b.region, b.id, b)) close(); } else if (mode === "dive" || mode === "place" || mode === "rise") toWater();
+    if (mode === "beside") { var b = side; side = null; if (!b || !beside(b.id, b)) close(); } else if (mode === "dive" || mode === "place" || mode === "rise") toWater();
     return W.length;
   }
-  function renew(list) { return list.map(function (w) { var n = (byId[w.region] || {})[w.id]; if (n) { n.star = w.star; n.shown = w.shown; } return n; }).filter(Boolean); }
-  /** The nearest camera from which every cluster of a region is in the picture. */
+  function renew(list) { return list.map(function (w) { var n = byId[w.id]; if (n) { n.star = w.star; n.shown = w.shown; } return n; }).filter(Boolean); }
+  /** The nearest camera from which every cluster is in the picture. */
   function fit(ps) {
     var x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, c = Math.cos(PITCH), s = Math.sin(PITCH), t = Math.tan(FOV / 2), a = 16 / 9;
-    var front = ps.length && ps[0].region !== "words" ? 2.4 : 0; // room for the topics' names
     ps.forEach(function (p) { x0 = Math.min(x0, p.x - p.r); x1 = Math.max(x1, p.x + p.r); z0 = Math.min(z0, p.z - p.r); z1 = Math.max(z1, p.z + p.r); });
     var cx = (x0 + x1) / 2, best = null;
-    function sees(d, z) { return ps.every(function (p) { return [[-Math.max(p.r, front), 0], [Math.max(p.r, front), 0], [0, -p.r], [0, p.r + front]].every(function (o) { var dx = p.x + o[0] - cx, dy = s * d, dz = p.z + o[1] - (z + c * d), w = dy * s - dz * c, ny = (dy * c + dz * s) / (w * t); return Math.abs(dx / (w * t * a)) < .97 && ny < .84 && ny > -.86; }); }); }
+    function sees(d, z) { return ps.every(function (p) { return [[-p.r, 0], [p.r, 0], [0, -p.r], [0, p.r]].every(function (o) { var dx = p.x + o[0] - cx, dy = s * d, dz = p.z + o[1] - (z + c * d), w = dy * s - dz * c, ny = (dy * c + dz * s) / (w * t); return Math.abs(dx / (w * t * a)) < .97 && ny < .84 && ny > -.86; }); }); }
     for (var d = 24; d < 260 && !best; d += 1) for (var z = z0; z <= z1 + 6 && !best; z += .5) if (sees(d, z)) best = { x: cx, z: z, d: d };
     best = best || { x: cx, z: (z0 + z1) / 2, d: 260 }; best.pitch = PITCH; best.w = (x1 - x0) / 2; best.h = (z1 - z0) / 2; return best;
   }
@@ -235,7 +230,7 @@
   var drops = 0;
   function drop() { // the graphics driver restarted: everything on the card is gone, so begin again, but not for ever
     canvas.remove(); gl = null; kinds = {}; refl = null; place = null; ink = null; lightVao = null; going++; if (++drops > 2) dead = true;
-    if (mode === "lights") finish(); else if (mode === "beside") { putBack(); var b = side; side = null; if (!b || !beside(b.region, b.id, b)) close(); } else if (mode !== "off" && mode !== "load") { if (wake()) toWater(); else fail(); }
+    if (mode === "lights") finish(); else if (mode === "beside") { putBack(); var b = side; side = null; if (!b || !beside(b.id, b)) close(); } else if (mode !== "off" && mode !== "load") { if (wake()) toWater(); else fail(); }
   }
 
   // ---------- the water ----------
@@ -243,17 +238,6 @@
   for (var i0 = 0; i0 < 8; i0++) rips[i0 * 4 + 2] = -99;
   function ripple(x, z, a) { rips.set([x, z, now, a], ripAt * 4); ripAt = (ripAt + 1) % 8; }
 
-  function sign(g, p, cx, cy, S) { // what each cluster shares: one part of a kanji, or a topic in a few words (two cells wide)
-    if (p.region === "words") { g.font = "600 " + S * .74 + "px " + JP; g.fillText(p.title, cx, cy + S * .04); return; }
-    for (var z = 40; ; z -= 2) { g.font = "600 " + z + "px " + STORY; var ls = wrap(g, p.title, S * 1.94), whole = ls.every(function (l) { return !/-$/.test(l); }); if (ls.length <= 2 && whole && ls.length * z * 1.02 <= S * .98 || z < 17) break; }
-    ls.slice(0, 3).forEach(function (l, i) { g.fillText(l, cx, cy - S * .5 + (i + .55) * z * 1.02); });
-  }
-  function wrap(g, text, wide) {
-    var out = [], line = ""; text.split(" ").forEach(function (word) {
-      var next = line ? line + " " + word : word; if (g.measureText(next).width <= wide || !line) line = next; else { out.push(line); line = word; }
-      while (g.measureText(line).width > wide && line.length > 4) { var n = line.length - 1; while (n > 3 && g.measureText(line.slice(0, n) + "-").width > wide) n--; out.push(line.slice(0, n) + "-"); line = line.slice(n); }
-    }); if (line) out.push(line); return out;
-  }
   function buildWater() {
     if (lightVao) { gl.deleteTexture(glyphTex); spare.forEach(function (b) { gl.deleteBuffer(b); }); gl.deleteVertexArray(lightVao); gl.deleteVertexArray(glyphVao); }
     var pos = new Float32Array(W.length * 3); lightData = new Float32Array(W.length * 2);
@@ -264,13 +248,12 @@
       });
     });
     var at = buffer(pos); lightBuf = buffer(lightData, gl.DYNAMIC_DRAW); lightVao = vao([[at, 0, 3, gl.FLOAT, false, 0, 0], [lightBuf, 1, 2, gl.FLOAT, false, 0, 0]]);
-    var S = 104, n = 9, c = document.createElement("canvas"); c.width = S * 2 * n; c.height = S * Math.max(1, Math.ceil(P.length / n)); var g = c.getContext("2d");
-    g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff";
+    var S = 104, n = 9, c = document.createElement("canvas"); c.width = S * n; c.height = S * Math.max(1, Math.ceil(P.length / n)); var g = c.getContext("2d");
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff"; g.font = "600 " + S * .74 + "px " + JP;
     var q = []; P.forEach(function (p, i) {
-      var cx = i % n, cy = Math.floor(i / n), part = p.region === "words"; g.save(); g.beginPath(); g.rect(cx * S * 2, cy * S, S * 2, S); g.clip(); sign(g, p, (cx * 2 + 1) * S, (cy + .5) * S, S); g.restore();
-      // a part lies under its lights, a topic in front of them
-      var h = part ? p.r * .86 : 1.05, wd = part ? h : h * 2, z = part ? p.z : p.z + p.r + .85, u0 = (cx + (part ? .25 : 0)) / n, u1 = (cx + (part ? .75 : 1)) / n, H = c.height / S, v0 = 1 - cy / H, v1 = 1 - (cy + 1) / H;
-      [[-1, -1, u0, v0], [1, -1, u1, v0], [1, 1, u1, v1], [-1, -1, u0, v0], [1, 1, u1, v1], [-1, 1, u0, v1]].forEach(function (k) { q.push(p.x + k[0] * wd, z + k[1] * h, k[2], k[3]); });
+      // the part of a kanji that the words share lies under their lights
+      var cx = i % n, cy = Math.floor(i / n), h = p.r * .86, u0 = cx / n, u1 = (cx + 1) / n, H = c.height / S, v0 = 1 - cy / H, v1 = 1 - (cy + 1) / H; g.fillText(p.title, (cx + .5) * S, (cy + .54) * S);
+      [[-1, -1, u0, v0], [1, -1, u1, v0], [1, 1, u1, v1], [-1, -1, u0, v0], [1, 1, u1, v1], [-1, 1, u0, v1]].forEach(function (k) { q.push(p.x + k[0] * h, p.z + k[1] * h, k[2], k[3]); });
     });
     glyphN = P.length * 6; glyphTex = texture(c, false, true); glyphBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, glyphBuf); gl.bufferData(gl.ARRAY_BUFFER, Math.max(8, glyphN * 8), gl.DYNAMIC_DRAW);
     var quads = buffer(new Float32Array(q)); spare = [at, lightBuf, quads, glyphBuf]; glyphVao = vao([[quads, 0, 4, gl.FLOAT, false, 0, 0], [glyphBuf, 1, 2, gl.FLOAT, false, 0, 0]]); waterDirty = true;
@@ -278,7 +261,7 @@
   function fillWater() {
     W.forEach(function (w, i) { lightData[i * 2] = (w.shown != null ? w.shown : w.L) * (w.star ? 1 : hushed); lightData[i * 2 + 1] = w.place + clamp(warmth(w), 0, .99); });
     gl.bindBuffer(gl.ARRAY_BUFFER, lightBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, lightData);
-    var d = new Float32Array(glyphN * 2); P.forEach(function (p, i) { var a = (p.region === "words" ? .10 : .62) + .30 * p.lit; for (var k = 0; k < 6; k++) d.set([a * hushed, i], (i * 6 + k) * 2); });
+    var d = new Float32Array(glyphN * 2); P.forEach(function (p, i) { var a = .10 + .30 * p.lit; for (var k = 0; k < 6; k++) d.set([a * hushed, i], (i * 6 + k) * 2); });
     gl.bindBuffer(gl.ARRAY_BUFFER, glyphBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d); waterDirty = false;
   }
   var hushed = 1, hushTo = 1; // while the lights of a session come on, the others hold back
@@ -311,8 +294,7 @@
   var LOOK = { // how each kind is lit and seen
     hall: { gain: .62, fov: .98, back: 1.75, eye: 1.60, thick: .040, gloss: .30, far: 15, amb: 1.15 },
     station: { gain: .60, fov: .96, back: 2.7, eye: 1.62, thick: .026, gloss: .42, far: 12, amb: 3.6, tilt: .075 },
-    office: { gain: .62, fov: .98, back: 2.5, eye: 1.60, thick: .034, gloss: .16, far: 12, amb: 2.1 },
-    library: { gain: .66, fov: .98, back: 2.35, eye: 1.62, thick: .034, gloss: .20, far: 12, amb: 2.2, tilt: .03 }
+    office: { gain: .62, fov: .98, back: 2.5, eye: 1.60, thick: .034, gloss: .16, far: 12, amb: 2.1 }
   };
   var FOG = [.0016, .0022, .0028], kinds = {}, refl = null;
   function loadKind(kind) {
@@ -340,10 +322,6 @@
   }
   function letter(g, w) {
     var X = CELL[0], Y = CELL[1]; g.clearRect(0, 0, X, Y); g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#000";
-    if (w.region !== "words") { // a question, small, as on a notice
-      for (var f = 25; f > 13; f--) { g.font = "600 " + f + "px " + STORY; var ls = wrap(g, w.w, X - 20); if (ls.length * f * 1.16 <= Y - 26) break; }
-      ls.forEach(function (l, i) { g.fillText(l, X / 2, Y / 2 + (i - (ls.length - 1) / 2) * f * 1.16); }); return;
-    }
     var s = Array.from(w.w), z = Math.min(104, (Y - 26) / s.length), y0 = Y / 2 - (s.length - 1) * z / 2; g.font = "600 " + z * .94 + "px " + JP; // written downwards
     s.forEach(function (ch, i) {
       g.save(); g.translate(X / 2, y0 + i * z);
@@ -448,7 +426,7 @@
   function tier() { return A.clarity ? A.clarity() : 0; }
   function haunt(pl, dt) { // beside a card it waits longer and never comes close
     var i = Math.round(pl.s), dark = 0, card = mode === "beside", stop = card ? 4 : 1; for (var k = -1; k <= 3; k++) { var w = wordAt(pl, i + k); dark += !w || w.L < .2 ? 1 : 0; }
-    pl.idle = Math.abs(pl.v) > .02 || opt.horror !== "full" || dark < (card ? 3 : 4) || (mode !== "place" && !card) || answerOpen ? 0 : pl.idle + dt;
+    pl.idle = Math.abs(pl.v) > .02 || opt.horror !== "full" || dark < (card ? 3 : 4) || (mode !== "place" && !card) ? 0 : pl.idle + dt;
     if (!pl.idle) { pl.ghost = null; return; }
     if (!pl.ghost && pl.idle > (card ? 26 : 8 - tier() * 1.5)) { pl.ghost = { far: 9, t: 0, out: 0 }; Hush.lamp(.10); }
     var g = pl.ghost; if (!g) return; g.t += dt;
@@ -463,19 +441,15 @@
 
   // ---------- moving between them ----------
   // mode: off · load · water · dive · place · rise · beside (a card) · lights (after a session)
-  var mode = "off", region = "words", now = 0, hover = -1, dive = null, side = null, mouse = { x: 0, y: 0, down: null }, veil = 0;
-  function home() { return homes[region] || homes.words || homes.shelf; }
-  function settle() { var h = home(); water.x = water.tx = h.x; water.z = water.tz = h.z; water.d = water.td = h.d; water.pitch = h.pitch; }
+  var mode = "off", now = 0, hover = -1, dive = null, side = null, mouse = { x: 0, y: 0, down: null }, veil = 0;
+  function settle() { var h = home; water.x = water.tx = h.x; water.z = water.tz = h.z; water.d = water.td = h.d; water.pitch = h.pitch; }
   function toWater() { mode = "water"; dive = null; settle(); chrome(); start(); }
   function sink(pi) {
     var c = P[pi]; dive = { pi: pi, t: 0, from: { x: water.x, z: water.z, d: water.d, pitch: water.pitch }, ready: false, at: -.85 }; mode = "dive"; chrome(); Hush.plunge(false); ripple(c.x, c.z, 1.3);
     enter(pi, dive.at).then(function (p) { if (p && dive && dive.pi === pi) dive.ready = true; }, function (e) { if (dive && dive.pi === pi) { toWater(); fail(e); } });
   }
   function rise() {
-    if (mode !== "place") return; var c = place.p, h = home(); mode = "rise"; dive = { t: 0, to: { x: h.x, z: h.z, d: h.d, pitch: h.pitch }, from: { x: c.x, z: c.z, d: 7, pitch: -.8 } }; chrome(); Hush.plunge(true); Hush.set(0, .5);
-  }
-  function other(key) { // across the water to the other region
-    if (mode !== "water" || !homes[key] || key === region) return; region = key; var h = home(); water.tx = h.x; water.tz = h.z; water.td = h.d; hover = -1; Hush.drop(1); chrome();
+    if (mode !== "place") return; var c = place.p, h = home; mode = "rise"; dive = { t: 0, to: { x: h.x, z: h.z, d: h.d, pitch: h.pitch }, from: { x: c.x, z: c.z, d: 7, pitch: -.8 } }; chrome(); Hush.plunge(true); Hush.set(0, .5);
   }
 
   function stepDive(dt) {
@@ -501,7 +475,7 @@
 
   // ---------- walking ----------
   var VIEWS = { place: { turn: 1, face: .62 }, beside: { turn: 1, face: 1, lead: .25, off: .28, shift: .47, close: 1.1 } }; // beside a card the door and its lamp share the right half
-  function walk(n) { if (mode !== "place") return; openAnswer(false); var t = place.ts < 0 ? (n > 0 ? 0 : -.85) : place.ts + n; place.ts = clamp(Math.round(t * 100) / 100, -.85, place.n - 1); if (place.ts > -.85 && place.ts < 0) place.ts = -.85; if (place.ts >= 0) place.ts = Math.round(place.ts); }
+  function walk(n) { if (mode !== "place") return; var t = place.ts < 0 ? (n > 0 ? 0 : -.85) : place.ts + n; place.ts = clamp(Math.round(t * 100) / 100, -.85, place.n - 1); if (place.ts > -.85 && place.ts < 0) place.ts = -.85; if (place.ts >= 0) place.ts = Math.round(place.ts); }
   function stepPlace(dt, view) {
     var pl = place, a = pl.ts - pl.s, fast = Math.max(3.4, Math.abs(a) * 1.1), want = clamp(a * 2.6, -fast, fast); pl.v += (want - pl.v) * Math.min(1, dt * 5); pl.s += pl.v * dt; if (Math.abs(a) < .002 && Math.abs(pl.v) < .01) { pl.s = pl.ts; pl.v = 0; }
     pl.mx += ((mode === "place" ? mouse.x : 0) - pl.mx) * Math.min(1, dt * 3); pl.my += ((mode === "place" ? mouse.y : 0) - pl.my) * Math.min(1, dt * 3);
@@ -512,11 +486,11 @@
 
   // ---------- beside a card ----------
   // The card is there at once; the place behind it follows. Nothing here can hold a card up: it only listens.
-  function beside(reg, id, o) {
-    var w = (byId[reg] || {})[id]; if (!w || !wake()) return false; o = o || {};
-    if (side && side.id === id && side.region === reg) { side.secret = !!o.secret; if (place) place.secret = o.secret ? id : 0; return true; }
+  function beside(id, o) {
+    var w = byId[id]; if (!w || !wake()) return false; o = o || {};
+    if (side && side.id === id) { side.secret = !!o.secret; if (place) place.secret = o.secret ? id : 0; return true; }
     putBack(); var from = mode; if (mode !== "beside") { mode = "beside"; veil = 0; chrome(); }
-    side = { region: reg, id: id, w: w, secret: !!o.secret, wait: from === "beside" && place ? (changed ? .5 : .12) : 0, asked: false, ready: false }; changed = false;
+    side = { id: id, w: w, secret: !!o.secret, wait: from === "beside" && place ? (changed ? .5 : .12) : 0, asked: false, ready: false }; changed = false;
     var near = place && place.pi === w.place && from === "beside" && Math.abs(place.ts - w.at) <= 4;
     if (place && side.secret) place.secret = id; // from this moment: another door may bear the same word, and any of them its first sound
     if (near) { going++; side.wait = 0; side.asked = side.ready = true; place.ts = w.at; place.secret = side.secret ? id : 0; }
@@ -547,19 +521,19 @@
   function forget() { session = { list: [], was: {}, last: null }; }
   /** What Anki made of an answer. Also what an undo sends back. */
   function answered(l) {
-    if (!l || !l.light) return; var w = (byId[l.region] || {})[l.id]; if (!w) return; var key = l.region + ":" + l.id;
+    if (!l || !l.light) return; var w = byId[l.id], key = l.id; if (!w) return;
     if (side && side.w === w && side.was) { w.st = side.was[0]; w.S = side.was[1]; w.ago = side.was[2]; w.dec = side.was[3]; side.was = null; w.L = strength(w); }
     session.last = null; if (!(key in session.was)) { session.was[key] = w.L; session.list.push(w); session.last = key; }
     var before = w.st; take(w, l.light); if (before === "n") changed = true; start();
   }
   function undone(l) {
-    if (l && l.light) { var w = (byId[l.region] || {})[l.id]; if (w) { if (side && side.w === w) side.was = null; take(w, l.light); } }
-    if (session.last) { var k = session.last; session.last = null; delete session.was[k]; session.list = session.list.filter(function (w) { return w.region + ":" + w.id !== k; }); }
+    if (l && l.light) { var w = byId[l.id]; if (w) { if (side && side.w === w) side.was = null; take(w, l.light); } }
+    if (session.last) { var k = session.last; session.last = null; delete session.was[k]; session.list = session.list.filter(function (w) { return w.id !== k; }); }
   }
   var end = null;
   function lights(done) {
-    putBack(); var list = session.list.slice(); if (!list.length || !wake()) return false; var was = session.was; forget(); side = null; region = list[0].region;
-    list = list.filter(function (w) { return w.region === region; }); list.forEach(function (w) { w.shown = was[w.region + ":" + w.id]; w.star = true; });
+    putBack(); var list = session.list.slice(); if (!list.length || !wake()) return false; var was = session.was; forget(); side = null;
+    list.forEach(function (w) { w.shown = was[w.id]; w.star = true; });
     settle(); hushed = hushTo = .10; waterDirty = true; veil = 0; end = { list: list, at: 0, t: 0, next: .7, gap: clamp(6 / list.length, .04, .34), rung: -1, done: done, all: 0 }; mode = "lights"; chrome(); start(); return true;
   }
   function comeOn(e, w) {
@@ -579,58 +553,48 @@
   function caption(list) {
     var n = { h: 0, c: 0, l: 0 }; list.forEach(function (w) { n[w.st] = (n[w.st] || 0) + 1; });
     var one = many(n.h, "lamp") + (n.h === 1 ? " is" : " are") + " lit.", two = []; if (n.c) two.push(many(n.c, "candle") + (n.c === 1 ? " is" : " are") + " left burning."); if (n.l) two.push(many(n.l, "lamp") + (n.l === 1 ? " stays" : " stay") + " dark.");
-    var all = tally(W.filter(function (w) { return w.region === region; })); two.push(fmt(all.on) + " of " + fmt(all.met) + " burn in all.");
+    var all = tally(W); two.push(fmt(all.on) + " of " + fmt(all.met) + " burn in all.");
     ui.cap.children[0].textContent = one; ui.cap.children[1].textContent = two.join(" "); ui.cap.hidden = false;
   }
 
   // ---------- the panels ----------
-  var ui = {}, answerOpen = false, JP = "serif", STORY = "serif";
-  var HUD = '<header class="mn-head"><h1></h1><p></p></header><nav class="mn-bar"><span class="mn-seg" hidden><button class="btn" data-mn="words">Words <span class="kbd">1</span></button><button class="btn" data-mn="shelf">The shelf <span class="kbd">2</span></button></span>' +
-    '<button class="btn" data-mn="rise" hidden>Back to the water <span class="kbd">Esc</span></button><button class="btn" data-mn="study" hidden></button><button class="btn" data-mn="leave">Back to the table <span class="kbd">R</span></button></nav>' +
+  var ui = {}, JP = "serif";
+  var HUD = '<header class="mn-head"><h1></h1><p></p></header><nav class="mn-bar"><button class="btn" data-mn="rise" hidden>Back to the water <span class="kbd">Esc</span></button><button class="btn" data-mn="study" hidden></button><button class="btn" data-mn="leave">Back to the table <span class="kbd">R</span></button></nav>' +
     '<div class="mn-tip" hidden><b></b><span></span><i lang="ja"></i></div>' +
-    '<section class="mn-word" hidden aria-live="polite"><div class="w" lang="ja"></div><div class="r" lang="ja"></div><div class="m"></div><div class="s"></div><button class="btn" data-mn="answer" hidden>Show the answer <span class="kbd">Enter</span></button></section><section class="mn-answer" hidden tabindex="-1"></section>' +
+    '<section class="mn-word" hidden aria-live="polite"><div class="w" lang="ja"></div><div class="r" lang="ja"></div><div class="m"></div><div class="s"></div></section>' +
     '<nav class="mn-walk" hidden><button class="btn" data-mn="prev" aria-label="Back one door">←</button><button class="btn" data-mn="next">Walk on <span class="kbd">→</span></button></nav>' +
     '<label class="mn-ahead">If you stopped studying for <input type="range" min="0" max="120" value="0"><b>0 days</b></label><div class="mn-cap" hidden><p></p><p></p></div><p class="mn-load" role="status"></p>';
-  function kindName(p) { return p.kana ? "waiting hall" : { hall: "hallway", station: "waiting hall", office: "office after hours", library: "the stacks" }[p.kind]; }
-  function thing(n, p) { return p.region === "words" ? many(n, "word") : many(n, "card"); }
+  function kindName(p) { return p.kana ? "waiting hall" : { hall: "hallway", station: "waiting hall", office: "office after hours" }[p.kind]; }
   function tally(list) { var t = { on: 0, weak: 0, met: 0, h: 0, n: 0, l: 0, u: 0, c: 0 }; list.forEach(function (w) { t[w.st]++; if (w.st !== "n") t.met++; if (w.st === "h" && w.L > .3) { t.on++; if (w.L <= .72) t.weak++; } }); return t; }
   function rest(c) { var s = []; if (c.l) s.push(fmt(c.l) + " lost"); if (c.u) s.push(fmt(c.u) + " not counted yet"); if (c.n) s.push(fmt(c.n) + " not met yet"); return s; }
-  function summary(p) { var c = tally(p.words.map(function (i) { return W[i]; })), s = [c.on + " of " + thing(p.words.length, p) + " lit"]; if (c.weak) s.push(c.weak + " of them fading"); return s.concat(rest(c)).join(", ") + "."; }
+  function summary(p) { var c = tally(p.words.map(function (i) { return W[i]; })), s = [c.on + " of " + many(p.words.length, "word") + " lit"]; if (c.weak) s.push(c.weak + " of them fading"); return s.concat(rest(c)).join(", ") + "."; }
   function whole() {
-    var c = tally(W.filter(function (w) { return w.region === region; })); if (days) return "After " + many(days, "day") + " without studying, " + fmt(c.on) + (c.on === 1 ? " lamp would" : " lamps would") + " still be lit.";
+    var c = tally(W); if (days) return "After " + many(days, "day") + " without studying, " + fmt(c.on) + (c.on === 1 ? " lamp would" : " lamps would") + " still be lit.";
     return fmt(c.on) + " of " + fmt(c.met) + " lamps are lit" + (c.weak ? ", " + fmt(c.weak) + " of them fading" : "") + (c.c ? ". " + many(c.c, "candle") + (c.c === 1 ? " burns" : " burn") : "") + (c.l || c.u ? ". " + rest({ l: c.l, u: c.u }).join(", ").replace(/^./, function (x) { return x.toUpperCase(); }) : "") + ".";
   }
   function about(p) {
-    var n = p.words.length, one = n === 1; if (p.region !== "words") return many(n, "card") + " on " + p.title;
+    var n = p.words.length, one = n === 1;
     return many(n, "word") + (p.kana ? (one ? " that begins in the " : " that begin in the ") + p.title + " row" : p.key === "他" ? (one ? " that shares" : " that share") + " no part with others" : " with " + p.title + (one ? " in it" : " in them"));
   }
   function chrome() {
     if (!root) return; var w = mode === "water", p = mode === "place", full = mode !== "off" && mode !== "beside";
     root.hidden = mode === "off"; root.className = "mn" + (full ? " full" : " behind") + (mode === "beside" ? " on" : full ? " on" : ""); root.toggleAttribute("inert", mode === "beside");
     document.body.classList.toggle("on-mind", full); document.body.classList.toggle("on-lamp", mode === "beside");
-    ui.head.hidden = !(w || p); ui.bar.hidden = !(w || p || mode === "load"); ui.seg.hidden = !(w && homes.words && homes.shelf); ui.rise.hidden = !p; ui.word.hidden = ui.walk.hidden = !p; ui.ahead.hidden = !(w || p); ui.tip.hidden = true; ui.load.hidden = mode !== "load"; if (mode !== "lights") ui.cap.hidden = true; if (!p) openAnswer(false);
-    var go = w && A.studyLabel ? A.studyLabel(region) : ""; ui.study.hidden = !go; if (go) ui.study.innerHTML = go + ' <span class="kbd">S</span>';
-    ["words", "shelf"].forEach(function (k) { ui.seg.querySelector('[data-mn="' + k + '"]').classList.toggle("on", region === k); });
-    canvas && canvas.classList.remove("can"); ui.title.textContent = w ? "Reflection" : p ? place.p.title + (place.p.region === "words" ? "  " : ", ") + kindName(place.p) : ""; ui.title.className = p && place.p.region === "words" ? "jp" : ""; heads();
+    ui.head.hidden = !(w || p); ui.bar.hidden = !(w || p || mode === "load"); ui.rise.hidden = !p; ui.word.hidden = ui.walk.hidden = !p; ui.ahead.hidden = !(w || p); ui.tip.hidden = true; ui.load.hidden = mode !== "load"; if (mode !== "lights") ui.cap.hidden = true;
+    var go = w && A.studyLabel ? A.studyLabel() : ""; ui.study.hidden = !go; if (go) ui.study.innerHTML = go + ' <span class="kbd">S</span>';
+    canvas && canvas.classList.remove("can"); ui.title.textContent = w ? "Reflection" : p ? place.p.title + "  " + kindName(place.p) : ""; ui.title.className = p ? "jp" : ""; heads();
   }
   function heads() { ui.sub.textContent = mode === "water" ? whole() : mode === "place" ? summary(place.p) : ""; }
   function fail(e) { if (e && A.report) A.report(e); mode = "load"; chrome(); ui.load.textContent = dead ? "This computer can't draw the water: Anki's graphics are set to software, or WebGL 2 is missing. In Anki, Preferences has a “Video driver” to try." : "The water didn't load. Go back to the table and try again."; }
   var told = null;
   function tell(force) { // the word whose door you stand at
-    if (mode !== "place") return; var i = Math.round(place.ts), w = place.ts < 0 ? null : wordAt(place, i), key = place.pi + ":" + i + ":" + days + ":" + (w && w.st); if (!force && told === key) return; told = key; var el = ui.word.children, shelf = place.p.region !== "words";
-    ui.word.classList.toggle("shelf", shelf); el[4].hidden = !(w && shelf && w.st !== "n"); el[3].className = "s" + (w && (w.L > .3 || w.st === "c") ? "" : " off");
+    if (mode !== "place") return; var i = Math.round(place.ts), w = place.ts < 0 ? null : wordAt(place, i), key = place.pi + ":" + i + ":" + days + ":" + (w && w.st); if (!force && told === key) return; told = key; var el = ui.word.children;
+    el[3].className = "s" + (w && (w.L > .3 || w.st === "c") ? "" : " off");
     if (!w) { el[0].textContent = el[1].textContent = ""; el[2].textContent = about(place.p); el[3].textContent = "One lamp and one door for each. Use the arrow keys or the wheel."; return; }
-    if (w.st === "n") { el[0].textContent = el[1].textContent = ""; el[2].textContent = "A door with no name yet"; el[3].textContent = (shelf ? "A card" : "A word") + " you haven't met. Nobody has finished this part."; return; }
+    if (w.st === "n") { el[0].textContent = el[1].textContent = ""; el[2].textContent = "A door with no name yet"; el[3].textContent = "A word you haven't met. Nobody has finished this part."; return; }
     el[0].textContent = w.w; el[1].textContent = w.r === w.w ? "" : w.r; el[2].textContent = w.m; var r = Math.round(recall(w) * 100);
     el[3].textContent = w.st === "l" ? "Lost. The lamp is out and the water came in." : w.st === "u" ? "Not counted yet. The lamp is off." : w.st === "c" ? (w.L > .03 ? "Still unsteady. A candle is left burning." : "Still unsteady, and left alone too long. The candle has burned down.") :
       w.L > .72 ? "Steady. " + r + "% likely to be there" + (w.S >= 60 ? ", and held long enough to live in." : ".") : (w.L > .3 ? "Fading. " : "Left too long, the lamp is failing. ") + r + "% by Anki's measure, and falling.";
-  }
-  function openAnswer(on) {
-    if (!on) { if (answerOpen) { answerOpen = false; ui.answer.hidden = true; ui.word.hidden = mode !== "place"; ui.answer.textContent = ""; } return; }
-    var w = place && place.ts >= 0 && wordAt(place, Math.round(place.ts)); if (!w || w.region === "words" || w.st === "n" || answerOpen) return;
-    answerOpen = true; A.call("reflection.card", { cid: w.id }).then(function (r) {
-      if (!answerOpen) return; ui.answer.innerHTML = '<div class="q">' + r.question + '</div><div class="a">' + r.answer + "</div>"; ui.answer.hidden = false; ui.word.hidden = true; ui.answer.scrollTop = 0;
-    }, function () { answerOpen = false; });
   }
 
   // ---------- pointing, keys ----------
@@ -642,10 +606,10 @@
   var tipAt = -2;
   function point(e) {
     if (!canvas) return; var n = at(e.clientX, e.clientY), box = n[2]; mouse.x = clamp(n[0], -1, 1); mouse.y = clamp(n[1], -1, 1);
-    if (mode !== "water") return; var u = under_(e.clientX, e.clientY), hm = home(); hover = u.hit;
+    if (mode !== "water") return; var u = under_(e.clientX, e.clientY), hm = home; hover = u.hit;
     if (mouse.down && e.buttons) { var k = water.d * 1.05 / box.height; water.tx = clamp(mouse.down.x - (e.clientX - mouse.down.px) * k * .53, hm.x - hm.w, hm.x + hm.w); water.tz = clamp(mouse.down.z - (e.clientY - mouse.down.py) * k * .64, hm.z - hm.h, hm.z + hm.h); if (Math.hypot(e.clientX - mouse.down.px, e.clientY - mouse.down.py) > 6) mouse.down.moved = true; }
     canvas.classList.toggle("can", hover >= 0); ui.tip.hidden = !(hover >= 0 && !(mouse.down && mouse.down.moved)); if (hover < 0) { tipAt = -2; return; }
-    var p = P[hover], key = hover + ":" + days; if (tipAt !== key) { tipAt = key; var c = ui.tip.children; c[0].textContent = p.title; c[0].className = p.region === "words" ? "jp" : ""; c[1].textContent = summary(p).replace(/\.$/, ""); c[2].textContent = p.region !== "words" ? "" : p.words.filter(function (i) { return W[i].st !== "n"; }).slice(0, 5).map(function (i) { return W[i].w; }).join("　"); }
+    var p = P[hover], key = hover + ":" + days; if (tipAt !== key) { tipAt = key; var c = ui.tip.children; c[0].textContent = p.title; c[0].className = "jp"; c[1].textContent = summary(p).replace(/\.$/, ""); c[2].textContent = p.words.filter(function (i) { return W[i].st !== "n"; }).slice(0, 5).map(function (i) { return W[i].w; }).join("　"); }
     // the page can be magnified: its own measure is the layer's, not the screen's
     var f = root.clientWidth / box.width, x = (e.clientX - box.left) * f, y = (e.clientY - box.top) * f, tw = ui.tip.offsetWidth, th = ui.tip.offsetHeight; ui.tip.style.transform = "translate(" + clamp(x + 18, 8, root.clientWidth - tw - 8) + "px," + clamp(y - th - 14, 8, root.clientHeight - th - 8) + "px)";
   }
@@ -657,20 +621,18 @@
     var d = mouse.down; mouse.down = null; if (!d || e.target !== canvas) return;
     if (mode === "water" && !d.moved) { var u = under_(e.clientX, e.clientY); if (u.hit >= 0) sink(u.hit); }
     else if (mode === "place") { // go to the door that was clicked
-      if (answerOpen) { openAnswer(false); return; }
       var c = placeCam(place, VIEWS.place), n = at(e.clientX, e.clientY), best = null, bd = .22, g = place.k.v[1].m.glass[0], L = place.k.m.dim[1]; for (var i = 0; i < place.n; i++) { var q = project(c.vp, g[0] * (i & 1 ? -1 : 1), g[2], -i * L); if (q[2] < .3 || q[2] > 40) continue; var a = Math.hypot((q[0] - n[0]) * 1.6, q[1] - n[1]); if (a < bd) { bd = a; best = i; } } if (best != null) place.ts = best; else walk(1); tell();
     }
   }
   var wheelAt = 0;
   function wheel(e) {
-    if (!e.ctrlKey && e.target.closest(".mn-answer")) return; // it scrolls
     e.preventDefault(); if (e.ctrlKey && mode !== "water") return; // a pinch: closer to the water, and nothing else
-    if (mode === "water") { var h = home(); water.td = clamp(water.td * Math.exp(e.deltaY * (e.ctrlKey ? .009 : .0012)), 18, h.d + 2); if (water.td > h.d - 1) { water.tx = h.x; water.tz = h.z; } else if (e.deltaY < 0) { var u = under_(e.clientX, e.clientY); if (u.x != null) { water.tx = clamp(mix(water.tx, u.x, .22), h.x - h.w, h.x + h.w); water.tz = clamp(mix(water.tz, u.z, .22), h.z - h.h, h.z + h.h); } } }
+    if (mode === "water") { var h = home; water.td = clamp(water.td * Math.exp(e.deltaY * (e.ctrlKey ? .009 : .0012)), 18, h.d + 2); if (water.td > h.d - 1) { water.tx = h.x; water.tz = h.z; } else if (e.deltaY < 0) { var u = under_(e.clientX, e.clientY); if (u.x != null) { water.tx = clamp(mix(water.tx, u.x, .22), h.x - h.w, h.x + h.w); water.tz = clamp(mix(water.tz, u.z, .22), h.z - h.h, h.z + h.h); } } }
     else if (mode === "place" && performance.now() - wheelAt > 130) { wheelAt = performance.now(); walk(e.deltaY > 0 ? 1 : -1); tell(); }
   }
   function act(a) {
-    if (a === "leave") leave(); else if (a === "rise") rise(); else if (a === "words" || a === "shelf") other(a); else if (a === "next" || a === "prev") { walk(a === "next" ? 1 : -1); tell(); }
-    else if (a === "answer") openAnswer(true); else if (a === "study") { var r = region; close(); A.study(r); }
+    if (a === "leave") leave(); else if (a === "rise") rise(); else if (a === "next" || a === "prev") { walk(a === "next" ? 1 : -1); tell(); }
+    else if (a === "study") { close(); A.study(); }
   }
   function leave() { close(); A.leave(); }
   /** Keys while the layer fills the window. app.js sends every key here, held ones too: only walking may repeat. */
@@ -680,15 +642,13 @@
     if (mode === "lights") { if (!e.repeat) { e.preventDefault(); hurry(); } return; }
     if (on === "INPUT" && k !== "Escape" && low !== "r") return; if (on === "BUTTON" && (k === "Enter" || k === " ")) { if (e.repeat) e.preventDefault(); return; }
     if (low === "r" && !e.repeat) { e.preventDefault(); leave(); return; }
-    if (k === "Escape") { e.preventDefault(); if (e.repeat) return; if (answerOpen) { openAnswer(false); return; } if (mode === "place") rise(); else if (mode === "water" || mode === "load") leave(); else if (mode === "dive") dive.quick = true; return; }
+    if (k === "Escape") { e.preventDefault(); if (e.repeat) return; if (mode === "place") rise(); else if (mode === "water" || mode === "load") leave(); else if (mode === "dive") dive.quick = true; return; }
     if (mode === "dive" && !e.repeat) { dive.quick = true; return; }
     if (mode === "place") {
-      if (k === "Enter" && !e.repeat) { e.preventDefault(); if (answerOpen) openAnswer(false); else openAnswer(true); }
-      else if (answerOpen && (k === "ArrowUp" || k === "ArrowDown")) { e.preventDefault(); ui.answer.scrollTop += k === "ArrowDown" ? 60 : -60; }
-      else if (walkKeys[low]) { e.preventDefault(); if (e.repeat && performance.now() - wheelAt < 110) return; wheelAt = performance.now(); walk(walkKeys[low]); tell(); }
-      else if (k === "Home") { e.preventDefault(); openAnswer(false); place.ts = -.85; tell(); } else if (k === "End") { e.preventDefault(); openAnswer(false); place.ts = place.n - 1; tell(); }
+      if (walkKeys[low]) { e.preventDefault(); if (e.repeat && performance.now() - wheelAt < 110) return; wheelAt = performance.now(); walk(walkKeys[low]); tell(); }
+      else if (k === "Home") { e.preventDefault(); place.ts = -.85; tell(); } else if (k === "End") { e.preventDefault(); place.ts = place.n - 1; tell(); }
     } else if (mode === "water" && !e.repeat) {
-      if (k === "1") other("words"); else if (k === "2") other("shelf"); else if (low === "s" && !ui.study.hidden) act("study"); else return; e.preventDefault();
+      if (low === "s" && !ui.study.hidden) { e.preventDefault(); act("study"); }
     }
   }
 
@@ -723,8 +683,8 @@
   function init(app) {
     A = app; if (root) return; root = document.createElement("div"); root.className = "mn behind"; root.hidden = true; root.innerHTML = '<div class="mn-hud">' + HUD + "</div>";
     var host = document.getElementById("app"); host.insertBefore(root, host.firstChild); var q = function (s) { return root.querySelector(s); };
-    ui = { head: q(".mn-head"), title: q("h1"), sub: q(".mn-head p"), bar: q(".mn-bar"), seg: q(".mn-seg"), rise: q('[data-mn="rise"]'), study: q('[data-mn="study"]'), tip: q(".mn-tip"), word: q(".mn-word"), answer: q(".mn-answer"), walk: q(".mn-walk"), ahead: q(".mn-ahead"), cap: q(".mn-cap"), load: q(".mn-load") };
-    var css = getComputedStyle(document.documentElement); JP = css.getPropertyValue("--font-jp") || JP; STORY = '"EB Garamond", ' + (css.getPropertyValue("--font-story") || STORY);
+    ui = { head: q(".mn-head"), title: q("h1"), sub: q(".mn-head p"), bar: q(".mn-bar"), rise: q('[data-mn="rise"]'), study: q('[data-mn="study"]'), tip: q(".mn-tip"), word: q(".mn-word"), walk: q(".mn-walk"), ahead: q(".mn-ahead"), cap: q(".mn-cap"), load: q(".mn-load") };
+    var css = getComputedStyle(document.documentElement); JP = css.getPropertyValue("--font-jp") || JP;
     root.addEventListener("pointermove", point); root.addEventListener("pointerdown", press); root.addEventListener("pointerup", release); root.addEventListener("wheel", wheel, { passive: false });
     root.addEventListener("click", function (e) { var b = e.target.closest("[data-mn]"); if (b) { b.blur(); act(b.dataset.mn); } });
     ui.ahead.querySelector("input").addEventListener("input", function () { ahead(+this.value); }); ui.ahead.querySelector("input").addEventListener("change", function () { this.blur(); });
@@ -734,24 +694,21 @@
     opt = { horror: s.horror_effects || "full", calm: !!(s.reduce_motion || s.quick_mode), volume: s.sfx_volume == null ? .5 : s.sfx_volume, ambience: s.ambience !== false }; Hush.level(opt.volume, opt.ambience);
   }
   function refresh() {
-    return A.call("reflection").then(function (d) {
-      var f = document.fonts; if (!f) return d; var wait = Promise.all([f.load('500 30px "EB Garamond"', "čšž a"), f.load('600 30px "EB Garamond"', "čšž a")]).catch(function () {}); // a door is painted once: its letters must be there
-      return Promise.race([wait, new Promise(function (k) { setTimeout(k, 1200); })]).then(function () { return d; });
-    }).then(function (d) { return accept(d); });
+    return A.call("reflection").then(accept);
   }
   /** Ready before it is needed: the words, the programs, then the pictures one kind at a time. */
-  function warm(all) {
+  function warm() {
     if (dead) return Promise.resolve(false);
     return (loaded ? Promise.resolve() : refresh()).then(function () {
-      return W.length ? rouse() : false; }).then(function (up) { if (!up) return false; var kindsHere = {}; P.forEach(function (p) { if (all || p.region === "words") kindsHere[p.kind] = 1; });
+      return W.length ? rouse() : false; }).then(function (up) { if (!up) return false; var kindsHere = {}; P.forEach(function (p) { kindsHere[p.kind] = 1; });
       return Object.keys(kindsHere).reduce(function (p, k) { return p.then(function () { return loadKind(k); }); }, Promise.resolve()).then(function () { return true; });
     });
   }
-  function open(reg) {
+  function open() {
     mode = "load"; veil = 0; ui.load.textContent = "Close your eyes."; chrome(); Hush.set(0, .5);
     return refresh().then(function (n) {
       if (mode !== "load") return; if (!n) { ui.load.textContent = "No words here yet. Choose a language deck in Settings first."; return; } if (!wake()) { fail(); return; }
-      region = homes[reg] ? reg : homes.words ? "words" : "shelf"; days = 0; ahead(0); toWater(); hushed = hushTo = 1; warm(true).catch(function () {}); // loaded ahead; sinking asks again and says so if it fails
+      days = 0; ahead(0); toWater(); hushed = hushTo = 1; warm().catch(function () {}); // loaded ahead; sinking asks again and says so if it fails
     }, function (e) { if (mode === "load") fail(e && e.stack ? e : null); });
   }
   function close() { putBack(); if (mode === "off") return; mode = "off"; side = null; dive = null; end = null; mouse.down = null; if (days) { days = 0; ui.ahead.querySelector("input").value = 0; ui.ahead.querySelector("b").textContent = "0 days"; W.forEach(function (w) { w.L = strength(w); }); P.forEach(share); waterDirty = true; } chrome(); Hush.set(0, 0); }
@@ -759,9 +716,9 @@
   window.Reflection = {
     init: init, options: options, warm: warm, open: open, close: close, key: key, beside: beside, show: show, answered: answered, undone: undone, lights: lights, forget: forget,
     /** Whether a word's door can stand beside its card now. */
-    can: function (reg, id) { return !dead && !!gl && !pending.length && !!(byId[reg] || {})[id]; }, stale: function () { loaded = null; }, get day() { return loaded ? loaded.day : null; },
+    can: function (id) { return !dead && !!gl && !pending.length && !!byId[id]; }, stale: function () { loaded = null; }, get day() { return loaded ? loaded.day : null; },
     // for the tests: stop the clock, step it, look inside
-    _look: { get W() { return W; }, get P() { return P; }, get mode() { return mode; }, get region() { return region; }, get place() { return place; }, get side() { return side; }, get end() { return end; }, get veil() { return veil; }, get scale() { return scale; }, get slow() { return slow; }, set slow(v) { slow = v; }, get dead() { return dead; }, get gl() { return gl; }, water: water, under: under, get kinds() { return kinds; }, homes: function () { return homes; }, sink: sink, rise: rise, session: function () { return session; }, project: function (w) { var c = waterCam(water), q = project(c.vp, w.x, 0, w.z); return [q[0], q[1]]; },
+    _look: { get W() { return W; }, get P() { return P; }, get mode() { return mode; }, get place() { return place; }, get side() { return side; }, get end() { return end; }, get veil() { return veil; }, get scale() { return scale; }, get slow() { return slow; }, set slow(v) { slow = v; }, get dead() { return dead; }, get gl() { return gl; }, water: water, under: under, get kinds() { return kinds; }, get home() { return home; }, sink: sink, rise: rise, session: function () { return session; }, project: function (w) { var c = waterCam(water), q = project(c.vp, w.x, 0, w.z); return [q[0], q[1]]; },
       hold: function (h) { hold = h; if (!h) start(); }, step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { now += dt; step(dt); } if (gl) gl.finish(); } }
   };
 })();

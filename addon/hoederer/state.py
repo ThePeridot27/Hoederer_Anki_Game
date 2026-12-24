@@ -142,8 +142,7 @@ DEFAULT_STATE: dict[str, Any] = {
         "off": [],  # lasting things put away for now
     },
     "reflection": {  # Reflection (D98): where each place lies on the water, so that none ever moves
-        "spots": {},  # region -> place -> {"x", "z", "kind"}
-        "shelf_decks": {},  # filtered shelf deck (id) -> the home decks it has drawn cards from
+        "spots": {"words": {}},  # place -> {"x", "z", "kind"}
     },
     "margins_read": [],  # ids of Ilse's margin notes the player has opened
     "hasty_seen": False,  # the one-time check for grades from a held key (D73)
@@ -283,6 +282,9 @@ class GameState:
                 if int(key) < newest:
                     day.pop("paid_cards", None)
             done.append("no_old_paid_cards")
+        # v0.19.1: the medic's shelf left Reflection (D100); where the kanji's places lie stays as it is
+        self.data["reflection"].pop("shelf_decks", None)
+        self.data["reflection"]["spots"].pop("shelf", None)
         if self.data.get("last_track") is None and self.data["days"]:
             day = self.data["days"][max(self.data["days"], key=int)]
             studies = day.get("studies_answered", 0)

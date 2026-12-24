@@ -1,11 +1,11 @@
-"""Reflection (D98): every word of the language deck and every card of the medic's shelf as a lamp in a place.
+"""Reflection (D98, D100): every word of the kanji deck as a lamp in a place.
 
 Reads the collection and never writes to it. What it keeps in the save is only where each place lies on the water, so that
 a place the player has learned to find never moves.
 
 A word belongs to the rarest part of its kanji that at least four kanji of the deck share and that a learner would know by
-sight; words without kanji go by the sound they begin with. A shelf card belongs to its topic: the topic field on its
-front, else its subdeck, else a tag. The page works out the light from Anki's own numbers (js/reflection.js).
+sight; words without kanji go by the sound they begin with. The page works out the light from Anki's own numbers
+(js/reflection.js).
 """
 
 from __future__ import annotations
@@ -27,9 +27,8 @@ FORGETTING = 0.9  # an interval is the time until this chance of recall: Anki's 
 PLAIN_DECAY = 0.5  # the curve for cards without FSRS numbers
 STEADY = 0.8235  # recall above which a lamp counts as lit (js/reflection.js: strength over .3)
 SHARED_BY = 4  # kanji that must share a part for it to name a place
-SMALLEST, LARGEST = 4, 70  # cards in a topic's place
-TOPIC_ROOM = 1.9  # a topic's name lies in front of its lights
-QUESTION_CHARS = 110
+SMALLEST = 4  # words in a place
+ROOM = 0.10  # what is left free between two places
 
 # parts a learner knows by sight although they are not words themselves
 KNOWN = set("宀广疒艹艸竹罒网彳亻言糸金門雨頁食車貝辶廴尸戸刀力又攵女子寸巾弓心手日月木止歩水火牛犬王玉田目石示禾穴立米羊耳肉自舌色虫血行衣見角足身里阜隹青非音馬魚鳥口土大夕小山川工己干")
@@ -38,8 +37,6 @@ ROWS = {"あ": "あいうえおぁぃぅぇぉ", "か": "かきくけこがぎ�
 ROW_OF = {k: row for row, kana in ROWS.items() for k in kana}
 REST = "他"  # words that share no part with others
 KINDS = ["hall", "office", "hall", "station", "office", "hall", "station", "hall", "office"]
-QUIET_TAGS = re.compile(r"^(leech|marked|siege(::|$))", re.I)
-CLOZE_RE = re.compile(r"\{\{c(\d+)::(.*?)(?:::(.*?))?\}\}", re.S)
 
 
 def is_kanji(c: str) -> bool:
@@ -96,16 +93,16 @@ def radius(count: int) -> float:
     return 0.40 * math.sqrt(count) + 0.55
 
 
-def lay_out(sizes: dict[str, int], kept: dict[str, Any], seed: int, room: float = 0.10) -> dict[str, dict[str, Any]]:
+def lay_out(sizes: dict[str, int], kept: dict[str, Any], seed: int) -> dict[str, dict[str, Any]]:
     """A spot on the water for every place. Known places stay where they are, unless one has grown into a larger one; new
-    ones are packed around them, the largest near the middle but never in rows. room: what is left free between two."""
+    ones are packed around them, the largest near the middle but never in rows."""
     rand = random.Random(seed)
-    span = 2 * max((radius(n) for n in sizes.values()), default=1.0) + room  # nothing farther apart than this can touch
+    span = 2 * max((radius(n) for n in sizes.values()), default=1.0) + ROOM  # nothing farther apart than this can touch
     taken: dict[tuple[int, int], list[tuple[float, float, float]]] = {}
 
     def fits(x: float, z: float, r: float, slack: float = 1.0) -> bool:
         cx, cz = math.floor(x / span), math.floor(z / span)
-        return all((x - tx) ** 2 + (z - tz) ** 2 > ((r + tr + room) * slack) ** 2
+        return all((x - tx) ** 2 + (z - tz) ** 2 > ((r + tr + ROOM) * slack) ** 2
                    for gx in (cx - 1, cx, cx + 1) for gz in (cz - 1, cz, cz + 1) for tx, tz, tr in taken.get((gx, gz), ()))
 
     def put(x: float, z: float, r: float) -> None:
@@ -144,7 +141,7 @@ def short(value: str, limit: int) -> str:
 
 
 def readable(raw: str) -> str:
-    """Field text for a door: no tags, formulas as they are written, a picture named as one."""
+    """Field text for a panel: no tags, formulas as they are written, a picture named as one."""
     value = re.sub(r"(?i)<(br|/p|/div|/li)[^>]*>", " ", raw or "")
     return text.plain(value) or ("a picture" if "<img" in (raw or "").lower() else "")
 
@@ -153,56 +150,29 @@ class Reflection:
     def __init__(self, engine) -> None:
         self.engine, self.col, self.state = engine, engine.col, engine.state
         self._parts: dict[str, tuple[int, str]] | None = None
-        self._cache: dict[str, tuple[Any, Any]] = {}
+        self._cache: tuple[Any, dict[int, dict[str, Any]]] = (None, {})  # (what the deck was like, its words)
 
     # what is remembered --------------------------------------------------------
 
-    def _memo(self) -> dict[str, Any]:
-        memo = self.state.data.setdefault("reflection", {})
-        memo.setdefault("spots", {})
-        memo.setdefault("shelf_decks", {})
-        return memo
-
-    def _settle(self, region: str, sizes: dict[str, int], kinds: dict[str, str] | None, seed: int) -> dict[str, dict[str, Any]]:
-        """Positions for a region's places, remembered once given."""
-        memo = self._memo()
-        kept = memo["spots"].setdefault(region, {})
-        spots = lay_out(sizes, kept, seed, 0.10 if region == "words" else TOPIC_ROOM)
+    def _settle(self, sizes: dict[str, int], kinds: dict[str, str]) -> dict[str, dict[str, Any]]:
+        """Where every place lies and what kind it is, remembered once given."""
+        kept = self.state.data.setdefault("reflection", {}).setdefault("spots", {}).setdefault("words", {})
+        spots = lay_out(sizes, kept, 11)
         changed = False
         for key, spot in spots.items():
             old = kept.get(key)
             if old and (old["x"], old["z"]) == (spot["x"], spot["z"]):
                 continue
-            if kinds:
-                spot["kind"] = (old or {}).get("kind") or kinds[key]
+            spot["kind"] = (old or {}).get("kind") or kinds[key]
             kept[key], changed = spot, True
         if changed:
             self.state.save()
         return kept
 
-    # decks -----------------------------------------------------------------------
-
-    def _ids(self, name: str | None) -> list[int]:
+    def _deck_ids(self) -> list[int]:
+        name = self.engine.deck_name()
         did = self.col.decks.id_for_name(name) if name else None
         return list(self.col.decks.deck_and_child_ids(did)) if did else []
-
-    def shelf_decks(self) -> list[int]:
-        """The decks the medic's shelf draws from. A filtered deck only borrows cards, so its cards' own decks are
-        remembered; otherwise a topic would leave the water whenever none of it is gathered."""
-        name = self.engine.studies_deck_name()
-        if not name:
-            return []
-        words = set(self._ids(self.engine.deck_name()))
-        if not self.engine.is_filtered(name):
-            return [d for d in self._ids(name) if d not in words]
-        memo = self._memo()
-        did = self.col.decks.id_for_name(name)
-        homes = set(self.col.db.list("select distinct odid from cards where did = ? and odid != 0", did)) - words
-        known = {int(d) for d in memo["shelf_decks"].get(str(did), []) if self.col.decks.name_if_exists(int(d))}
-        if homes - known:
-            memo["shelf_decks"][str(did)] = sorted(known | homes)
-            self.state.save()
-        return sorted((known | homes) - words)
 
     # the light of one card ----------------------------------------------------------
 
@@ -249,13 +219,12 @@ class Reflection:
             f"select r.cid, max(r.id) from revlog r join cards c on c.id = r.cid where (c.did in ({where}) or c.odid in ({where})) and r.ease > 0 group by r.cid")}
 
     def _rows(self, dids: list[int]) -> list[tuple]:
-        """(nid, mid, flds, tags, ord, did, queue, light columns...) of every card in these decks."""
+        """(nid, queue, tags, light columns...) of every card in these decks."""
         if not dids:
             return []
         where = ",".join(str(int(d)) for d in dids)
         return self.col.db.all(
-            "select n.id, n.mid, c.ord, case when c.odid then c.odid else c.did end, c.queue, n.tags,"
-            " c.id, c.type, c.due, c.odue, c.odid, c.ivl, c.data"
+            "select n.id, c.queue, n.tags, c.id, c.type, c.due, c.odue, c.odid, c.ivl, c.data"
             f" from cards c join notes n on n.id = c.nid where c.did in ({where}) or c.odid in ({where}) order by n.id, c.ord")
 
     def _stamp(self, dids: list[int], *more: Any) -> tuple:
@@ -264,18 +233,14 @@ class Reflection:
         return (tuple(dids), *more, *self.col.db.first(
             f"select count(), coalesce(max(n.mod), 0), coalesce(sum(n.id % 9973), 0) from notes n where n.id in (select nid from cards where did in ({where}) or odid in ({where}))"))
 
-    def _fields(self, nids: list[int]) -> dict[int, str]:
-        from anki.utils import ids2str
-        return dict(self.col.db.all(f"select id, flds from notes where id in {ids2str(nids)}")) if nids else {}
-
     # the words ------------------------------------------------------------------------
 
     def _words(self, dids: list[int]) -> dict[int, dict[str, Any]]:
         """Every note of the language deck: its word, and the place it belongs to."""
         overrides = self.state.settings.get("field_overrides", {})
         stamp = self._stamp(dids, json.dumps(overrides, sort_keys=True))
-        if self._cache.get("words", (None,))[0] == stamp:
-            return self._cache["words"][1]
+        if self._cache[0] == stamp:
+            return self._cache[1]
         from . import fields as fieldmap
         where: dict[int, dict[str, int]] = {}
         notes = self.col.db.all(
@@ -309,14 +274,12 @@ class Reflection:
             for i in members:
                 _, nid, word, reading, meaning = found[i]
                 out[nid] = {"place": key, "at": i, "word": word, "reading": reading, "meaning": meaning}
-        self._cache["words"] = (stamp, out)
+        self._cache = (stamp, out)
         return out
 
-    def _word_region(self, at: Moment) -> dict[str, Any] | None:
-        dids = self._ids(self.engine.deck_name())
+    def _places(self, at: Moment) -> list[dict[str, Any]]:
+        dids = self._deck_ids()
         words = self._words(dids)
-        if not words:
-            return None
         sizes = collections.Counter(w["place"] for w in words.values())
         # the order of first appearance decides ties, so sort by the first word of each place
         first: dict[str, int] = {}
@@ -324,11 +287,11 @@ class Reflection:
             first[w["place"]] = min(first.get(w["place"], 1 << 30), w["at"])
         ranked = sorted(sizes, key=lambda k: (-sizes[k], first[k]))
         kinds = {k: "station" if k.startswith("~") else KINDS[j % len(KINDS)] for j, k in enumerate(ranked)}
-        spots = self._settle("words", {k: sizes[k] for k in ranked}, kinds, 11)
+        spots = self._settle({k: sizes[k] for k in ranked}, kinds)
         last = self._last_answers(dids)
         lamps: dict[str, list] = {k: [] for k in ranked}
         best: dict[int, list] = {}
-        for nid, _mid, _ord, _did, queue, tags, *row in self._rows(dids):
+        for nid, queue, tags, *row in self._rows(dids):
             if nid not in words or queue == -1:
                 continue
             light = self._light(tuple(row), tags, at, last)
@@ -342,131 +305,26 @@ class Reflection:
             if lamps[key]:
                 places.append({"key": key, "title": key.lstrip("~"), "kana": key.startswith("~"), "r": round(radius(sizes[key]), 2),
                                "x": spots[key]["x"], "z": spots[key]["z"], "kind": spots[key].get("kind", kinds[key]), "words": lamps[key]})
-        return {"key": "words", "deck": self.engine.deck_name(), "places": places} if places else None
-
-    # the medic's shelf ------------------------------------------------------------------
-
-    def _roles(self, mid: int, ordinal: int, notes: list[str]) -> tuple[str | None, str | None]:
-        """(question field, topic field) of a note type, by the same rules the shelf itself uses (engine.prompt_parts)."""
-        nt = self.col.models.get(mid)
-        if not nt:
-            return None, None
-        names = [f["name"] for f in nt["flds"]]
-        tmpls = nt["tmpls"]
-        tmpl = tmpls[ordinal] if nt.get("type") != 1 and ordinal < len(tmpls) else tmpls[0]
-        shown = [f for f in self.engine.template_fields(tmpl["qfmt"]) if f in names]
-        shown = shown or names[:1]
-        asked: collections.Counter = collections.Counter()
-        labels: collections.Counter = collections.Counter()
-        for flds in notes[:7]:
-            values = dict(zip(names, flds.split("\x1f")))
-            if nt.get("type") == 1:
-                cloze = next((f for f in shown if CLOZE_RE.search(values.get(f, ""))), None)
-                if cloze:
-                    asked[cloze] += 2
-            for part in self.engine.prompt_parts(nt, {f: values.get(f, "") for f in shown}):
-                if part["role"] == "question":
-                    asked[part["field"]] += 1
-                elif part["role"] == "label":
-                    labels[part["field"]] += 1
-        question = asked.most_common(1)[0][0] if asked else shown[0]
-        for field, _ in sorted(labels.items(), key=lambda fc: shown.index(fc[0])):
-            ratio, count = self.engine._distinct_ratio(mid, names.index(field))
-            if field != question and count >= 8 and ratio < 0.35:
-                return question, field
-        return question, None
-
-    def _topics(self, dids: list[int]) -> dict[int, dict[str, Any]]:
-        """Every card of the shelf: its question, and the place its topic has."""
-        layout = self.state.settings.get("studies_layout", {})
-        stamp = self._stamp(dids, json.dumps(layout, sort_keys=True), self.engine.studies_deck_name())
-        if self._cache.get("shelf", (None,))[0] == stamp:
-            return self._cache["shelf"][1]
-        rows = self._rows(dids)
-        flds = self._fields(sorted({r[0] for r in rows}))
-        by_type: dict[tuple[int, int], list[str]] = {}
-        for nid, mid, ordinal, *_ in rows:
-            by_type.setdefault((mid, ordinal), []).append(flds[nid])
-        roles, names = {}, {}
-        for (mid, ordinal), notes in by_type.items():
-            roles[mid, ordinal] = self._roles(mid, ordinal, notes)
-            names[mid] = [f["name"] for f in (self.col.models.get(mid) or {"flds": []})["flds"]]
-        decks = {d: (self.col.decks.name_if_exists(d) or "").split("::")[-1] for d in dids}
-        tag_count = collections.Counter(t for _, _, _, _, _, tags, *_ in rows for t in tags.split() if not QUIET_TAGS.match(t))
-        useful = {t for t, n in tag_count.items() if SMALLEST <= n <= 0.7 * len(rows)}
-        many_decks = len({r[3] for r in rows}) > 1
-        cards = []
-        for nid, mid, ordinal, did, _queue, tags, cid, *_ in rows:
-            values = dict(zip(names[mid], flds[nid].split("\x1f")))
-            question, topic = roles[mid, ordinal]
-            raw = values.get(question or "", "")
-            raw = CLOZE_RE.sub(lambda m: f"[{m.group(3) or '…'}]" if int(m.group(1)) == ordinal + 1 else m.group(2), raw)  # noqa: B023
-            title = readable(values.get(topic, "")) if topic else ""
-            if not title and many_decks:
-                title = decks.get(did, "")
-            if not title:
-                own = [t for t in tags.split() if t in useful]
-                title = max(own, key=lambda t: (t.count("::"), tag_count[t])).split("::")[-1].replace("_", " ") if own else ""
-            cards.append((cid, short(readable(raw), QUESTION_CHARS), short(title or decks.get(did, "") or "The shelf", 60)))
-        groups: dict[str, list[int]] = {}
-        for i, (_cid, _q, title) in enumerate(cards):
-            groups.setdefault(title.casefold(), []).append(i)
-        rest = [k for k, m in groups.items() if len(m) < SMALLEST]
-        if len(rest) > 1 or (rest and len(groups) > 1):
-            loose = sorted(i for k in rest for i in groups.pop(k))
-            groups["~rest"] = loose
-        out = {}
-        for key, members in groups.items():
-            title = "Everything else" if key == "~rest" else cards[members[0]][2]
-            pieces = math.ceil(len(members) / LARGEST)
-            for n in range(pieces):
-                chunk = members[n * LARGEST:(n + 1) * LARGEST]
-                name = f"{title} {n + 1}" if pieces > 1 else title
-                for i in chunk:
-                    out[cards[i][0]] = {"place": key if n == 0 else f"{key}#{n + 1}", "title": name, "topic": title, "question": cards[i][1]}
-        self._cache["shelf"] = (stamp, out)
-        return out
-
-    def _shelf_region(self, at: Moment) -> dict[str, Any] | None:
-        dids, at = self.shelf_decks(), at._replace(counting=False)
-        cards = self._topics(dids) if dids else {}
-        if not cards:
-            return None
-        sizes = collections.Counter(c["place"] for c in cards.values())
-        ranked = sorted(sizes, key=lambda k: (-sizes[k], k))
-        spots = self._settle("shelf", {k: sizes[k] for k in ranked}, None, 23)
-        last = self._last_answers(dids)
-        lamps: dict[str, list] = {}
-        titles = {}
-        for _nid, _mid, _ord, _did, queue, tags, *row in self._rows(dids):
-            card = cards.get(row[0])
-            if not card or queue == -1:
-                continue
-            titles[card["place"]] = card["title"]
-            lamps.setdefault(card["place"], []).append([row[0], card["question"], "", "", *self._light(tuple(row), tags, at, last)])
-        places = [{"key": k, "title": titles[k], "kana": False, "r": round(radius(sizes[k]), 2), "x": spots[k]["x"], "z": spots[k]["z"], "kind": "library", "words": lamps[k]}
-                  for k in ranked if k in lamps]
-        return {"key": "shelf", "deck": self.engine.studies_deck_name(), "places": places} if places else None
+        return places
 
     # what the page asks for ------------------------------------------------------------
 
     def payload(self) -> dict[str, Any]:
-        at = self._moment()
-        regions = [r for r in (self._word_region(at), self._shelf_region(at)) if r]
-        return {"regions": regions, "day": self.engine.today()}
+        return {"places": self._places(self._moment()), "day": self.engine.today()}
 
     def light(self, cid: int) -> dict[str, Any] | None:
-        """The light of a card's lamp as it is now: sent along with every answer, so it changes without asking again."""
+        """The light of a word's lamp as it is now: sent along with every answer, so it changes without asking again."""
         home = self.col.db.first("select nid, did, odid from cards where id = ?", cid)
         if not home:
             return None
         nid, did, odid = home
-        words = set(self._ids(self.engine.deck_name()))
-        shelf = not (did in words or odid in words)
+        words = set(self._deck_ids())
+        if did not in words and odid not in words:  # a Siege can go on over another deck
+            return None
         rows = self.col.db.all("select n.tags, c.queue, c.did, c.id, c.type, c.due, c.odue, c.odid, c.ivl, c.data from cards c join notes n on n.id = c.nid where c.nid = ?", nid)
-        at, best = self._moment()._replace(**({"counting": False} if shelf else {})), None
+        at, best = self._moment(), None
         for tags, queue, own, *row in rows:  # a word with several cards has one lamp
-            if row[0] != cid and (shelf or queue == -1 or not (own in words or row[4] in words)):
+            if row[0] != cid and (queue == -1 or not (own in words or row[4] in words)):
                 continue
             last = {}
             if not self.col.get_config("fsrs"):
@@ -475,30 +333,19 @@ class Reflection:
             light = self._light(tuple(row), tags, at, last)
             if best is None or worse(light, best):
                 best = light
-        return {"region": "shelf" if shelf else "words", "id": cid if shelf else nid, "light": best}
+        return {"id": nid, "light": best}
 
     def lit(self) -> dict[str, int]:
-        """How many words of the language deck have their lamp on, for the bowl on the war table."""
-        dids = self._ids(self.engine.deck_name())
+        """How many words of the kanji deck have their lamp on, for the bowl on the war table."""
+        dids = self._deck_ids()
         at, last, best = self._moment(), self._last_answers(dids), {}
-        for nid, _mid, _ord, _did, queue, tags, *row in self._rows(dids):
+        for nid, queue, tags, *row in self._rows(dids):
             if queue != -1:
                 light = self._light(tuple(row), tags, at, last)
                 if nid not in best or worse(light, best[nid]):
                     best[nid] = light
         met = [b for b in best.values() if b[0] != "n"]
         return {"lit": sum(b[0] == "h" and recall(*b[1:]) > STEADY for b in met), "met": len(met), "day": self.engine.today()}
-
-    def card(self, cid: int) -> dict[str, Any]:
-        """The whole question and answer of a shelf card, for the player standing at its door."""
-        try:
-            card = self.col.get_card(cid)
-        except Exception:  # deleted since the water was drawn
-            return {"question": "", "answer": ""}
-        payload = self.engine.studies_payload(card)
-        question = "<br>".join(p["html"] for p in payload["prompt_parts"] if p["role"] == "question") or payload["prompt"]
-        return {"question": question, "answer": payload["answer"]}
-
 
 def recall(stability: float, ago: float, decay: float) -> float:
     """Anki's forgetting curve: the chance a card is still there after `ago` days."""
