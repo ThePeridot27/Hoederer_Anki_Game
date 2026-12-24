@@ -17,13 +17,14 @@ from aqt.webview import AnkiWebView
 from . import chest, effects, portraits, stores
 from .engine import Engine, GameError
 from .lines import Lines, part_of_day
+from .reflection import Reflection
 from .state import GameState, SaveError
 from .story import StoryBook
 
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.18.1 (Dagmar's stall)"
+VERSION = "0.19.0 (Reflection)"
 MIN_SIZE = (820, 520)  # fits a 1366 x 768 laptop at 125% scaling
 DESIGN = (1280, 720)  # the window size the page is laid out for; everything scales from it (D81)
 GEOMETRY_KEY = "hoederer_camp"
@@ -61,6 +62,7 @@ class GameWindow(QDialog):
             self.state.data["last_version"] = VERSION
             self.state.save()
         self.engine = Engine(mw.col, self.state)
+        self.mind = Reflection(self.engine)
         self.lines = Lines(os.path.join(ADDON_ROOT, "content", "lines_m1.json"), self.state,
                            os.path.join(ADDON_ROOT, "content", "camp_lines.sealed"))
         self.story = StoryBook(os.path.join(ADDON_ROOT, "story", "story.sealed"), self.state)
@@ -69,6 +71,7 @@ class GameWindow(QDialog):
         self._hasty_ids: list[int] | None = None
         self._last_dir = os.path.expanduser("~")
         self._studies_session = 0  # cards answered in the current studies session
+        self._lit = 0  # the card answered last, whose lamp an undo turns back
         self._save_warned: str | None = None
         if self.state.data["phase"] == "unset":
             self.state.data["phase"] = "siege" if self.engine.siege_pool() else "campaign"
@@ -80,7 +83,7 @@ class GameWindow(QDialog):
             body = f.read()
         self.web.stdHtml(
             body,
-            css=[base + "css/fonts.css", base + "css/game.css", base + "css/table.css", base + "css/map.css", base + "css/stores.css"],
+            css=[base + "css/fonts.css", base + "css/game.css", base + "css/table.css", base + "css/map.css", base + "css/stores.css", base + "css/reflection.css"],
             js=[
                 base + "vendor/wanakana.min.js",
                 base + "vendor/ink.js",
@@ -99,6 +102,9 @@ class GameWindow(QDialog):
                 base + "js/table_art.js",
                 base + "js/table.js",
                 base + "js/stage.js",
+                base + "js/hush.js",
+                base + "js/reflection_art.js",
+                base + "js/reflection.js",
                 base + "js/app.js",
             ],
             context=self,
@@ -370,6 +376,7 @@ class GameWindow(QDialog):
             "stores": self._stores(),
             "chest": chest.payload(self.state, self.margins),
             "hasty": self._hasty(),
+            "mind": self.mind.lit(),
         }
 
     def _hasty(self) -> int:
@@ -451,6 +458,23 @@ class GameWindow(QDialog):
         except ValueError as err:
             raise GameError(str(err)) from err
         return {"chest": chest.payload(self.state, self.margins)}
+
+    # commands: Reflection (D98), which only looks ------------------------------------
+
+    def cmd_reflection(self) -> dict[str, Any]:
+        return self.mind.payload()
+
+    def _lamp(self, cid: int) -> dict[str, Any] | None:
+        """An answered card's light. Only a picture: whatever goes wrong here, the answer stands."""
+        self._lit = cid
+        try:
+            return self.mind.light(cid)
+        except Exception:
+            self._log_error("reflection.light")
+            return None
+
+    def cmd_reflection_card(self, cid: int) -> dict[str, Any]:
+        return self.mind.card(int(cid))
 
     def cmd_settings_set(self, key: str, value: Any) -> dict[str, Any]:
         if key == "deck" and value and value not in self.engine.deck_names():
@@ -620,6 +644,7 @@ class GameWindow(QDialog):
         info = self.engine.current_info(int(cid))
         result = self.engine.siege_answer(int(cid), outcome)
         delta = self._record(meta, rating="good" if outcome == "keep" else "again", siege_outcome=outcome, cid=int(cid), info=info)
+        result["light"] = self._lamp(int(cid))
         result.update(self._pay_info(delta))
         if result.get("leech"):
             result["line"] = self.lines.pick("leech")
@@ -650,6 +675,7 @@ class GameWindow(QDialog):
         info = self.engine.current_info(int(cid))
         result = self.engine.contract_answer(int(cid), rating)
         delta = self._record(meta, rating=rating, cid=int(cid), info=info)
+        result["light"] = self._lamp(int(cid))
         result.update(self._pay_info(delta))
         if result.get("leech"):
             result["line"] = self.lines.pick("leech")
@@ -716,6 +742,7 @@ class GameWindow(QDialog):
         info = self.engine.current_info(int(cid))
         result = self.engine.studies_answer(int(cid), rating)
         delta = self._record(meta, rating=rating, track="studies", cid=int(cid), info=info)
+        result["light"] = self._lamp(int(cid))
         self._studies_session += 1
         result["paid"] = delta["supplies"]
         result.update(self._extras(delta))
@@ -778,12 +805,13 @@ class GameWindow(QDialog):
 
     def cmd_undo(self) -> dict[str, Any]:
         name = self.engine.undo()
+        lamp = self._lit
         last = self.state._undo_stack[-1] if self.state._undo_stack else None
         self.state.undo_last_answer()
         if last and last.get("studies_answered"):
             self._studies_session = max(0, self._studies_session - 1)
         return {"undone": name, "refund": last["supplies"] if last else 0, "today": self.state.studies_today(self.engine.today()),
-                "pack": effects.pack(self.state.data, self.engine.today())}
+                "pack": effects.pack(self.state.data, self.engine.today()), "light": self._lamp(lamp) if lamp else None}
 
     def cmd_card_bury(self, cid: int) -> dict[str, Any]:
         self.engine.bury(int(cid))

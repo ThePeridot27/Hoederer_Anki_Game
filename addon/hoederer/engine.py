@@ -17,7 +17,7 @@ from typing import Any
 
 from anki.collection import Collection, SearchNode  # import first: avoids a circular import
 from anki.cards import Card
-from anki.errors import FilteredDeckError
+from anki.errors import FilteredDeckError, InvalidInput
 from anki.scheduler.v3 import CardAnswer
 from anki.utils import ids2str
 
@@ -426,6 +426,9 @@ class Engine:
         if status["today"] >= status["cap"]:
             self._current = None
             return {"done": True, "broken": False, "status": status}
+        # Anki may still hold the queue it built to count the shelf's cards, and refuses any answer that isn't at the top of
+        # it: the first word held in a sitting failed (until v0.19). Selecting the Siege's own deck lets that queue go.
+        self.select_deck(self.col.decks.name_if_exists(siege["deck_id"]) if siege.get("deck_id") else None)
         cid = self.siege_pool()[0]
         card = self.col.get_card(cid)
         card.start_timer()
@@ -750,7 +753,11 @@ class Engine:
         new_state = states.again if value == CardAnswer.AGAIN else states.good
         leech = value == CardAnswer.AGAIN and self.col.sched.state_is_leech(new_state)
         answer = self.col.sched.build_answer(card=cur["card"], states=states, rating=value)
-        self.col.sched.answer_card(answer)
+        try:
+            self.col.sched.answer_card(answer)
+        except InvalidInput:
+            # a queue built since the card was shown (by Anki's own window, say). The refusal changed nothing and dropped it.
+            self.col.sched.answer_card(answer)
         self._current = None
         self._mark_undo()
         return {"leech": leech, "reset": False}

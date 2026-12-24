@@ -26,6 +26,8 @@ This is an Anki add-on game ("A Spared Life"). The plan of record is the **proje
 - The campaign map is `js/map.js` (D84): WebGL over two rendered pictures, with a plain-canvas version where WebGL can't run; change both when you change the fog. `tools/art/geography.py` and the points in `map.js` must agree. A new `map` knot tag needs a mark in `drawMarks` and a place in `PLACES`; what isn't reached is never named or drawn, only landscape lies under the fog.
 - Zoom (`stage.js`, D85) glides: events only move a target, a frame loop follows it, and `will-change` is on only while it moves. The way out from a sharp picture is glided on a copy of the page kept in a closed shadow tree (D88); don't change `#app`'s own styles while it is on stage, because any of them can redraw the whole page. Read `Stage.resting()` before measuring. Anything that draws every frame waits until it rests.
 - Dagmar's stall is `stores.py` (goods, satchel, road), `effects.py` (what an answer brings) and `js/stores.js`. A new thing needs: an entry in `stores.py`, a model in `tools/art/stall.py`, its effect with undo, a test. The pictures are placed by the point the thing stands on.
+- Reflection (D98) is `hoederer/reflection.py` (reads Anki, never writes; where a place lies is kept in the save so it never moves), `js/reflection.js` (one layer under `#screen` with one canvas, used three ways: `open`, `beside` a card, `lights` after a session) and `js/hush.js` (its sounds). **What happens in the dark is written in reflection.js: don't tell the player.** It may only listen to a card: it never delays one, takes no clicks or keys beside one, and never shows a word the card asks for. Everything must go on without WebGL2. Places are modelled and lit in `tools/art/reflection/`.
+- Esc on any new full-window screen must stop at the page (`stopPropagation`), or Anki's own web view closes the window.
 - Sounds are built by `tools/sounds/make_bank.py`. A sound starts after a moment of silence and rings out; what has a melody is never re-pitched.
 
 ## Before you hand anything over
@@ -36,6 +38,7 @@ python -m pytest tests -q
 node tests/checker.test.js && node tests/tiers.test.js && node tests/story_paths.test.js   # the last walks every episode down random paths
 bash tests/smoke/run_smoke.sh      # real Anki, headless; must print only PASS lines
 python tools/preview/build_preview.py && python tests/ui/ui_checks.py   # the page at small-laptop size; then screenshot the screens you touched
+python tests/ui/reflection_checks.py   # Reflection, with a stepped clock (no graphics card needed)
 python tools/build.py
 ```
 
@@ -47,4 +50,5 @@ python tools/build.py
 - `stdHtml` accepts absolute `/_addons/<folder>/web/...` paths; media files resolve relative to the page base (the media server).
 - Arbitrary-card grading uses `col._backend.get_scheduling_states(card_id)`; queue grading uses the states from `get_queued_cards`.
 - Headless Anki shows a language picker on a fresh base folder; `tests/smoke/run_smoke.sh` pre-seeds prefs to avoid it.
+- Anki refuses an answer ("not at top of queue") while it holds a queue built for something else, such as counting another deck. Select the card's deck before showing it.
 - Ink: `|` is special in plain text, so woven words use `«漢字/かな/gloss»`; furigana uses `漢字《かな》`; translations use `⟨…⟩`. Always write choices as `* [text]` so the text isn't echoed. A title card is a content line tagged `# title_card`.

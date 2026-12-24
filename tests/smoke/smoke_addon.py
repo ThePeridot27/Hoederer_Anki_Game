@@ -1,5 +1,5 @@
 """Integration smoke test: runs inside a real Anki 26.09.3 (offscreen), drives the camp window."""
-import json, os, traceback
+import json, os, time, traceback
 from aqt import mw, gui_hooks
 from aqt.qt import QTimer
 
@@ -43,6 +43,10 @@ def populate():
         col.db.execute("update cards set due = due - 100000 where queue = 1")
     ids = col.find_cards(f'"deck:{DECK}" is:review')
     col.db.execute(f"update cards set due = ? where id in ({','.join(map(str, ids))})", col.sched.today - 40)
+    # really answered sixty days ago, not a moment before the game was first opened
+    col.db.execute("update revlog set id = id - 5184000000")
+    for cid, data in col.db.all("select id, data from cards where data like '%lrt%'"):
+        info = json.loads(data); info["lrt"] -= 5184000; col.db.execute("update cards set data = ? where id = ?", json.dumps(info), cid)
     L("populated; overdue", len(ids))
     psy = col.decks.id("Psychology::Social")
     n = col.new_note(col.models.by_name("Basic")); n["Front"] = "Who proposed the hierarchy of needs?"; n["Back"] = "Abraham Maslow"; col.add_note(n, psy)
@@ -266,6 +270,39 @@ def run():
         def resized(): win.resize(1000, 640)
         py(resized); wait(400)
         py(lambda: results.__setitem__("resize_fits", abs(win.web.zoomFactor() - fit()) < 0.01 and win.web.width() < 1010)); js("innerWidth + 'x' + innerHeight", "page_size_small")
+        # Reflection (D98): the water, a place and a card's lamp, drawn by Anki's own Chromium from the real collection
+        def wide(): win.resize(1280, 800); win.cmd_settings_set("studies_deck", "Psychology")
+        py(wide); js("Game._reload()"); wait(700)
+        js("document.querySelector('.t-bowl .t-name i').textContent", "mind_bowl")
+        # without a graphics card a frame takes a second: the clock is stopped and stepped, and only the last picture is drawn
+        js("""window.LK = Reflection._look; LK.hold(true); window.fast = function (sec) { var g = LK.gl; if (!g) return; var n = Math.max(2, Math.round(sec / .05)); g.drawArrays = g.drawElements = function () {}; LK.step(.05, n - 1); delete g.drawArrays; delete g.drawElements; LK.step(.05, 1); };
+              window.till = function (cond) { window.__til = 0; (function go() { if (cond()) { window.__til = 1; return; } fast(.4); setTimeout(go, 60); })(); }; 1""")
+        def till(cond): js("till(function () { return " + cond + "; }); 1"); until("window.__til === 1", 60000)  # noqa: E731
+        js(key % ("r", "false", "false"))
+        until("LK.mode === 'water' || LK.dead", 20000); js("fast(2)"); wait(500); grab("k_water.png")
+        js("[LK.dead, LK.W.length, LK.P.length, LK.W.filter(function (w) { return w.st === 'u'; }).length, LK.W.filter(function (w) { return w.st === 'h' && w.region === 'words'; }).length].join()", "mind_water")
+        js("LK.sink(LK.P.findIndex(function (p) { return p.region === 'words'; }))")
+        till("LK.mode === 'place'"); js(key % ("ArrowRight", "false", "false")); js("fast(3)"); wait(500); grab("l_place.png")
+        js("LK.place && LK.place.k.v.every(function (v) { return v.m.idx > 0; }) + ',' + document.querySelector('.mn-word').innerText.length", "mind_place")
+        js(key % ("Escape", "false", "false")); till("LK.mode === 'water'")
+        js("LK.sink(LK.P.findIndex(function (p) { return p.region === 'shelf'; }))"); till("LK.mode === 'place'")
+        js(key % ("ArrowRight", "false", "false")); js(key % ("End", "false", "false")); js("fast(3)"); js("LK.place.p.words.forEach(function (i) { if (LK.W[i].st === 'n') LK.W[i].st = 'c'; })"); js(key % ("Enter", "false", "false")); wait(700); grab("m_shelf.png")
+        js("document.querySelector('.mn-answer').innerText.length", "mind_answer")
+        js(key % ("r", "false", "false")); wait(400); js("[Game._state.screen, LK.mode].join()", "mind_left")
+        def clean(): results["_cards"] = win.mw.col.db.all("select id, type, due, ivl, data from cards order by id")
+        py(clean)
+        js("startLang = document.querySelector('[data-action=siege-start]'); startLang && startLang.click()")
+        until("LK.mode === 'beside'", 20000); till("LK.side && LK.side.ready && LK.veil >= 1"); js("fast(.5)"); wait(500); grab("n_beside.png")
+        js("[Game._state.card.word, LK.side.w.w, LK.side.w.st].join()", "mind_beside")
+        js("(function(){var i=document.getElementById('answer'); i.value=Game._state.card.readings[0]; })()"); js(key % ("Enter", "false", "false")); js("fast(1.5)"); wait(500); grab("o_lit.png")
+        js("LK.side.w.st + LK.side.w.L", "mind_lit"); js("window.__third = Game._state.card.cid"); js(key % ("Enter", "false", "false"))
+        until("Game._state.card && Game._state.card.cid !== window.__third"); wait(600)
+        js("(function (l) { var w = LK.W.filter(function (w) { return w.id === l.id; })[0]; return [LK.session().list.length, l.st, l.ago < .01].join(); })(LK.session().list[0])", "mind_answered")
+        js(key % ("Escape", "false", "false")); js("document.querySelector('[data-action=fall-back]').click()"); until("LK.mode === 'lights'", 8000); till("!document.querySelector('.mn-cap').hidden"); js("fast(.8)"); wait(500); grab("p_lights.png")
+        js("document.querySelector('.mn-cap').innerText", "mind_caption"); js(key % ("Enter", "false", "false")); until("Game._state.screen === 'debrief'", 15000)
+        def one_answer():  # looking changed nothing; only the answered card did
+            now = win.mw.col.db.all("select id, type, due, ivl, data from cards order by id"); results["mind_changed"] = sum(1 for a, b in zip(results.pop("_cards"), now) if a != b)
+        py(one_answer)
         js("Game._reload()"); wait(400)
         js("Game._state.restart === false", "no_restart_notice")
         js("Bridge.call('log', {message: 'smoke: page error logging works', where: 'smoke'}).then(function () { window.__logok = 1; })")
@@ -273,6 +310,7 @@ def run():
         def check_log():
             p = os.path.join(os.path.dirname(W.__file__), "..", "user_files", "error.log")
             results["page_log_written"] = os.path.exists(p) and "page error logging works" in open(p, encoding="utf-8").read()
+            if os.path.exists(p): open(os.path.join(OUT, "error.log"), "w").write(open(p, encoding="utf-8").read())
         py(check_log)
         js("document.body.innerText.indexOf('Something went wrong') >= 0", "error_toast_seen")
         def esc_stays():
@@ -289,12 +327,14 @@ def run():
                 visible = False
             results["closed"] = W.GameWindow.instance is None and not visible
         py(closed)
+        begun = time.time()
         def chain(i=0):
             if i >= len(steps): finish(True); return
+            if i % 10 == 0: L(f"step {i} of {len(steps)} after {time.time() - begun:.0f} s")
             steps[i](lambda: chain(i + 1))
         chain()
     except Exception:
         L(traceback.format_exc()); results["fatal"] = traceback.format_exc(); finish(False)
 
 gui_hooks.main_window_did_init.append(lambda: QTimer.singleShot(1500, run))
-QTimer.singleShot(150000, lambda: (L("timeout"), finish(False)))
+QTimer.singleShot(280000, lambda: (L("timeout"), finish(False)))

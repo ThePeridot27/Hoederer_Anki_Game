@@ -32,7 +32,7 @@
    *  page, too faint to see: that way the browser really has it drawn, and showing it costs nothing. */
   function rehearse() {
     soon = 0;
-    if (moving || drawn <= 1 || still() || app.querySelector(".mv")) return; // the map has a camera of its own
+    if (moving || drawn <= 1 || still() || app.querySelector(".mv, .mn.on")) return; // the map and the water have cameras of their own
     if (!under) {
       under = document.createElement("div");
       under.setAttribute("aria-hidden", "true"); under.setAttribute("inert", "");
@@ -122,7 +122,7 @@
   }
 
   function onWheel(e) {
-    if (e.target.closest && e.target.closest(".cz-preview, .mv")) return; // there the wheel frames a portrait, or moves over the map
+    if (e.target.closest && e.target.closest(".cz-preview, .mv, .mn.full")) return; // there the wheel frames a portrait, or moves over the map
     var k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1, dx = e.deltaX * k, dy = e.deltaY * k;
     if (e.ctrlKey || e.metaKey) { // a pinch arrives as Ctrl + wheel, in small steps
       e.preventDefault(); e.stopPropagation();

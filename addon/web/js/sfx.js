@@ -410,6 +410,8 @@
       var t = ctx.currentTime, g = ambOut.gain;
       g.cancelScheduledValues(t); g.setTargetAtTime(0.35, t, 0.08); g.setTargetAtTime(1, t + (seconds || 2.2), 0.5);
     },
+    /** The game's own outputs, for sounds made elsewhere (hush.js): out is limited, amb is ducked under a spoken word. */
+    bus: function () { var c = ac(); return c ? { ctx: c, out: out, amb: ambOut } : null; },
     prepare: prepare,
     play: play,
     ambience: setAmbience,

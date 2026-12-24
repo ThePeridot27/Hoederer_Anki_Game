@@ -91,6 +91,9 @@ elif sys.argv[1] == "--stall":
     write_js("stall_art.js", "STALL_ART", "stall", ". The corner is the point it stands on; the last four are the thing itself within its picture, without the shadow")
 else:
     src, spread, out = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None, os.path.join(ROOT, "addon", "web", "img", "table")
+    with open(os.path.join(ROOT, "addon", "web", "js", "table_art.js"), encoding="utf-8") as fh:  # things not rendered again keep their place
+        old = fh.read()
+    where.update(json.loads(old[old.index("{"):old.rindex(";")]))
     for path, name in pictures(src):
         pack(path, name, (-440, -170, 2160, 960) if name == "table" else box_of(src, name), out)
     if spread:  # the same book, close: scaled so that it fills the page

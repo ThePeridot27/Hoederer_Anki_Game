@@ -50,6 +50,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "ui_zoom": 100,  # percent: the size of the whole interface
     "text_speed": "normal",  # slow | normal | fast | instant: how story lines appear
     "furigana_woven": "hover",  # hover | always: furigana on known words woven into English lines
+    "lamp_beside": True,  # the word's own door and lamp beside the card (Reflection, D98)
+    "lights_after": True,  # the lights of a session coming on when it ends
 }
 
 # Supplies (D59). Every card pays once a day, the first time it is answered, whatever
@@ -138,6 +140,10 @@ DEFAULT_STATE: dict[str, Any] = {
         "letter": None,  # a line the player wrote to themselves: {"text", "day"}
         "pins": {},  # the player's own notes: card id (str) -> text
         "off": [],  # lasting things put away for now
+    },
+    "reflection": {  # Reflection (D98): where each place lies on the water, so that none ever moves
+        "spots": {},  # region -> place -> {"x", "z", "kind"}
+        "shelf_decks": {},  # filtered shelf deck (id) -> the home decks it has drawn cards from
     },
     "margins_read": [],  # ids of Ilse's margin notes the player has opened
     "hasty_seen": False,  # the one-time check for grades from a held key (D73)

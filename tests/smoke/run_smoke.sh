@@ -15,8 +15,8 @@ from aqt.profiles import ProfileManager
 pm = ProfileManager(ProfileManager.get_created_base_folder(sys.argv[1])); pm.setupMeta(); pm.setLang("en_US")
 PY
 export SMOKE_OUT="$OUT" SMOKE_FIXTURE="$ROOT/tests/fixtures/core2000_sample.txt" QT_QPA_PLATFORM=offscreen \
-  QTWEBENGINE_CHROMIUM_FLAGS="--no-sandbox --disable-gpu" QTWEBENGINE_DISABLE_SANDBOX=1 ANKI_NOHIGHDPI=1
-timeout 220 python3 -c "import sys, aqt; sys.argv=['anki','-b','$BASE','-l','en']; aqt.run()" > "$OUT/anki_stdout.txt" 2>&1 || true
+  QTWEBENGINE_CHROMIUM_FLAGS="--no-sandbox --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist" QTWEBENGINE_DISABLE_SANDBOX=1 ANKI_NOHIGHDPI=1
+timeout 320 python3 -c "import sys, aqt; sys.argv=['anki','-b','$BASE','-l','en']; aqt.run()" > "$OUT/anki_stdout.txt" 2>&1 || true
 cat "$OUT/results.json"
 python3 - "$OUT/results.json" <<'PY'
 import json, sys
@@ -43,6 +43,16 @@ checks = {"camp rendered": bool(r.get("camp_number")), "kept one": r.get("kept")
           "a trade at Dagmar's stall": r.get("stall_trade") == "true,1,1,2",
           "the stall and its pictures show in Anki": str(r.get("stall_screen")) == "stores,5,true",
           "the almanac reads ahead and a candle burns": r.get("almanac") == 7 and r.get("candle") == 25,
+          "the bowl counts the lit words": "lit" in str(r.get("mind_bowl")),
+          "the water is drawn in Anki, one light a word": (lambda a: a[0] == "false" and int(a[1]) >= 60 and int(a[2]) >= 2 and int(a[3]) > 20 and int(a[4]) >= 1)((str(r.get("mind_water")) + ",0,0,0,0").split(",")),
+          "a place opens and its doors have names": str(r.get("mind_place", "")).startswith("true,") and int(str(r.get("mind_place")).split(",")[1]) > 5,
+          "a shelf card's answer can be read at its door": int(r.get("mind_answer") or 0) > 20,
+          "R leads back to the table": r.get("mind_left") == "camp,off",
+          "a card has its own word's lamp beside it": (lambda a: a[0] == a[1] and a[2] == "u")((str(r.get("mind_beside")) + ",,").split(",")),
+          "a right reading lights it": r.get("mind_lit") == "h1",
+          "Anki's answer reaches the lamp": r.get("mind_answered") == "1,h,true",
+          "the lights come on after a session": "1 lamp is lit" in str(r.get("mind_caption")),
+          "looking changes no card, answering changes one": r.get("mind_changed") == 1,
           "a held key reveals and never grades": r.get("held_key_graded") == 0 and r.get("held_key_phase") == "scompare",
           "no timeouts": not r.get("timeouts"),
           "versions match (no restart notice)": r.get("no_restart_notice") is True,

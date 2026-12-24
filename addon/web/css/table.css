@@ -118,5 +118,10 @@ body.on-table .hotkeys { position: absolute; left: 0; right: 0; bottom: 0; text-
 .spread .spark-caption { margin-top: 8px; color: rgba(44,28,16,.8); font-size: 15px; line-height: 1.35; letter-spacing: 0; } .spread .spark-caption > span { display: block; } .spread .spark-caption .ic-key:first-child { margin-left: 0; }
 .sp-close { position: absolute; right: 58px; top: 56px; border: 0; background: none; color: rgba(44,28,16,.7); cursor: pointer; }
 .reduce .t-flame, .reduce .t-ember { animation: none; }
-.t-field { position: absolute; left: 40px; right: 38px; bottom: 82px; height: 112px; opacity: .5; }
-.t-field path { fill: none; stroke: #3a2616; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; } .t-field .f { stroke-width: .9; stroke-opacity: .75; } .t-field .r { stroke: #8a2a14; fill: rgba(138,42,20,.35); }
+
+/* the bowl of black water: Reflection (D98) */
+.t-bowl { border-radius: 50%; } .t-bowl .t-lights { position: absolute; inset: 0; width: 112px; height: 112px; pointer-events: none; }
+.t-lights .f { animation: gutter 5.2s steps(1, end) infinite; } .t-lights .f:nth-of-type(2n) { animation-duration: 7.4s; animation-delay: -2.1s; } @keyframes gutter { 0%, 100% { opacity: 1; } 61% { opacity: .35; } 63% { opacity: 1; } 66% { opacity: .5; } 68% { opacity: 1; } }
+.reduce .t-lights .f, .quick .t-lights .f { animation: none; }
+.t-name { position: absolute; right: 120px; top: 46px; white-space: nowrap; text-align: right; font: 400 20px/1.1 "IM Fell English", var(--font-story); color: #22150b; } .t-name i { display: block; font: italic 400 16px/1.15 "EB Garamond", var(--font-story); color: rgba(44,28,16,.75); }
+.t-name .kbd { height: 19px; min-width: 19px; font-size: 11px; padding: 0 4px; font-family: var(--font-ui); font-style: normal; vertical-align: 2px; }

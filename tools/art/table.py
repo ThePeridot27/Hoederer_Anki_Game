@@ -748,6 +748,33 @@ def make_kit():
     keep("wax", lathe("stamp", [(0.0, 0.0), (0.13, 0.0), (0.135, 0.05), (0.07, 0.1), (0.05, 0.2), (0.075, 0.34), (0.06, 0.42), (0, 0.44)], BRASS, P(0.55, 0.86, 0.12), 40, tilt=(math.radians(74), 0, math.radians(70))))
 
 
+def make_bowl(x, y, r=0.54):
+    """A dark glazed bowl of black water: the way into Reflection. The lights on it are the page's own (table.js)."""
+    glaze = simple("glaze", (0.020, 0.017, 0.016), rough=0.24, noise_scale=9, vary=0.5, bump=0.12, coat=0.6)
+    rim = simple("bowlrim", (0.34, 0.19, 0.085), rough=0.36, metal=0.9, noise_scale=14, vary=0.5, bump=0.18)
+
+    def deep(t, b, out):
+        b.inputs["Base Color"].default_value = (0.0018, 0.0026, 0.0034, 1)
+        b.inputs["Roughness"].default_value = 0.035
+        b.inputs["Specular IOR Level"].default_value = 0.7
+        co = coords(t, (1, 1, 1))
+        w = N(t, "ShaderNodeTexWave", i_Scale=1.35, i_Distortion=2.2, i_Detail=2.0)
+        w.wave_type = "RINGS"
+        w.rings_direction = "Z"
+        t.links.new(co.outputs[0], w.inputs["Vector"])
+        bp = N(t, "ShaderNodeBump", i_Strength=0.22, i_Distance=0.02)
+        t.links.new(w.outputs[0], bp.inputs["Height"])
+        t.links.new(bp.outputs[0], b.inputs["Normal"])
+    water = material("blackwater", deep)
+    out = [(0.0, 0.0), (0.24, 0.0), (0.26, 0.03), (0.40, 0.10), (0.50, 0.22), (0.545, 0.33)]
+    lip = [(0.545, 0.33), (0.552, 0.348), (0.545, 0.366), (0.525, 0.372), (0.508, 0.362), (0.500, 0.345)]
+    inside = [(0.500, 0.345), (0.465, 0.24), (0.40, 0.14), (0.25, 0.08), (0.0, 0.07)]
+    k = r / 0.552
+    for name, prof, mat in (("bowlout", out, glaze), ("bowllip", lip, rim), ("bowlin", inside, glaze)):
+        keep("bowl", lathe(name, prof, mat, P(x, y, 0.0), 96, scale=k))
+    keep("bowl", lathe("bowlwater", [(0.478, 0.282), (0.30, 0.2815), (0.0, 0.281)], water, P(x, y, 0.0), 96, scale=k))
+
+
 def make_things():
     keep("sheet", sheet("order", 0.0, 0.0, 4.30, 4.46, PARCH, seed=3, ragged=0.045, lift=0.16, curl=(0.4, 1.0, 1.2, 0.8)))
     keep("sheet", *make_dagger(3.55, 0.10, turn=-0.30, s=0.95))
@@ -864,7 +891,7 @@ def render(name, at=None):
 # where each thing lies (page px / 100); the page may move them a little, the light is made for here
 PLACE = {"sheet": (3.70, 0.20), "slip": (8.20, 2.26), "report": (4.4, 0.4), "note": (8.1, 0.3), "bill": (4.4, 0.12), "letter": (8.20, 0.14), "letter_open": (8.20, 0.14), "map": (10.70, 0.14),
          "book": (8.12, 3.20), "compass": (11.9, 1.2), "chest": (3.8, 4.55), "candle": (6.6, 4.9), "quill": (12.9, 2.4), "coins": (6.0, 5.6),
-         "bell": (2.2, 5.0), "glass": (2.9, 5.0), "kettle": (13.0, 4.2), "herbs": (12.9, 0.3), "lamp": (7.4, 0.2), "wax": (13.0, 5.4)}
+         "bell": (2.2, 5.0), "glass": (2.9, 5.0), "kettle": (13.0, 4.2), "herbs": (12.9, 0.3), "lamp": (7.4, 0.2), "wax": (13.0, 5.4), "bowl": (6.92, 2.85)}
 
 
 def main():
@@ -879,6 +906,7 @@ def main():
     make_quill(0.4, 1.0)
     make_coins(0.5, 0.3)
     make_kit()
+    make_bowl(0.56, 0.56)
     floor = shadow_floor()
     for name in ["table"] + list(PLACE):
         if only and name not in only:

@@ -4,7 +4,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.18.1"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.19.0"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -43,6 +43,7 @@
     }
     document.body.classList.toggle("on-table", !!$("#screen > .table"));
     document.body.classList.toggle("on-map", !!$("#screen > .map-screen"));
+    if (["encounter", "mind", "lights"].indexOf(key.split(":")[0]) < 0) Reflection.close(); // the water lies under these only
     if (window.Stage) Stage.fit();
   }
   function morph(from, to) {
@@ -102,6 +103,7 @@
     ["s", "m", "l"].forEach(function (z) { document.body.classList.toggle("ts-" + z, (s.text_size || "m") === z); });
     if (window.Sfx) { Sfx.setVolume(s.sfx_volume == null ? 0.5 : s.sfx_volume); Sfx.setAmbienceOn(s.ambience !== false); }
     if (window.Embers) Embers.setReduced(!!s.reduce_motion);
+    Reflection.options(s);
   }
 
   function sfx(name, arg) { try { if (window.Sfx) Sfx[name](arg); } catch (e) { /* audio is optional */ } }
@@ -176,6 +178,8 @@
     Stores.use({ G: G, esc: esc, fmt: fmt, btn: btn, kbd: kbd, draw: draw, art: Table.art, sfx: sfx, toast: toast, error: toastError, hotkeys: setHotkeys, overlay: openOverlay, close: closeOverlay,
       call: function (cmd, args) { return Bridge.call(cmd, args); }, camp: function () { renderCamp(true); }, leave: leaveCamp, take: takeStores, redraw: function () { if (G.screen === "encounter" && G.card) renderEncounter(); },
       ambience: function (kind) { ambience(kind || (G.screen !== "encounter" ? "tent" : G.mode === "studies" ? "tent" : "battle")); }, studyFront: studyFront, studyAnswer: function (c) { return studyAnswerBlock(c); }, ruby: wordRuby });
+    Reflection.init({ call: function (cmd, args) { return Bridge.call(cmd, args); }, report: function (e) { reportError(e, "reflection"); }, clarity: function () { return ((G.camp || {}).clarity || {}).tier || 0; },
+      leave: function () { renderCamp(true); }, study: function (region) { if (region === "shelf") startSession("studies"); else startLanguage(); }, studyLabel: studyLabel });
     G.loadedVersion = String(data.version || "");
     G.restart = G.loadedVersion.split(" ")[0] !== APP_VERSION;
     applyCamp(data);
@@ -471,7 +475,41 @@
     setHotkeys(keys);
     if (window.Unease) Unease.start(c.clarity ? c.clarity.tier : 0, G.settings.horror_effects || "full");
     if (!skipStory) { maybeStory(); if (!G.storyPlaying) Stores.letter(); }
+    if (Reflection.day != null && c.mind && Reflection.day !== c.mind.day) Reflection.stale();
+    clearTimeout(G.mindWarm);
+    if (G.settings.lamp_beside || G.settings.lights_after) G.mindWarm = setTimeout(function () { if (G.screen === "camp" && !Scene.active()) warmMind(); }, 1500);
     if (storyReady() && !G.mapWarm) { G.mapWarm = true; setTimeout(function () { if (G.screen === "camp" && !Scene.active()) CampaignMap.warm(); else G.mapWarm = false; }, 2600); }
+  }
+
+  // ---------- Reflection (D98): what reflection.js can't know ----------
+  function warmMind() { return Reflection.warm().catch(function (e) { reportError(e, "reflection"); }); }
+  function studyLabel(region) {
+    var c = G.camp, k = c.counts || {};
+    if (region === "shelf") return studiesTotal() ? "Open the books" : "";
+    if (c.phase === "siege") return !c.siege.started || c.siege.today >= c.siege.cap ? "" : c.past_siege ? "Count" : "Hold the line";
+    return (k.new || 0) + (k.learning || 0) + (k.review || 0) ? "Take the watch" : "";
+  }
+  function openMind() {
+    if (!G.camp.mind || !G.camp.mind.met) { toast("No words on the water yet. Study some first."); return; }
+    ambience(null); if (window.Unease) Unease.stop();
+    G.screen = "mind"; G.card = null; G.mode = null; setLocus("Reflection"); setProgress(null); setHotkeys([]);
+    draw('<div class="mind-screen"></div>', "mind");
+    Reflection.open(lead() === "studies" ? "shelf" : "words");
+  }
+  /** The word's own door and lamp beside its card. The card never waits for it, and without it the card stands in the middle. */
+  function lampBeside() {
+    var c = G.card, asks = ["prompt", "typo"].indexOf(G.phase) >= 0;
+    // a card that asks for the word itself must not have it written on the door
+    if (!G.settings.lamp_beside || !Reflection.can("words", c.nid) || !Reflection.beside("words", c.nid, { secret: c.kana_only && asks })) Reflection.close();
+  }
+  /** The end of a sitting: the lights that were answered, then the summary. */
+  function sessionEnd(res) {
+    var s = G.session || {};
+    if (G.settings.lights_after && !G.settings.quick_mode && s.answered && Reflection.lights(function () { renderDebrief(res); })) {
+      ambience(null); if (window.Unease) Unease.stop();
+      G.screen = "lights"; G.card = null; setProgress(null); setHotkeys([]);
+      draw('<div class="mind-screen"></div>', "lights");
+    } else renderDebrief(res);
   }
 
   function campPrimary() {
@@ -495,14 +533,16 @@
     G.history = [];
     G.momentum = 0; setMomentum();
     if (mode === "studies") sfx("book");
-    nextCard();
+    clearTimeout(G.mindWarm); Reflection.forget();
+    nextCard(); // before the water is asked for: Python answers in turn, and a card never waits
+    if (G.settings.lamp_beside || G.settings.lights_after) warmMind();
   }
 
   function nextCard() {
     G.busy = true;
     return Bridge.call(G.mode + ".next").then(function (res) {
       G.busy = false;
-      if (res.done) { renderDebrief(res); return; }
+      if (res.done) { sessionEnd(res); return; }
       G.card = res.card;
       G.status = res.status || null;
       G.counts = res.counts || null;
@@ -610,7 +650,8 @@
     G.screen = "encounter";
     ambience(G.mode === "studies" ? "tent" : "battle");
     if (window.Unease) Unease.stop();
-    if (G.mode === "studies") { renderStudy(); return; }
+    if (G.mode === "studies") { Reflection.close(); renderStudy(); return; }
+    lampBeside();
     var c = G.card, b = badgeFor(c);
     setLocus(G.mode === "siege" ? (G.camp.past_siege ? "The unfinished count" : "The Siege") : "The watch");
     updateProgress();
@@ -656,7 +697,7 @@
     if (res.verdict === "right") {
       G.momentum += 1; setMomentum();
       G.phase = G.card.kana_only ? "final" : "reveal";
-      renderEncounter(); flash("hit"); sfx("hit", G.momentum); autoplay();
+      renderEncounter(); flash("hit"); sfx("hit", G.momentum); Reflection.show(true); autoplay();
     } else if (res.verdict === "typo") {
       G.phase = "typo"; renderEncounter(); sfx("click");
     } else {
@@ -672,7 +713,7 @@
   }
   function markWrong() {
     var held = breakStreak();
-    G.phase = "wrong"; renderEncounter(); flash("miss"); sfx(held ? "shield" : G.mode === "siege" ? "fall" : "miss"); autoplay();
+    G.phase = "wrong"; renderEncounter(); flash("miss"); sfx(held ? "shield" : G.mode === "siege" ? "fall" : "miss"); Reflection.show(false, G.mode === "siege" && G.card.kind === "review"); autoplay();
     Stores.kinAsk();
   }
 
@@ -681,14 +722,14 @@
   function acceptTypo() {
     G.check.typo = true;
     G.phase = G.card.kana_only ? "final" : "reveal";
-    renderEncounter(); flash("hit"); sfx("hit", G.momentum); autoplay();
+    renderEncounter(); flash("hit"); sfx("hit", G.momentum); Reflection.show(true); autoplay();
   }
 
   function acceptOverride() {
     if (!G.check || !G.check.typed) { toast("There is nothing typed to accept."); return; }
     G.check.override = true;
     G.phase = G.card.kana_only ? "final" : "reveal";
-    renderEncounter(); sfx("click");
+    renderEncounter(); sfx("click"); Reflection.show(true);
     toast("Accepted. <span class='jp'>" + esc(G.check.typed) + "</span> now counts as a reading for this word.");
   }
 
@@ -750,6 +791,7 @@
       }
       if (res && res.pack) Stores.hud(res.pack);
       if (res && res.line) toastLine(res.line);
+      if (res) Reflection.answered(res.light);
       nextCard();
     }, function (err) {
       // whatever went wrong, never leave the player on a card that can't be answered: show what Anki has next
@@ -787,6 +829,7 @@
       if (refund) { G.supplies = Math.max(0, G.supplies - refund); setSupplies(); }
       if (refund) G.session.paid = Math.max(0, (G.session.paid || 0) - refund);
       if (res && res.today) G.studiesToday = res.today;
+      if (res) Reflection.undone(res.light);
       G.history = []; // one step back, like Anki's own reviewer: the game only takes back the latest answer
       toast("Undone. That card is back.");
       nextCard();
@@ -869,7 +912,7 @@
     closeOverlay();
     if (G.screen !== "encounter") return;
     Bridge.call("fell_back").then(function (res) {
-      renderDebrief({ line: res.line, status: res.status || G.status, later: 0, today: res.today, day_ledger: res.day_ledger, fell: true });
+      sessionEnd({ line: res.line, status: res.status || G.status, later: 0, today: res.today, day_ledger: res.day_ledger, fell: true });
     }, toastError);
   }
 
@@ -1219,7 +1262,9 @@
       ]) +
       group("Look and comfort", true, [
         setting("Interface size", "Everything in the camp, cards included.", pickOne("ui_zoom", [[90, "Smaller"], [100, "Normal"], [110, "Larger"], [125, "Largest"]], s.ui_zoom || 100)),
-        setting("Horror effects", "How far the camp can unsettle you when Luke's mind is slipping.", pickOne("horror_effects", [["full", "Full"], ["reduced", "Reduced"], ["off", "Off"]], s.horror_effects || "full")),
+        setting("Lamp beside the card", "The word's own door in Reflection, next to its card. Its lamp catches when you know the reading.", toggle("lamp_beside")),
+        setting("Lights after a session", "The words you answered come on over the water before the summary. Any key goes on.", toggle("lights_after")),
+        setting("Horror effects", "How far the camp, and the places in Reflection, can unsettle you.", pickOne("horror_effects", [["full", "Full"], ["reduced", "Reduced"], ["off", "Off"]], s.horror_effects || "full")),
         setting("Quick mode", "Skip animations on tired days.", toggle("quick_mode")),
         setting("Reduce motion", "No embers, no sway.", toggle("reduce_motion")),
         setting("Portraits, names and reading", "Faces for Hoederer and the cast, your name, story text size and speed.", btn("Customize", "", "", "customize")),
@@ -1269,6 +1314,8 @@
       G.settings = res.settings;
       if (G.camp) G.camp.settings = res.settings;
       applySettings();
+      if (key === "deck" || key === "studies_deck") Reflection.stale();
+      if (key === "lamp_beside" && G.screen === "encounter" && G.card && G.mode !== "studies") { if (value) warmMind(); lampBeside(); }
       if (key === "deck" || key === "siege_daily_cap" || key === "studies_deck") {
         reloadCampQuiet().then(function () { if (key === "studies_deck" && $("#overlay .plan")) openStudiesPlan(); });
       }
@@ -1742,7 +1789,7 @@
         try { var k = el.dataset.k; if (k === "charge" || k === "charge_big") Sfx.charge(k === "charge_big"); else if (k === "crate") Sfx.crate(); else if (k === "heal") Sfx.heal(G.testNote = ((G.testNote || 0) % 5) + 1); else Sfx.play(k); } catch (e) { /* audio is optional */ }
       },
       "snd-folder": function () { Bridge.call("open_sounds").catch(toastError); },
-      "map-close": function () { renderCamp(true); },
+      "map-close": function () { renderCamp(true); }, "mind": openMind,
       "map-leg": function () { goLeg(Number(el.dataset.d)); }, "map-zoom": function () { CampaignMap.zoom(Number(el.dataset.f)); }, "map-whole": CampaignMap.whole,
       "episode-open": function () { var nx = G.camp.story.map.next; if (nx) openEpisode(nx.id); },
       "episode-play": function () { G.storySnooze = false; playFromMap(el.dataset.id); },
@@ -1760,6 +1807,10 @@
   function onKey(e) {
     if (window.Scene && Scene.active()) { Scene.onKey(e); return; }
     if (G.storyPlaying) { e.preventDefault(); return; }
+    if ((G.screen === "mind" || G.screen === "lights") && !G.overlay) {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); } // or Anki's own web view would close the window
+      Reflection.key(e); return;
+    }
     var tag = e.target && e.target.tagName;
     // A held key must never answer, grade or open anything: only typing and scrolling may repeat.
     if (e.repeat) {
@@ -1786,6 +1837,7 @@
       else if ((e.key === "j" || e.key === "J") && storyDue()) { e.preventDefault(); G.storySnooze = false; maybeStory(true); }
       else if ((e.key === "j" || e.key === "J") && episodeOpen()) { e.preventDefault(); openEpisode(G.camp.story.map.next.id); }
       else if ((e.key === "m" || e.key === "M") && storyReady()) { e.preventDefault(); openMap(); }
+      else if (e.key === "r" || e.key === "R") { e.preventDefault(); openMind(); }
       else if (e.key === "l" || e.key === "L") { e.preventDefault(); openLedgers(); }
       else if ((e.key === "t" || e.key === "T") && G.camp.line_kind === "jp") { e.preventDefault(); document.body.classList.toggle("show-tr"); }
       return;

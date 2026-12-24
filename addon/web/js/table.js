@@ -51,18 +51,9 @@
     }
     return body + '<div class="t-row">' + (done ? "" : U.btn(!s.started ? "Begin the Siege" : past ? "Count" : "Hold the line", "Enter", "primary", s.started ? "siege-start" : "siege-intro")) + "</div>";
   }
-  /** A pen sketch of the camp, where the sheet would be empty. */
-  function field() {
-    function pine(x, y, h) { var o = "M" + x + " " + y + "v-" + h, i; for (i = 1; i < 6; i++) { var w = i * h * 0.075, t = y - h + i * h * 0.155; o += "M" + x + " " + (t - h * 0.09).toFixed(1) + "l-" + w.toFixed(1) + " " + (h * 0.1).toFixed(1) + "M" + x + " " + (t - h * 0.09).toFixed(1) + "l" + w.toFixed(1) + " " + (h * 0.1).toFixed(1); } return o; }
-    function tent(x, y, w, h) { return "M" + x + " " + y + "l" + w * 0.5 + " -" + h + "l" + w * 0.5 + " " + h + "M" + (x + w * 0.5) + " " + (y - h) + "l" + w * 0.62 + " " + h * 0.12 + "l" + w * 0.36 + " " + h * 0.86 + "M" + (x + w * 0.36) + " " + y + "l" + w * 0.14 + " -" + h * 0.62 + "l" + w * 0.12 + " " + h * 0.62; }
-    function hatch(x, y, w, n, dx, dy) { var o = "", i; for (i = 0; i < n; i++) o += "M" + (x + (i * w) / n).toFixed(1) + " " + (y + (i % 3)) + "l" + dx + " " + dy; return o; }
-    return '<svg class="t-field" viewBox="0 0 352 120" aria-hidden="true"><path class="f" d="M0 58q30 -26 52 -20t44 -18t46 14t40 -22t52 26t46 -12t72 26"/><path class="f" d="' + hatch(96, 22, 40, 9, -5, 14) + hatch(186, 16, 44, 10, 6, 16) + '"/>' +
-      '<path d="' + pine(20, 98, 46) + pine(38, 102, 34) + pine(326, 100, 52) + pine(306, 104, 36) + pine(342, 104, 30) + '"/><path d="' + tent(78, 104, 46, 38) + tent(168, 108, 56, 46) + '"/><path class="f" d="' + hatch(104, 72, 26, 7, 8, 26) + hatch(200, 68, 32, 8, 9, 32) +
-      '"/><path d="M262 106v-62"/><path class="r" d="M262 45q12 -5 22 1t20 0l-5 9l5 9q-10 5 -20 -1t-22 1z"/><path d="M146 108l10 -7M156 108l-10 -7M151 103q-7 -9 0 -18q8 9 0 18"/><path class="f" d="M4 108q80 -6 160 2t180 -2' + hatch(20, 111, 300, 34, 7, 2) + '"/></svg>';
-  }
   function watch(c) {
     var k = c.counts || { new: 0, learning: 0, review: 0 }, total = k.new + k.learning + k.review;
-    return head("Phase 2 · the campaign", "Your watch", total, "words on your watch") + tallies(k) + supplies(c, "words") + field() +
+    return head("Phase 2 · the campaign", "Your watch", total, "words on your watch") + tallies(k) + supplies(c, "words") +
       '<div class="t-row">' + (total ? U.btn("Take the watch", "Enter", "primary", "contract-start") : '<span class="t-done">Nothing due</span>') + "</div>";
   }
   function books(c) {
@@ -185,6 +176,19 @@
     return out;
   }
 
+  // ---------- the bowl: Reflection (D98) ----------
+  /** Black water in a bowl, with as many of its lights burning as of the player's words. */
+  function bowl(c) {
+    var m = c.mind; if (!m || !m.met) return "";
+    var N = 52, on = m.lit ? Math.max(1, Math.round((N * m.lit) / m.met)) : 0, dots = "", i;
+    for (i = 0; i < N; i++) {
+      var k = (i * 23) % N, r = 5.6 * Math.sqrt(k + 0.8), a = k * 2.39996 + 0.5, x = (56 + r * Math.cos(a)).toFixed(1), y = (56 + r * Math.sin(a) * 0.98).toFixed(1); // the ones that burn lie scattered
+      dots += i < on ? '<g class="on' + (i % 7 === 3 ? " f" : "") + '"><circle cx="' + x + '" cy="' + y + '" r="4.6" fill="url(#t-lamp)"/><circle cx="' + x + '" cy="' + y + '" r="' + (1 + (i % 3) * 0.22) + '" fill="#ffe0ad"/></g>' : '<circle cx="' + x + '" cy="' + y + '" r=".8" fill="#2b3a44"/>';
+    }
+    return thing("t-bowl", 692, 285, 112, 112, art("bowl") + '<svg class="t-lights" viewBox="0 0 112 112" aria-hidden="true"><defs><radialGradient id="t-lamp"><stop offset="0" stop-color="#ffb45e" stop-opacity=".6"/><stop offset="1" stop-color="#ff9a40" stop-opacity="0"/></radialGradient></defs>' + dots + "</svg>" +
+      '<div class="t-name">Reflection ' + U.kbd("R") + "<i>" + U.fmt(m.lit) + " of " + U.fmt(m.met) + " lit</i></div>", ' data-action="mind" role="button" title="Look into the water: every word you know, as a light"');
+  }
+
   // ---------- Hoederer, across the table ----------
   function man(portrait, speech) {
     return '<section class="commander t-man">' + portrait + speech + "</section>";
@@ -204,7 +208,7 @@
     var c = o.camp;
     return '<div class="table">' + back(prop("coins", 1300, 60)) + man(o.portrait, o.speech) +
       thing("t-order t-paper" + (o.studies ? " medic" : ""), 370, 20, 430, 446, art("sheet") + '<div class="t-in">' + (o.studies ? books(c) : c.phase === "siege" ? siege(c) : watch(c)) + "</div>") +
-      letter(o.story, 812, 14) + (o.story ? mapScrap() : "") + other(c, o.studies) + book(c) + chest(c, o.kit) + note(c.hasty) + "</div>";
+      letter(o.story, 812, 14) + (o.story ? mapScrap() : "") + other(c, o.studies) + book(c) + chest(c, o.kit) + bowl(c) + note(c.hasty) + "</div>";
   }
   /** The end of a session, on the same table. o: {kit, portrait, speech, story, eyebrow, title, grid, facts, row} */
   function report(o) {

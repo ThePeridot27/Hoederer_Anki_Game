@@ -2,7 +2,7 @@
 
     python places.py OUT KIND VARIANT [--size 2048] [--light 1024] [--samples 64]
 
-KIND: hall | station | office.  VARIANT: 0 unfinished (a word not met yet), 1 plain, 2 lived in (a word held for long).
+KIND: hall | station | office | library (the medic's shelf).  VARIANT: 0 unfinished (a word not met yet), 1 plain, 2 lived in (a word held for long).
 Every lamp is baked on its own: what the lamp of this bay and those of two bays before and after throw on it, plus the
 light of a dim sky from everywhere. The page adds them up, so each word's lamp can be dimmed by itself and still lights
 the walls the way real light does. Needs bpy. Nothing is downloaded.
@@ -18,10 +18,10 @@ ap.add_argument("--size", type=int, default=2048); ap.add_argument("--light", ty
 ap.add_argument("--samples", type=int, default=64); ap.add_argument("--look", action="store_true"); ap.add_argument("--recolour", action="store_true")
 A = ap.parse_args()
 os.makedirs(A.out, exist_ok=True)
-R = random.Random(hash((A.kind, A.variant)) % 9999 if False else {"hall": 3, "station": 5, "office": 8}[A.kind] * 10 + A.variant)
-DIM = {"hall": (2.4, 3.6, 3.1), "station": (5.4, 4.8, 4.3), "office": (5.6, 4.2, 3.0)}[A.kind]
+R = random.Random({"hall": 3, "station": 5, "office": 8, "library": 13}[A.kind] * 10 + A.variant)
+DIM = {"hall": (2.4, 3.6, 3.1), "station": (5.4, 4.8, 4.3), "office": (5.6, 4.2, 3.0), "library": (4.4, 4.2, 3.5)}[A.kind]
 W, L, H = DIM
-LAMP = {"hall": (0, 0, 2.52), "station": (0, 0, 3.05), "office": (0, 0, 2.5)}[A.kind]
+LAMP = {"hall": (0, 0, 2.52), "station": (0, 0, 3.05), "office": (0, 0, 2.5), "library": (0, 0, 2.62)}[A.kind]
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 S = bpy.context.scene
@@ -285,6 +285,84 @@ def books(x, y, z, n, along="y", m=None):
 IRONP = mat("ironp", "#8d8a7b", "#6e6b5e", 7, .5, grime=.7)
 
 
+def spines(N, K, pos, out, mix, M):
+    """Books seen from the front: narrow strips of leather and cloth, each its own colour, with a gilt line or two."""
+    sep = N.new("ShaderNodeSeparateXYZ"); K.new(pos, sep.inputs[0]); y, z = sep.outputs[1], sep.outputs[2]
+    row = M("FLOOR", M("DIVIDE", z, .44), 0); u = M("DIVIDE", M("ADD", M("ADD", y, 40.0), M("MULTIPLY", row, .37)), .043)
+    wob = M("MULTIPLY", M("SINE", M("MULTIPLY", u, 1.7), 0), .34); u = M("ADD", u, wob); iu = M("FLOOR", u, 0); fu = M("SUBTRACT", u, iu)
+    w = N.new("ShaderNodeTexWhiteNoise"); w.noise_dimensions = "2D"; cb = N.new("ShaderNodeCombineXYZ"); K.new(iu, cb.inputs[0]); K.new(row, cb.inputs[1]); K.new(cb.outputs[0], w.inputs["Vector"])
+    rp = N.new("ShaderNodeValToRGB"); rp.color_ramp.interpolation = "CONSTANT"; e = rp.color_ramp.elements
+    cols = ["#5b2a22", "#2e3f3a", "#6a5232", "#33384a", "#7a5a34", "#45241c", "#59584a", "#26302f"]
+    e[0].position = 0; e[0].color = (*hexc(cols[0]), 1); e[1].position = 1 / 8; e[1].color = (*hexc(cols[1]), 1)
+    for i in range(2, 8): q = e.new(i / 8); q.color = (*hexc(cols[i]), 1)
+    K.new(w.outputs["Value"], rp.inputs[0]); out = mix(out, rp.outputs[0], .86)
+    fz = M("SUBTRACT", M("DIVIDE", z, .44), row)
+    gilt = M("MULTIPLY", M("LESS_THAN", M("ABSOLUTE", M("SUBTRACT", M("ABSOLUTE", M("SUBTRACT", fz, .42), 0), .20), 0), .010), M("GREATER_THAN", M("FRACT", M("MULTIPLY", w.outputs["Value"], 7.0), 0), .45))
+    out = mix(out, hexc("#a8843f"), M("MULTIPLY", gilt, .75))
+    edge = M("LESS_THAN", M("MINIMUM", fu, M("SUBTRACT", 1.0, fu)), .07)
+    return mix(out, hexc("#0c0907"), M("MULTIPLY", edge, .85))
+
+
+def library():
+    """The stacks: shelves to the ceiling on one side, the doors between card drawers on the other."""
+    wall = RAW if V == 0 else mat("libwall", "#7d3a2c", "#5c281f", 1.6, .7, grime=.55, spots=.22 if V == 1 else 0, pattern=stripes("#8e4b38", .12, .5))
+    low = RAW if V == 0 else mat("liblow", "#5a3a22", "#3a2414", 2.6, .7, (6, 6, .8), grime=.5, pattern=tiles(.55, 1.05, "#1a0f08", .014, "wall", shade=.18))
+    fl = mat("board2", "#7e6a4e", "#5b4a34", 2.5, .8, (7, .7, 7), pattern=tiles(.2, 4.2, "#2a2118", .05, "xy", shade=.3), grime=.6) if V == 0 else mat("parquet", "#8a5d36", "#5f3d20", 2.6, .8, (5, 1.1, 5), pattern=tiles(.12, .70, "#1d1109", .05, "xy", offset=True, shade=.36), grime=.45)
+    ceil = CEIL if V else RAW
+    quad(fl, [(-w2, -l2, 0), (w2, -l2, 0), (w2, l2, 0), (-w2, l2, 0)]); quad(ceil, [(-w2, -l2, H), (-w2, l2, H), (w2, l2, H), (w2, -l2, H)])
+    dw, dh = .95, 2.12
+    for z0, z1, m in ((0, 1.05, low), (1.05, H, wall)):
+        quad(m, [(-w2, -l2, z0), (-w2, l2, z0), (-w2, l2, z1), (-w2, -l2, z1)])
+        quad(m, [(w2, -l2, z0), (w2, -l2, z1), (w2, -dw / 2 - .05, z1), (w2, -dw / 2 - .05, z0)]); quad(m, [(w2, dw / 2 + .05, z0), (w2, dw / 2 + .05, z1), (w2, l2, z1), (w2, l2, z0)])
+    quad(wall, [(w2, -dw / 2 - .05, dh + .5), (w2, -dw / 2 - .05, H), (w2, dw / 2 + .05, H), (w2, dw / 2 + .05, dh + .5)])
+    door(w2, 0, dw, dh, DARKWOOD if V else LATH, (.30, .44, 1.45), DARKWOOD if V else LATH, bare=V == 0)
+    beam = DARKWOOD if V else LATH
+    for y in (-l2, l2 - .13): box(beam, -w2, y, H - .24, w2, y + .13, H, 0, skip="ulr" + ("f" if y < 0 else "b"))
+    for y in (-.75, .62): box(beam, -w2, y, H - .13, w2, y + .13, H, .006, skip="ulr")
+    if V:
+        for s in (-1, 1):
+            for y in (-l2, l2 - .13):
+                a, b = sorted((s * w2, s * (w2 - (.40 if s < 0 else .10)))); box(DARKWOOD, a, y, 0, b, y + .13, H - .24, 0, skip="ud" + ("r" if s > 0 else "l") + ("f" if y < 0 else "b"))
+        box(DARKWOOD, w2 - .035, -l2 + .13, 1.03, w2, -dw / 2 - .12, 1.09, .008, skip="r"); box(DARKWOOD, w2 - .035, dw / 2 + .12, 1.03, w2, l2 - .13, 1.09, .008, skip="r")
+    # the shelves
+    wood = OAK if V else LATH; x0, x1, top, y0, y1 = -w2, -w2 + .36, 2.86, -l2 + .13, l2 - .13; n = 3; step = (y1 - y0) / n; book = mat("spines", "#5a4030", "#3a2820", 8, .5, grime=.35, pattern=spines) if V else None
+    for i in range(1, n): box(wood, x0, y0 + i * step - .02, 0, x1, y0 + i * step + .02, top, .004, skip="ld")
+    for k in range(7):
+        z = .10 + k * .44
+        box(wood, x0, y0, z - .03, x1 + (.02 if k == 0 else 0), y1, z, .004, skip="lfb")
+        if k == 6 or not V: continue
+        for i in range(n):
+            y, end = y0 + i * step + .03, y0 + (i + 1) * step - .03; full = .98 if V == 2 else (.95 if R.random() < .62 else R.uniform(.25, .7))
+            stop = y + (end - y) * full
+            while y < stop - .05:
+                w_ = min(R.uniform(.13, .42), stop - y); h = R.uniform(.27, .36); back = R.uniform(.02, .07)
+                box(book, x0 + .06, y, z, x1 - back, y + w_, z + h, 0, skip="ld"); y += w_ + (0 if R.random() < .8 else R.uniform(.02, .10))
+            if V == 1 and full < .8 and R.random() < .6: books(x0 + .2, end - .3, z, 3, "z")
+    if V: box(DARKWOOD, x0, y0, top - .03, x1 + .05, y1, top + .10, .012, skip="lfb")
+    if V:  # drawers of cards on either side of the door
+        for ya, yb in ((-l2 + .13, -dw / 2 - .16), (dw / 2 + .16, l2 - .13)):
+            box(OAK, w2 - .42, ya, .0, w2, yb, .96, .008, skip="rd"); m_ = max(2, round((yb - ya) / .27)); s_ = (yb - ya) / m_
+            for c in range(m_):
+                for q in range(4):
+                    yy, zz = ya + c * s_, .10 + q * .21
+                    box(OAK, w2 - .432, yy + .018, zz, w2 - .42, yy + s_ - .018, zz + .19, .005, skip="r"); box(BRASS, w2 - .45, yy + s_ / 2 - .03, zz + .06, w2 - .432, yy + s_ / 2 + .03, zz + .078, .003, skip="r"); box(PAPER, w2 - .436, yy + s_ / 2 - .035, zz + .10, w2 - .432, yy + s_ / 2 + .035, zz + .135, 0, skip="r")
+    if V == 0:
+        box(LATH, -w2 + .75, -1.3, 0, -w2 + 1.35, -.75, .42, .01, .25); box(LATH, -w2 + .8, .7, 0, -w2 + 1.5, 1.3, .55, .01, -.12); books(-w2 + 1.1, .95, .55, 4, "z")
+        for i in range(4): box(LATH, w2 - .08 - i * .06, 1.05, 0, w2 - .04 - i * .06, 1.2, 2.5 - i * .12, .004)
+    if V == 2:
+        run = mat("runner4", "#2f3f57", "#202c40", 6, .6, grime=.2, pattern=weave("#a8854a", "#5a1f1a", .55)); box(run, -.55, -l2, 0, .55, l2, .014, 0, skip="dfb")
+        for s in (0, .42):  # the ladder on its rail
+            a = (-w2 + .95, -.62 + s, 0); b = (-w2 + .42, -.62 + s, 2.55); tube(OAK, [a, b], .022, 8)
+        for i in range(8): t = (i + .7) / 8.6; tube(OAK, [(-w2 + .95 - .53 * t, -.62, 2.55 * t), (-w2 + .95 - .53 * t, -.20, 2.55 * t)], .014, 6)
+        tube(BRASS, [(-w2 + .42, -l2, 2.60), (-w2 + .42, l2, 2.60)], .014, 8)
+        # a globe on the drawers, a lamp, a chart on the wall
+        gx, gy = w2 - .22, 1.30; lathe(mat("globe", "#7f8a72", "#a08a58", 3.2, .8, grime=.2), [(.001, -.15)] + [(.15 * math.cos(a), .15 * math.sin(a)) for a in [(-80 + 16 * i) * math.pi / 180 for i in range(11)]] + [(.001, .15)], gx, gy, 1.22, 22); lathe(BRASS, [(0, 0), (.09, 0), (.09, .015), (.016, .03), (.016, .10), (0, .10)], gx, gy, .96, 18)
+        lathe(BRASS, [(0, 0), (.08, 0), (.08, .02), (.012, .035), (.012, .28), (0, .28)], w2 - .22, -1.35, .96, 18); lathe(mat("shade2", "#2f6a4c", "#1e4a34", 4, .4, grime=.2), [(.12, .26), (.125, .255), (.05, .37), (.012, .38)], w2 - .22, -1.35, .96, 20)
+        frame_pic(w2 - .10 + .10, 1.30, 1.95, .60, .78, -1, 2); frame_pic(w2, -1.28, 1.98, .66, .5, -1, 0)
+        plant(-w2 + .72, 1.62, 1.0)
+        chair(-w2 + .85, .55, math.pi * .9)
+
+
 def hall():
     green, cream = ("#3d5a50", "#2c453c"), ("#c8bd9c", "#aa9d7a")
     if V == 0:
@@ -441,7 +519,7 @@ def office():
         for i in range(5): box(LATH, -w2 + .05 + i * .07, .8, 0, -w2 + .09 + i * .07, .95, 2.4 - i * .1, .004)
 
 
-{"hall": hall, "station": station, "office": office}[A.kind]()
+{"hall": hall, "station": station, "office": office, "library": library}[A.kind]()
 
 # one mesh, one unwrap
 dg = bpy.context.evaluated_depsgraph_get()
@@ -469,7 +547,7 @@ for k in range(-4, 5):
         c = bpy.data.objects.new("n%d" % k, me); S.collection.objects.link(c); c.matrix_world = Matrix.Translation((0, k * L, 0)) @ Matrix.Diagonal((-1 if k % 2 else 1, 1, 1, 1))
 w = bpy.data.worlds.new("w"); S.world = w; w.use_nodes = True; bg = w.node_tree.nodes["Background"]; bg.inputs[1].default_value = 0
 ld = bpy.data.lights.new("lamp", "POINT"); ld.shadow_soft_size = .13 if A.kind != "station" else .2; lamp = bpy.data.objects.new("lamp", ld); S.collection.objects.link(lamp)
-ld.energy = {"hall": 60, "station": 150, "office": 95}[A.kind]
+ld.energy = {"hall": 60, "station": 150, "office": 95, "library": 90}[A.kind]
 
 if A.look:  # a quick picture instead of a bake
     lamps = [lamp]

@@ -194,6 +194,27 @@ def test_siege_lost_restores_original_position(world):
     assert reset.due < min(c.due for c in untouched_new)
 
 
+def test_the_shelfs_queue_never_blocks_the_siege(world):
+    """Counting the shelf's cards at camp leaves a queue in Anki that used to refuse the first word held after it."""
+    col, state, engine, overdue = world
+    add_studies_notes(col)
+    state.settings["studies_deck"] = PSY
+    engine.siege_begin(backup=lambda: None)
+    for outcome in ("keep", "keep", "lost", "keep"):
+        engine.studies_counts()  # what the camp does
+        cid = engine.siege_next()["card"]["cid"]
+        before = snapshot(col, cid)
+        engine.siege_answer(cid, outcome)
+        assert snapshot(col, cid) != before and engine.can_undo()
+        engine.undo()
+        assert snapshot(col, cid) == before
+        assert engine.siege_next()["card"]["cid"] == cid
+        engine.studies_counts()  # and even with the card already shown
+        engine._current or engine.siege_next()
+        engine.siege_answer(cid, outcome)
+        assert snapshot(col, cid) != before and engine.can_undo()
+
+
 def test_contract_answer_and_undo(world):
     col, state, engine, overdue = world
     res = engine.contract_next()

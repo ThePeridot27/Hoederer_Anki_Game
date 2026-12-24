@@ -40,7 +40,8 @@
   var S = {
     settings: { deck: "KANJI::Core 2000 kanji vocab", siege_daily_cap: 150, context_on_prompt: true, autoplay_word_audio: true,
       autoplay_sentence_audio: false, sfx_volume: 0.0, quick_mode: false, reduce_motion: false, field_overrides: {},
-      portrait_zoom: Number(params.get("zoom") || 1), portrait_focus_y: Number(params.get("focus") || 15), portrait_backdrop: params.get("backdrop") || "dark", horror_effects: params.get("horror") || "full" },
+      portrait_zoom: Number(params.get("zoom") || 1), portrait_focus_y: Number(params.get("focus") || 15), portrait_backdrop: params.get("backdrop") || "dark", horror_effects: params.get("horror") || "full",
+      lamp_beside: params.get("lamp") === "1", lights_after: params.get("lights") === "1" }, // off unless asked for: most checks are about the card
     supplies: mode === "unstarted" ? 0 : 214,
     siege: { remaining: 1323, today: mode === "capped" ? 150 : 0, cap: 150, kept: 0, lost: 0, initial: null,
       started: mode !== "unstarted", backup_done: mode !== "unstarted", broken: false, days_left: 9 },
@@ -77,7 +78,7 @@
       study_today: { minutes: 12, needed: 30, done: false },
       first: params.get("first") || "language", chest: CHEST, stores: STORES, hasty: Number(params.get("hasty") || 0), history: { kanji: stats(hist(11, 150, 0.12)), studies: stats(hist(5, 240, 0.08)) },
       clarity: { value: 100, tier: Number(params.get("clarity") || 0), missed: 0 },
-      studies: studiesInfo(),
+      studies: studiesInfo(), mind: litNow(),
       portraits: PORTRAITS, player: PLAYER, stage: 1, story: storyPayload(),
       study_decks: ["Default", "KANJI::Core 2000 kanji vocab", "KANJI::Reading vocab", "Psihologija", "Psiho izpit (filtered)"],
       save: { episodes: 2, latest: "Who's in the House", latest_part: "The Siege", mirror: true, restored: false },
@@ -85,6 +86,12 @@
       lang_today: { cards: mode === "unstarted" ? 0 : 57, bundles: 5, to_next_bundle: 3, bundle_size: 10, bundle_pay: 4, bundle_pay_review: 2, watch_bonus: 10, watch_done: mode === "capped" },
     };
   }
+  // Reflection: real words, made-up memories (?lamp=1 the lamp beside the card, ?lights=1 the lights after a session)
+  var MIND = JSON.parse(JSON.stringify((D.mind || {})[mode === "campaign" ? "campaign" : "siege"] || { regions: [], day: 600 }));
+  function lampOf(region, id) { var hit = null; MIND.regions.forEach(function (r) { if (r.key === region) r.places.forEach(function (p) { p.words.forEach(function (w) { if (w[0] === id) hit = w; }); }); }); return hit; }
+  function light(region, id, to) { var w = lampOf(region, id); if (!w) return null; light.was = [region, id, w.slice(4)]; [].splice.apply(w, [4, 4].concat(to)); return { region: region, id: id, light: to }; }
+  function unlight() { var u = light.was; light.was = null; return u ? light(u[0], u[1], u[2]) : null; }
+  function litNow() { var n = { lit: 0, met: 0, day: MIND.day }; MIND.regions.slice(0, 1).forEach(function (r) { r.places.forEach(function (p) { p.words.forEach(function (w) { if (w[4] !== "n") n.met++; if (w[4] === "h" && Math.pow(1 + (Math.pow(0.9, -1 / w[7]) - 1) * w[6] / w[5], -w[7]) > 0.8235) n.lit++; }); }); }); return n; }
   function part(field, role, html, auto) { return { field: field, role: role, html: html, auto: auto !== false }; }
   var studyCards = [
     { cid: 9009, nid: 9009, mode: "studies", kind: "review", leech: true, lapses: 2, flag: 0, card_type: "basic", check: "self", note_type: "Psiho vprašanja",
@@ -156,16 +163,20 @@
         var c = cards[idx]; c.mode = cmd.split(".")[0];
         return { done: false, card: c, status: S.siege, counts: { new: 20 - Math.min(idx, 20), learning: 6, review: 143 - idx } };
       case "siege.answer":
+        var sl = light("words", cards[idx].nid, a.outcome === "lost" ? ["l", 0, 0, 0] : ["h", 24, 0, 0.154]);
         idx++; S.siege.today++; S.siege.remaining--; if (a.outcome === "keep") S.siege.kept++; else S.siege.lost++;
-        return failOnce() || Object.assign(pay(), { reset: a.outcome === "lost" });
-      case "contract.answer": idx++; return failOnce() || pay();
+        return failOnce() || Object.assign(pay(), { reset: a.outcome === "lost", light: sl });
+      case "contract.answer": var cl = light("words", cards[idx].nid, a.rating === "good" ? ["h", 24, 0, 0.154] : ["c", 1, 0, 0.154]); idx++; return failOnce() || Object.assign(pay(), { light: cl });
+      case "reflection": return JSON.parse(JSON.stringify(MIND));
+      case "reflection.card": return { question: "Katere so <b>štiri življenjske pozicije</b> v transakcijski analizi?", answer: "<ul><li>Jaz sem OK, ti si OK</li><li>Jaz nisem OK, ti si OK</li><li>Jaz sem OK, ti nisi OK</li><li>Jaz nisem OK, ti nisi OK</li></ul>" };
       case "studies.next":
         if (sidx >= studyCards.length) { var n = studiesDone; studiesDone = 0; return { done: true, counts: { new: 0, learning: 0, review: 0 }, later: 0, bonus: n ? 10 : 0, cards: n, today: today(), line: n ? "Good. Put the books back where you found them." : "Nothing left on the shelf for today." }; }
         return { done: false, card: studyCards[sidx], counts: { new: 252, learning: 3, review: 20 - sidx }, today: today() };
       case "studies.answer":
+        var tl = light("shelf", studyCards[sidx].cid, a.rating === "good" ? ["h", 24, 0, 0.154] : ["c", 1, 0, 0.154]);
         sidx++; studiesDone++; STUD.answered++;
         var paid = STUD.answered % 10 === 0 ? 10 : 0;
-        return failOnce() || { leech: false, reset: false, paid: paid, extras: [], pack: STORES.pack, crate: !!paid, goal: false, today: today() };
+        return failOnce() || { leech: false, reset: false, paid: paid, extras: [], pack: STORES.pack, crate: !!paid, goal: false, today: today(), light: tl };
       case "studies.rebuild": return { studies: studiesInfo(), count: 40 };
       case "studies.plan":
         if (a.goal != null) S.settings.studies_goal = a.goal;
@@ -179,7 +190,7 @@
         return { card: cur };
       case "undo":
         if (sidx && G_MODE() === "studies") { sidx--; STUD.answered--; } else { idx = Math.max(0, idx - 1); S.siege.today = Math.max(0, S.siege.today - 1); }
-        return { undone: "Answer Card", refund: 0, today: today() };
+        return { undone: "Answer Card", refund: 0, today: today(), light: unlight() };
       case "settings.set": S.settings[a.key] = a.value; return { settings: S.settings };
       case "fell_back": return { line: pick("fell_back"), today: today(), day_ledger: dayLedger(), status: S.siege };
       case "card.bury": case "card.suspend": idx++; return { ok: true };
