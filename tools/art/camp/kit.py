@@ -1146,6 +1146,23 @@ def plant(kind, at, rot=0.0, size=1.0, group="trees"):
     return out
 
 
+def cap(x0, x1, y0, y1, z, h=.16, sd=1, over=.008, lean=.0, step=.012, group="snowcap", corners=5):
+    """Snow that has been lying on a flat stone: it grips the edge, hangs a little over it, and the wind has shaped its back. lean: higher towards x1 (+) or x0 (-)."""
+    n, m = int((x1 - x0) / step) + 24, int((y1 - y0) / step) + 24
+    U, V = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, m))
+    r = np.minimum((np.abs(U) ** corners + np.abs(V) ** corners) ** (1 / corners), 1)  # 0 in the middle, 1 at the edge
+    a, b = (x0 + x1) / 2, (y0 + y1) / 2
+    wx, wy = (x1 - x0) / 2, (y1 - y0) / 2
+    X, Y = a + U * wx, b + V * wy
+    if corners < 4: X, Y, U, V = a + U * wx * (q := np.sqrt(np.clip(1 - V * V / 2, 0, 1))), b + V * wy * (w := np.sqrt(np.clip(1 - U * U / 2, 0, 1))), U * q, V * w  # a square laid out as a round
+    edge = 1 - .012 * (1 + fbm(X * 4 + sd, Y * 4, 3, sd)) / max(.3, min(wx, wy))
+    X, Y = a + U * (wx * edge + over), b + V * (wy * edge + over)
+    k = np.clip((1 - r) / .46, 0, 1)
+    back = np.sqrt(np.clip(1 - (1 - k) ** 2, 0, 1))  # a round shoulder
+    Z = z - .052 + (h * (1 + .30 * fbm(X * 1.7 + sd, Y * 1.7, 3, sd + 1) + .06 * fbm(X * 9, Y * 9, 3, sd + 2) + lean * U) + .052) * back
+    return mesh("snowcap", np.stack([X, Y, Z], -1).reshape(-1, 3), grid_faces(n, m), snowy("snow"), np.tile(SNOW, (n * m, 1)), group=group)
+
+
 # ------------------------------------------------------------------ things that lie about a camp
 def log(p, q, r=.14, sd=None, bark="#4a3a2d", group=None, cut=True, sawn="#a98a5c"):
     """A length of trunk: furrowed bark, sawn ends with their rings."""

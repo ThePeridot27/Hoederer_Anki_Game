@@ -12,6 +12,7 @@ listed in js/camp_art.js.
 """
 import argparse
 import json
+import math
 import os
 import sys
 
@@ -42,6 +43,8 @@ def steer(cat):
             e.pop(k, None)
             if p.get(k):
                 e[k] = p[k]
+        if e.get("ends") and e.get("wall"):  # measured when it was packed
+            e["wall"] = max(e["wall"], e["ends"])
     cat.update(grounds=DATA.GROUNDS, stages=DATA.STAGES, fallback=DATA.FALLBACK)
 
 
@@ -127,7 +130,7 @@ def small(mask, most, grow=2):
     return cv2.dilate(keep[lab].astype(np.uint8), np.ones((2 * grow + 1,) * 2, np.uint8)) > 0
 
 
-def mend(P, L):
+def mend(P, L, seams=()):
     """A room is never quite tight: here and there a point of daylight gets in between two boards. Outside nobody would see it, on a dark beam it is a white dot."""
     W = P["Combined"].shape[1]
     most = 70 * (W / 2240) ** 2
@@ -143,11 +146,12 @@ def mend(P, L):
             calm = cv2.morphologyEx(v, cv2.MORPH_OPEN, np.ones((13, 13), np.uint8))
             dots = small(v > 4 * calm + .02 * np.percentile(v, 99.5), most * 3) | hole
             L[g] = np.where(dots, calm, v)
-            y0 = int(v.shape[0] * .88)  # and along the foot of the walls: a crack is thin, a patch of daylight on the floor isn't
-            foot = L[g][y0:]
-            wide = cv2.morphologyEx(foot, cv2.MORPH_OPEN, np.ones((int(23 * W / 2240),) * 2, np.uint8))
-            crack = cv2.dilate((foot > 2.5 * wide + .02 * np.percentile(v, 99.5)).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
-            foot[crack] = wide[crack]
+            H, W_ = v.shape
+            for x0, y0, x1, y1 in ((0, .88, 1, 1), *seams):  # and along the foot of the walls: a crack is thin, a patch of daylight on the floor isn't
+                foot = L[g][int(y0 * H):int(y1 * H), int(x0 * W_):int(x1 * W_)]
+                wide = cv2.morphologyEx(foot, cv2.MORPH_OPEN, np.ones((int(23 * W / 2240),) * 2, np.uint8))
+                crack = cv2.dilate((foot > 2 * wide + .012 * np.percentile(v, 99.5)).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+                foot[crack] = wide[crack]
             count += int(dots.sum())
     print("mended", int(hole.sum()), "points of sky,", count, "of daylight")
 
@@ -258,7 +262,7 @@ def place(A):
         jj = json.load(open(f"{d}/{n}.json"))
         alb, L = layers(P, j["order"])
         if j.get("indoors"):
-            mend(P, L)
+            mend(P, L, PLACES.get(key, {}).get("seams", ()))
         else:
             close(P, alb, L)
         H, W = alb.shape[:2]
@@ -343,6 +347,17 @@ def mouth(e, j, at, m, W, H, out):
     e["fire"] = dict(j["fire"], at=list(at), page=[round((x0 + x1) / 2 / W, 5), round(y1 / H, 5), j["fire"]["page"][2]], box=[round(X0 / W, 5), round(Y0 / H, 5), round(X1 / W, 5), round(Y1 / H, 5)])
 
 
+def last_wall(P, near):
+    """How far a room really goes: from about there outwards as long as something solid follows on something solid. Weather begins behind it."""
+    z = P["Depth.Z"][P["Combined"][..., 3] > .5]
+    n = np.histogram(np.log(np.clip(z, .1, 4000)), bins=np.log(near * .8) + np.arange(0, 80) * .015)[0]
+    i = 14
+    while i < 60 and n[i:i + 5].sum() > 40:
+        i += 1
+    far = near * .8 * math.exp(i * .015)
+    return round(min(max(near, far), near * 1.18) * 1.03, 2)  # through an open door the ground goes on and on: that isn't the room
+
+
 def live(e, key, P, j, out):
     """What moves: where smoke leaves, where fires burn far away, and what stands in front of the fire."""
     H, W = P["Depth.Z"].shape
@@ -355,17 +370,22 @@ def live(e, key, P, j, out):
     elif j.get("fire"):  # beside the reader: only its light is seen
         e["fire"] = j["fire"]
     hill = index(P, j, ["far"])
+    if j.get("indoors") and p.get("wall"):
+        e["ends"] = last_wall(P, p["wall"])
+        print("the room ends at", e["ends"], "(places.py says", p["wall"], ")")
     rng, far = np.random.default_rng(4), []
     for a, b, high, n in p.get("far", []):
-        for i in range(n):
-            x = a + (b - a) * (i + .5 + .16 * rng.uniform(-1, 1)) / n
+        xs = [a + (b - a) * rng.random() ** .8]  # people make fires beside each other, not in a row: a few together, a gap, one on its own
+        while len(xs) < n:
+            xs.append(np.clip(xs[-1] + (b - a) * rng.normal(0, .07), a, b) if rng.random() < .55 else rng.uniform(a, b))
+        for x in xs:
             col = np.flatnonzero(hill[:, min(W - 1, int(x * W))] > .5)
             if len(col) < 8:
                 continue
-            y = col[-1] + (col[0] - col[-1]) * (high + .012 * rng.uniform(-1, 1) + .03 * np.sin(x * 23))
+            y = col[-1] + (col[0] - col[-1]) * (high + rng.normal(0, .055) + .03 * np.sin(x * 23))
             yy, xx = int(y), int(x * W)
             if hill[max(0, yy - 1):yy + 2, max(0, xx - 1):xx + 2].min() > .5:
-                far.append([round(x, 4), round(float(y) / H, 4), round(1.6 + 1.5 * rng.random(), 2)])
+                far.append([round(x, 4), round(float(y) / H, 4), round(1.1 + 2.3 * rng.random() ** 2, 2)])
     if far:
         e["lights_far"] = far
 

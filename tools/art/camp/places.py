@@ -9,6 +9,7 @@ PLACES      ground.place ->
   name       what the top of the page says
   lamps      how strong a lamp is beside the usual (tent, post, wall, torch, window)
   daylight   a room: how much brighter day is than what falls through its windows (eyes get used to it)
+  seams      a room: boxes of the page where thin lines of daylight between floor, wall and roof are taken out (gaps between boards may stay)
   stove      the fire is shut in: no smoke and no sparks in the room. mouth: where its opening is, if it is seen only there
   day        under a roof but not a room: how much longer eyes are open there by day
   wall       a room: how far away its last wall is; weather begins behind it.  vigil: somebody sits up here all night
@@ -40,7 +41,8 @@ PLACES = {
     },
     "toll.hall": {
         "name": "The hall",
-        "lamps": {"tent": .5, "post": .9}, "daylight": 48.0, "wall": 14.2,
+        "lamps": {"tent": .5, "post": .9}, "daylight": 105.0, "wall": 14.2,
+        "seams": [[.10, .60, .80, .70], [.70, .20, .80, .32], [.94, .05, 1, .16], [.13, .20, .22, .30]],
         "spots": [
             {"id": "table", "name": "The war table", "at": [.665, .70], "do": "table", "key": "Space"},
             {"id": "hearth", "name": "The hearth", "at": [.835, .60], "do": "study"},
@@ -50,8 +52,8 @@ PLACES = {
     },
     "toll.sick": {
         "name": "The infirmary",
-        "lamps": {"wall": .5, "tent": .62, "post": .6}, "daylight": 40.0, "wall": 5.2, "vigil": 1,
-        "far": [[.405, .46, .30, 5], [.40, .465, .50, 6], [.402, .462, .70, 5]],
+        "lamps": {"wall": .7, "tent": .40, "post": .8}, "daylight": 90.0, "wall": 5.2, "vigil": 1, "seams": [[0, .0, 1, .16], [.50, .86, 1, 1]],
+        "far": [[.405, .46, .42, 3], [.40, .465, .62, 1]],
         "spots": [
             {"id": "shelf", "name": "The medic's shelf", "at": [.64, .455], "do": "studies", "key": "2"},
             {"id": "desk", "name": "Plan today", "at": [.625, .70], "do": "plan", "key": "P"},

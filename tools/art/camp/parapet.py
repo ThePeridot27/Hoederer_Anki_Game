@@ -13,6 +13,7 @@ SIZE = (2240, 1052)
 FACING = 170.0
 ORDER = ["sky", "glowE", "glowW", "sunE", "sunN", "sunW", "moon", "post", "torch", "wall"]
 LAMPS = {"post": .8, "wall": .7}
+CROPS = {"day": (.325, .630, .500, .905)}  # the gap nearest to the reader
 EYE = 1.62  # above the walk
 TURN = 60.0  # degrees between the wall and the picture
 STAND = (-1.75, .02)  # where one stands on it
@@ -69,23 +70,48 @@ def slope():
     beam((x - 4.6, y, z + 1.25), (x + 4.6, y, z + 1.30), .22, .22, R.OAK())
 
 
-def works(deep=False):
+def today(variant):
+    """In the gap of the parapet, another day."""
+    x, y, z = .20, 1.78, 1.025
+    snow = plain("heap", "#c3c9d2", .95, vary=.08, scale=5, bump=.25, dist=.012)
+    K.seed(29)
+    if variant == "day1":  # somebody's cup, forgotten where he watched
+        cup((x + .10, y - .02, z + .01), rot=.6)
+    elif variant == "day2":  # ammunition, in good order
+        for a, b, c in ((-.16, -.08, 0), (0, -.09, 0), (.16, -.08, 0), (-.08, .05, 0), (.08, .05, 0), (-.08, -.04, .10), (.08, -.04, .10), (0, -.02, .185)):
+            lump((x + .10 + a, y + b, z + .055 + c), (.064, .062, .058), snow, .10, sub=4, freq=2.2)
+    elif variant == "day3":  # a bird, whittled on a long watch
+        w = plain("whittled", "#94714a", .7, vary=.35, scale=26, bump=.7, dist=.004)
+        with K.made() as it:
+            lump((0, 0, .062), (.076, .044, .046), w, .05, sub=4, rot=(0, -18, 0), freq=2.2)
+            lump((.066, 0, .112), (.032, .029, .030), w, .05, sub=4)
+            lathe([(.013, 0), (.009, .016), (0, .036)], w, (.092, 0, .112), n=7, tilt=(0, 92, 0), soft=False)
+            plank((-.045, 0, .052), (-.165, 0, .030), .050, .010, mat=w)
+            for s_ in (-1, 1): lump((-.012, s_ * .036, .070), (.056, .012, .026), w, .06, sub=3, rot=(0, -10, s_ * 5))
+            lump((0, 0, .012), (.060, .044, .020), w, .05, sub=3)
+        K.turn(it, (x + .10, y - .02, z + .02), (0, 0, 172))
+
+
+def works(deep=False, variant=""):
     """The parapet, the walk and the post, laid along x; turned afterwards."""
     oak = R.OAK()
     top, tooth = .92, 1.34
     u = -4.6
     i = 0
     while u < 7.2:  # merlons with a gap between
-        block(u, u + .98, 1.55, 2.08, top - .02, tooth, 500 + i * 7, .014, "flrt", dust=.5, course=(.14, .24), wide=(.24, .52))
+        block(u, u + .98, 1.55, 2.08, top - .02, tooth, 500 + i * 7, .009 if u < 2 else .014, "flrt", dust=.42, course=(.14, .24), wide=(.24, .52), rough=.019)
+        K.cap(u, u + .98, 1.55, 2.08, tooth, (.13 + .05 * K.R.random()) * (2.3 if deep else 1), 700 + i, lean=.18)
+        K.cap(u + .985, u + 1.715, 1.56, 2.09, top, (.09 + .03 * K.R.random()) * (3.2 if deep else 1), 720 + i, over=.004, lean=-.35 if i % 2 else .25)
         u += .98 + .74
         i += 1
-    K.wall((-5, 1.55), (7.6, 1.55), top, step=.014, sd=491, dust=.5, course=(.15, .27))
+    K.wall((-5, 1.55), (7.6, 1.55), top, step=.011, sd=491, dust=.42, course=(.15, .27), rough=.019)
     slab(-5, 7.6, 1.55, 2.08, top - .01, 495, .02, course=(.5, .55), wide=(.5, .9))
     K.wall((7.6, 2.08), (-5, 2.08), 6.5, z0=-5.6, step=.05, sd=497)
     # the corner: the wall turns back
     for k in range(3):
         a = 1.55 - .55 - k * 1.72
         block(7.08, 7.60, a - .98, a, top - .02, tooth, 560 + k * 7, .02, "flrt", dust=.5, course=(.14, .24), wide=(.24, .52))
+        K.cap(7.08, 7.60, a - .98, a, tooth, .15, 740 + k)
     K.wall((7.08, 1.6), (7.08, -5), top, step=.02, sd=581, dust=.5)
     slab(7.08, 7.6, -5, 2.08, top - .01, 583, .03, course=(.5, .55), wide=(.5, .9))
     # boards under foot
@@ -120,7 +146,7 @@ def works(deep=False):
     # canvas on the weather side, stiff with ice
     nu, nv = 60, 46
     T, S = np.meshgrid(np.linspace(0, 1, nu), np.linspace(0, 1, nv))
-    P = np.stack([x1 + .10 + .03 * np.sin(S * 7 + T * 3), y0 + (y1 - y0) * T, h + .05 + .40 * T - (h - .15) * S * (1 - .05 * np.sin(T * 9))], -1)
+    P = np.stack([x1 + .10 + .03 * np.sin(S * 7 + T * 3), y0 + (y1 - y0) * T, (h + .05 + .40 * T) * (1 - S) + .015], -1)  # down to the boards, where the snow holds it
     K.sheet(P, K.cloth("canvas", "#b3a17c", "#75623f", through=.40, seams=5, frost=.55), group="canvas")
     R.brazier((4.75, .95, 0), .23, .56)
     crate((6.10, .98, 0), (.95, .50, .44), 0, True)
@@ -150,25 +176,33 @@ def works(deep=False):
         for o in it: o.matrix_world = K.Matrix.Translation(K.Vector(b)) @ K.Vector((0, 0, 1)).rotation_difference(d).to_matrix().to_4x4() @ o.matrix_world
     for k in range(5): tube([(1.02 + (.155 + .006 * k) * math.cos(t), 1.24 + (.150 + .005 * k) * math.sin(t), .03 + .026 * k) for t in np.linspace(0, 6.283, 26)], .012, plain("hemp", "#8a7448", .95, vary=.4, scale=90, bump=.6), 8)
     barrel((.42, 1.20, 0), .74, .25)
+    K.cap(.42 - .245, .42 + .245, 1.20 - .245, 1.20 + .245, .775, .17 if deep else .085, 760, corners=2, over=0)
 
 
 def build(deep=False, variant=""):
     K.seed(47)
     with K.made() as it:
-        works(deep)
+        works(deep, variant)
+        if variant.startswith("day"): today(variant)
         g = K.Ground(-4.9, 7.1, -.72, 1.54, step=.0105, sd=31, swell=.012)
         g.Z += .035
         g.drift([(-5, 1.62, 7.6, 1.62)], h=.20, reach=.42)
-        g.path([(-4.8, .28), (-1.0, .22), (2.0, .30), (4.6, .35), (6.8, .40)], .55, .045, .5)
-        g.milling(5.2, .35, .85, 34, .035)
-        g.milling(.35, .70, .55, 16, .03)
-        for off in (-.16, .05, .20): g.walk([(-4.6, .26 + off), (-1, .20 + off), (2, .28 + off), (4.5, .33 + off)], deep=.035)
-        g.Z = np.maximum(g.Z, -.035)
-        k = smooth(.95, .45, np.hypot(g.X - 4.75, (g.Y - .95) * 1.1))
-        g.Z -= (.09 * k).astype(np.float32)
+        g.drift([(6.70, -.6, 6.70, 1.5)], h=.16, reach=.45)  # against the canvas
+        if deep:
+            g.Z += (.20 + .10 * fbm(g.X * .9, g.Y * .9, 3, 77)).astype(np.float32)
+            g.drift([(-5, 1.62, 7.6, 1.62)], h=.38, reach=.95)
+        else:
+            g.Z += .030
+            g.path([(-4.8, .28), (-1.0, .22), (2.0, .30), (4.6, .35), (6.8, .40)], .55, .040, .5)
+            g.milling(5.2, .35, .85, 34, .035)
+            g.milling(.35, .70, .55, 16, .03)
+            for off in (-.16, .05, .20): g.walk([(-4.6, .26 + off), (-1, .20 + off), (2, .28 + off), (4.5, .33 + off)], deep=.035)
+            g.Z = np.maximum(g.Z, .008)  # nobody treads through to the boards
+            k = smooth(.60, .38, np.hypot(g.X - 4.75, (g.Y - .95) * 1.15) + .05 * fbm(g.X * 5, g.Y * 5, 3, 78))  # but under the brazier it has melted
+            g.Z -= (.10 * k).astype(np.float32)
         g.build()
-        big = [o for o in K.SCENE.objects if o.name.split(".")[0] in ("wall", "roof", "slab")]
-        small = [o for o in K.SCENE.objects if o.type == "MESH" and o.name.split(".")[0] not in ("wall", "roof", "slab", "ground", "canvas", "sheet", "coals", "blanket")]
+        big = [o for o in K.SCENE.objects if o.name.split(".")[0] == "roof"]
+        small = [o for o in K.SCENE.objects if o.type == "MESH" and o.name.split(".")[0] not in ("wall", "roof", "slab", "ground", "canvas", "sheet", "coals", "blanket", "snowcap", "heap")]
         settle(big, -5, 7.7, -5, 2.2, .014, .15, .10, ground=None, steep=1.5, sd=13, thin=.6, floor=.3)
         settle([o for o in small if o.location.x < 9], -4.8, 4.0, -.6, 1.52, .011, .045, .045, ground=g.field, sd=15)
     K.turn(it, (-STAND[0], -STAND[1], 0), (0, 0, 0))
