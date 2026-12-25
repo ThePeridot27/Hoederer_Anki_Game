@@ -14,6 +14,7 @@ CAM = {"at": (0.0, 0.0, 1.62), "yaw": 0.0, "fov": 82.0, "horizon": .515}
 SIZE = (2240, 1052)
 FACING = 196.0
 ORDER = ["sky", "glowE", "glowW", "sunE", "sunN", "sunW", "moon", "fire1", "fire2", "fire3", "post"]
+CROPS = {"day": (.275, .600, .455, .880)}
 
 
 def way(y):
@@ -119,6 +120,36 @@ def woods():
         lump((x, y, at(x, y) + r_ * .15), (r_, r_ * .8, r_ * .55), plain("stone", "#5b564c", .9, vary=.5, scale=6, bump=.6), .18, sub=4)
 
 
+def today(variant):
+    """By the path, another day."""
+    K.seed(37)
+    x, y = -1.36, 6.35
+    z = float(land(np.array(x), np.array(y)))
+    snow = plain("heap", "#c3c9d2", .95, vary=.08, scale=5, bump=.25, dist=.012)
+    if variant == "day1":  # somebody had an hour, and nobody to salute him
+        lump((x, y, z + .17), (.21, .20, .19), snow, .05, sub=5)
+        lump((x + .01, y, z + .43), (.145, .14, .13), snow, .05, sub=5)
+        lump((x, y - .01, z + .61), (.095, .092, .088), snow, .05, sub=5)
+        for u, v in ((-.032, .63), (.034, .632)): lump((x + u, y - .098, z + v), (.011, .008, .011), plain("coal", "#0c0b0b", .5), .1, sub=2)
+        with K.made() as it: K.bowl((0, 0, 0), .095)
+        K.turn(it, (x, y, z + .735), (184, 6, 0))
+        tube([(x + .12, y - .02, z + .46), (x + .30, y - .06, z + .56), (x + .36, y - .07, z + .66)], .008, wood("twig", "#1d1712", "#362c23", "#54463a", along=2), 5)
+        tube([(x - .12, y - .02, z + .46), (x - .30, y - .08, z + .40)], .008, wood("twig", "#1d1712", "#362c23", "#54463a", along=2), 5)
+        tube([(x + .33, y - .10, z + .02), (x + .36, y - .07, z + .92)], .010, wood("haft", "#4a3018", "#85602f", "#b48c50", along=2), 6)  # with a spear
+    elif variant == "day2":  # firewood, put down for a moment
+        for i in range(11):
+            a = K.R.uniform(-.12, .12)
+            log((x - .42 + .02 * i % .1, y - .16 + .075 * (i % 5) + .03 * (i // 5), z + .05 + .075 * (i // 5)), (x + .40 + a, y - .10 + .075 * (i % 5) + a * .4 + .03 * (i // 5), z + .06 + .075 * (i // 5)), K.R.uniform(.022, .040), cut=True)
+        rope_ = plain("hemp", "#8a7448", .95)
+        for u in (-.2, .2): tube([(x + u, y - .22, z), (x + u, y - .18, z + .15), (x + u, y + .02, z + .22), (x + u, y + .24, z + .14), (x + u, y + .28, z)], .009, rope_, 6)
+    elif variant == "day3":  # a snare: a bent stick, a loop, nothing in it
+        m = wood("twig", "#1d1712", "#362c23", "#54463a", along=2)
+        tube([(x - .30, y + .05, z - .05), (x - .27, y + .04, z + .45), (x - .12, y, z + .72), (x + .08, y - .03, z + .74)], .013, m, 7, taper=.6)
+        tube([(x + .08, y - .03, z + .74), (x + .10, y - .03, z + .36)], .0022, K.iron(), 5)
+        tube([(x + .10 + .075 * math.sin(t), y - .03, z + .28 - .078 * math.cos(t) * -1 * 1.0) for t in np.linspace(0, 6.283, 24)], .0022, K.iron(), 5)
+        for u in (-.03, .23): tube([(x + u, y - .03, z - .05), (x + u + .01, y - .03, z + .30)], .008, m, 5)
+
+
 def build(deep=False, variant=""):
     K.seed(63)
     g = ground()
@@ -130,6 +161,7 @@ def build(deep=False, variant=""):
     K.LIGHTS["fire"] = [(x - .14, y - .06, 1.0), (x + .15, y + .10, 1.1), (x, y, 1.5)]
     near = [o for o in K.SCENE.objects if o.type == "MESH" and o.name.split(".")[0] in ("stone", "log", "bark", "plank", "beam", "lump")]
     if near: K.settle(near, -7.2, 9.0, 2.7, 13.0, .0125, .085, .07, ground=g.field, sd=5)
+    if variant.startswith("day"): today(variant)
     yard.beyond(near=False)
 
 

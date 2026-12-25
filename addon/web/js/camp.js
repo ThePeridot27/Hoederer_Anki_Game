@@ -74,7 +74,7 @@ window.Camp = (function () {
   /** Puts the camp on the screen. how: {at: a place, side: -1 or 1} */
   function open(o, how) {
     how = how || {}; begin(); var r = row(); if (how.at && r.indexOf(how.at) >= 0) here = how.at; if (r.indexOf(here) < 0) here = home();
-    U.draw(html(o), "place"); document.body.classList.add("on-place"); on = true; names = null; document.querySelectorAll(".cp-spot").forEach(function (b) { b._x = b._w = b._d = b._out = null; }); stage = null; U.locus(ART.places[here].name); U.keys([["←", ""], ["→", "Walk"], ["Space", "War table"]].filter(function (k) { return k[0] === "Space" || beside(-1) || beside(1); }));
+    U.draw(html(o), "place"); document.body.classList.add("on-place"); on = true; names = null; document.querySelectorAll(".cp-spot").forEach(function (b) { b._x = b._w = b._d = b._out = null; }); stage = null; U.locus(ART.places[here].name); U.keys((U.G.camp.line_kind === "jp" && here === home() ? [["T", "What he said"]] : []).concat([["←", ""], ["→", "Walk"], ["Space", "War table"]]).filter(function (k) { return k[0] === "Space" || k[0] === "T" || beside(-1) || beside(1); }));
     var w = world(), host = document.querySelector(".cp-view"), from = shown.study == null || shown.things == null ? null : shown, first = Object.assign({}, w); clearTimeout(grow);
     if (from && from.ground === ground()) { if (from.study < w.study - .02) first.study = from.study; if (from.away > w.away) first.away = from.away; }
     var mine = ++busy; Place.show(host, here, { side: how.side || 0, world: first }).then(function (ok) {

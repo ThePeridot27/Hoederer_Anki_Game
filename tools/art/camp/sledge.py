@@ -14,6 +14,52 @@ CAM = {"at": (0.0, 0.0, 1.50), "yaw": 0.0, "fov": 75.0, "horizon": .53}
 SIZE = (2240, 1052)
 FACING = 160.0
 ORDER = ["sky", "glowE", "glowW", "sunE", "sunN", "sunW", "moon", "fire1", "fire2", "fire3", "post", "wall"]
+CROPS = {"day": (.105, .715, .272, .965), "kit_ribbon": (.550, .662, .592, .765), "kit_wax": (.594, .664, .630, .702), "kit_glass": (.781, .610, .815, .705), "kit_bell": (.530, .115, .568, .300), "kit_board": (.574, .115, .678, .400),
+         "kit_kettle": (.612, .738, .716, .900), "kit_index": (.436, .800, .530, .975), "kit_almanac": (.196, .190, .246, .400), "kit_herbs": (.128, .110, .194, .370), "kit_satchel": (.822, .110, .906, .430)}
+
+
+def bought(what):
+    """What comes from Dagmar's stall, at its place under the canvas."""
+    import sick
+    if what == "all":  # to look at
+        for k in CROPS:
+            if k != "day": bought(k[4:])
+        return
+    K.seed(36)
+    t, yr = .78, 3.985  # the table's top; under the ridge
+    if what == "ribbon": sick.ribbon((.50, 4.82, t + .030), 4.575)
+    elif what == "wax": sick.bought("wax", (.585, 4.935, t))
+    elif what == "glass": sick.sandglass((2.20, 4.84, t))
+    elif what == "bell":
+        with K.made() as it: sick.bought("bell", (-.35, .17, -.130))
+        K.turn(it, (.31, yr, 2.23), (0, 4, 0), 1.35)
+        rope((.31, yr, 2.22), (.31, yr, 2.53), .005, 0)
+    elif what == "board": sick.slate((.80, yr, 2.04)); rope((.80, yr - .01, 2.37), (.80, yr, 2.54), .004, 0)
+    elif what == "kettle":
+        from yard import kettle
+        kettle((.985, 3.90, .372), .78)
+    elif what == "index": sick.drawers((-.14, 4.52, .0))
+    elif what == "almanac": sick.almanac((-1.72, yr, 2.02)); rope((-1.72, yr - .01, 2.23), (-1.72, yr, 2.53), .003, 0)
+    elif what == "herbs":
+        for u, c, sd in ((-2.10, "#5c5a34", 41), (-1.95, "#4b5236", 42)): R.herbs((u, yr, 2.30), 15, .28, sd, c)
+    elif what == "satchel": sick.satchel((2.24, yr + .06, 2.34))
+
+
+def today(variant):
+    """Her stool: what lies there is what she was at when somebody called."""
+    x, y, z = -1.80, 4.08, .447
+    if variant == "day1":
+        R.tome((x + .01, y, z - .012), 24, .80, True, 71, "#3d2519")
+        cup((x + .30, y - .26, .01), rot=.6)
+    elif variant == "day2":
+        lathe([(0, .008), (.10, .008), (.145, .08), (.156, .082), (.150, .088), (.140, .082), (.095, .018), (0, .018)], K.iron("tin", "#5b5a56", "#6b5138", .45), (x, y, z - .012), n=40)
+        lathe([(0, .056), (.126, .056)], plain("water", "#1a2226", .05, vary=.1, bump=0), (x, y, z - .012), n=40)
+        U, V = np.meshgrid(np.linspace(-1, 1, 40), np.linspace(0, 1, 50))
+        sheet(np.stack([x + .10 + U * .07 + .01 * np.sin(V * 9), y - .10 - .055 * np.sin(np.minimum(V * 3, 1.57)), z + .080 + .012 * np.sin(U * 5) - np.clip(V - .3, 0, 1) * .26], -1), cloth("wrap", "#8b806c", "#5d5444", through=0), group="rag", thick=.003)
+    elif variant == "day3":
+        for i in range(5): lathe([(0, 0), (.030, 0), (.034, .02), (.034, .05), (.030, .07), (0, .07)], plain("bandage", "#a89c86", .95, vary=.2, scale=60, bump=.5), (x - .06 + .066 * (i % 3) + .03 * (i > 2), y + .02 - .06 * (i > 2), z - .010 + .070 * (i > 2) * 0), n=26)
+        R.bottle((x + .09, y + .07, z - .010), .024, .13, "#1f3a34")
+    else: sock((x, y, z))
 
 
 def ground():
@@ -156,7 +202,7 @@ def load():
     for x in (-1.02, -.70): rope((x, -.42, .28), (x + .02, .42, .28), .009, -.52)
 
 
-def around():
+def around(variant=""):
     K.sledge((-1.62, 5.35, .0), rot=.10, L=3.1, W=.92, load=load)
     crate((-1.30, 5.18, .30), (.86, .46, .16), .10)
     chest(-1.30, 5.38, .465, 5)
@@ -167,7 +213,7 @@ def around():
     R.book((x + .16, y - .02, .447), .036, .13, .18, "#26303b", rot=70, flat=True)
     cup((x + .02, y - .13, .445), rot=.4)
     R.stool((-1.78, 4.10, 0), .43, 20)
-    sock((-1.80, 4.08, .447))
+    today(variant)
     # the rest of what twenty-six people pull
     barrel((-3.55, 5.75, 0), .84, .29)
     barrel((-4.15, 5.35, 0), .80, .28)
@@ -194,7 +240,7 @@ def build(deep=False, variant=""):
     K.THE_GROUND = g
     canvas()
     war_table()
-    around()
+    around(variant)
     x, y = FIRE
     K.LIGHTS["fire"] = [(x - .14, y - .06, .40), (x + .15, y + .10, .44), (x, y, .80)]
     near = [o for o in K.SCENE.objects if o.type == "MESH" and o.name.split(".")[0] not in ("ground", "split")]
@@ -203,4 +249,5 @@ def build(deep=False, variant=""):
     def dry(X, Y, Z):  # nothing under the canvas
         return 1 - smooth(-3.3, -2.9, X) * smooth(3.15, 2.7, X) * smooth(3.55, 3.95, Y) * smooth(8.0, 7.5, Y)
     K.settle(keep, -7.2, 7.4, 3.2, 14.8, .0125, .060, .055, ground=g.field, sd=5, bare=dry, group="snowcap")
+    if variant.startswith("kit_"): bought(variant[4:])
     halt.woods(side=-1, sd=23, near=((-5.35, 7.6, .21, -.012), (5.95, 7.2, .18, .010)), lamp=False)
