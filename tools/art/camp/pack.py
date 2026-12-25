@@ -12,6 +12,7 @@ and a few masks. The page multiplies and adds them up for the hour, the weather 
 listed in js/camp_art.js.
 """
 import argparse
+import glob
 import json
 import math
 import os
@@ -184,18 +185,24 @@ def distance(P):
     return np.clip(np.log2(np.maximum(z, NEAR) / NEAR) / OCTAVES, 0, 1).astype(np.float32)
 
 
-def covering(a, b):
-    """In which order snow covers the place (0 first, 1 last): tracks fill here and there, but a thing goes under as a whole."""
+def covering(a, b, pieces=()):
+    """In which order snow covers the place (0 first, 1 last): tracks fill here and there, but a thing goes under as a whole.
+    pieces: what can stand there besides, as (its box on the page, how light it is)."""
     H, W = a.shape
     rng = np.random.default_rng(9)
     n = sum(g * cv2.resize(rng.random((max(2, int(k * .47)), k), np.float32), (W, H), interpolation=cv2.INTER_CUBIC) for k, g in ((6, .5), (13, .3), (31, .2)))
     n = (n - n.min()) / (n.max() - n.min()) * .62 + .14
     thing = (np.abs(a - b) > .10).astype(np.uint8)
+    for (x0, y0, x1, y1), p in pieces:
+        c = (slice(round(y0 * H), round(y1 * H)), slice(round(x0 * W), round(x1 * W)))
+        h, w = thing[c].shape
+        thing[c] |= (np.abs(cv2.resize(p, (w, h), interpolation=cv2.INTER_AREA) - a[c]) > .10).astype(np.uint8)
     k = max(3, W // 200)
     thing = cv2.dilate(cv2.morphologyEx(thing, cv2.MORPH_CLOSE, np.ones((k, k), np.uint8)), np.ones((k, k), np.uint8)).astype(np.float32)
     # not all at once: each thing has its own turn, the small ones sooner
     m, lab, st, _ = cv2.connectedComponentsWithStats((thing > .5).astype(np.uint8))
-    turn = .28 + .34 * rng.random(m) + .10 * np.clip(np.log10(np.maximum(st[:, 4], 1) / (W * H)) / 3 + 1, 0, 1)
+    size = np.clip(np.log10(np.maximum(st[:, 4], 1) / (W * H)) / 3 + 1, 0, 1)
+    turn = np.array([.28, .44, .62])[np.clip((rng.random(m) * 1.9 + size * 1.5).astype(int), 0, 2)]  # between the steps the page takes (depth_ in place.js), so that nothing is ever half there
     when = cv2.dilate(turn[lab].astype(np.float32) * (lab > 0), np.ones((2 * k + 1,) * 2, np.uint8))
     thing = np.clip(cv2.GaussianBlur(thing, (0, 0), W / 700) * 1.6, 0, 1)
     return cv2.resize(n * (1 - thing) + when * thing, (W // 2, H // 2), interpolation=cv2.INTER_AREA)
@@ -206,7 +213,12 @@ def turns(A):
     ground, pl = A.key.split(".")
     import pyoidn
     alb = [np.clip(pyoidn.denoise(np.ascontiguousarray(np.clip(load(f"{A.dir}/{n}.exr")["Denoising Albedo"][..., :3], 0, 1))), 0, 1) for n in A.names]
-    webp(f"{IMG}/{ground}/{pl}/order.webp", covering(lum(alb[0]), lum(alb[1])), 90)
+    more = []
+    for f in sorted(glob.glob(f"{A.dir}/{A.names[0]}_*.json")):
+        jj = json.load(open(f))
+        if jj.get("patch") and jj.get("crop"):
+            more.append((jj["crop"], lum(np.clip(pyoidn.denoise(np.ascontiguousarray(np.clip(load(f[:-5] + ".exr")["Denoising Albedo"][..., :3], 0, 1))), 0, 1))))
+    webp(f"{IMG}/{ground}/{pl}/order.webp", covering(lum(alb[0]), lum(alb[1]), more), 90)
 
 
 def holes(alb, L, boxes):
@@ -316,7 +328,7 @@ def place(A):
         if tag == "n":
             before = lum(alb)
         elif before.shape == (H, W):
-            webp(f"{out}/order.webp", covering(before, lum(alb)), 90)
+            turns(A)
             e["order"] = 1
         hi = {}
         sizes = {}
