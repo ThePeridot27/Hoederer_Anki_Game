@@ -1,0 +1,136 @@
+"""The edge of the halt: the way on between black pines, the land falling off beside it, a stream under the ice."""
+import math
+
+import numpy as np
+
+import halt
+import kit as K
+import yard
+from kit import fbm, lantern, log, lump, mesh, plain, plank, plant, smooth, tube, wood
+
+FIRE = (-7.2, 2.55)  # the halt's own fire, beside the reader, out of the picture
+HOLE = (2.55, 5.95)
+CAM = {"at": (0.0, 0.0, 1.62), "yaw": 0.0, "fov": 82.0, "horizon": .515}
+SIZE = (2240, 1052)
+FACING = 196.0
+ORDER = ["sky", "glowE", "glowW", "sunE", "sunN", "sunW", "moon", "fire1", "fire2", "fire3", "post"]
+
+
+def way(y):
+    """Where the trail runs."""
+    return .15 + 2.7 * np.sin(np.clip(y - 5, 0, 60) / 13.0) * smooth(4, 16, y) + .05 * np.clip(y - 26, 0, 99)
+
+
+def brook(y):
+    return 2.95 + .45 * np.sin(y * .55 + 1.0) + .30 * np.clip(y - 7, 0, 60) + 1.5 * smooth(8, 22, y)
+
+
+def land(X, Y):
+    """The mountain's shoulder: up on the right, off and down on the left."""
+    edge = -3.1 - .06 * Y + .8 * np.sin(Y * .21)  # where it begins to fall
+    drop = np.clip(edge - X, 0, None)
+    Z = .30 * smooth(3.6, 6.5, X - .2 * np.clip(Y - 6, 0, 20)) + 11 * smooth(6, 48, X - .25 * Y) + 2.6 * smooth(20, 60, Y) * smooth(-6, 10, X)
+    Z = Z - .62 * drop * smooth(0, 5, drop) - .0008 * drop ** 2
+    Z = Z - 26 * smooth(46, 130, Y) * smooth(30, -8, X)
+    return Z + (.26 * fbm(X * .17, Y * .17, 4, 95) + 1.2 * fbm(X * .04, Y * .04, 3, 96) * smooth(12, 40, np.hypot(X, Y)))
+
+
+def ground():
+    g = K.Ground(-7.5, 9.5, 2.6, 16.0, step=.0125, sd=67, swell=.09)
+    g.Z += land(g.X, g.Y).astype(np.float32)
+    b = np.abs(g.X - brook(g.Y))
+    g.Z -= (.20 * smooth(1.15, .35, b)).astype(np.float32)  # the stream lies under it
+    ys = np.linspace(2.6, 16, 18)
+    g.path([(float(way(y)), float(y)) for y in ys], .52, .10, .42)
+    g.rut([(float(way(y)) + .04, float(y)) for y in ys], deep=.055)
+    for off in (-.22, .05, .24): g.walk([(float(way(y)) + off, float(y)) for y in ys[::2]], deep=.07)
+    hx, hy = HOLE
+    g.path([(float(way(4.4)), 4.4), (1.1, 5.0), (hx - .75, hy - .35)], .34, .07, .3)
+    g.milling(hx - .75, hy - .35, .55, 18, .04)
+    g.walk([(-.9, 5.2), (-2.2, 6.1), (-3.0, 7.2)], deep=.13)  # somebody went to the edge, and stood
+    k = smooth(.66, .54, np.hypot(g.X - hx, (g.Y - hy) / .86))
+    g.Z -= (.42 * k).astype(np.float32)
+    return g
+
+
+def stream():
+    """Black water, an arm's length of it, and the ice round it."""
+    hx, hy = HOLE
+    zz = float(land(np.array(hx), np.array(hy))) - .16
+    n, m = 96, 20
+    A, S = np.meshgrid(np.linspace(0, 2 * np.pi, n), np.linspace(0, 1, m))
+    edge = .42 * (1 + .16 * np.sin(A * 3 + 1) + .09 * np.sin(A * 7) + .05 * np.sin(A * 13 + 2))
+    r = edge + S * .36
+    Z = np.where(S < .02, zz - .12, zz + .016 * np.sin(A * 5) * (1 - S) + .015 * S)
+    ice = np.array(K.hexc("#6f8790")) * (.50 + .55 * S[..., None]) * (1 + .35 * fbm(np.cos(A) * 3 * r, np.sin(A) * 3 * r, 4, 66)[..., None])
+    snow = smooth(.35, .92, S)[..., None]
+    mesh("ice", np.stack([hx + r * np.cos(A), hy + r * np.sin(A) * .86, Z], -1).reshape(-1, 3), K.grid_faces(n, m), K.painted("ice", .16, grain=40, bump=.08), np.clip(ice * (1 - snow) + K.SNOW * snow, 0, 1).reshape(-1, 3))
+    k = 60
+    mesh("water", [(hx + .64 * math.cos(a), hy + .55 * math.sin(a), zz - .085) for a in np.linspace(0, 6.283, k, endpoint=False)] + [(hx, hy, zz - .085)], [(i, (i + 1) % k, k) for i in range(k)], plain("blackwater", "#020304", .03, vary=0, bump=0))
+    plank((hx - 1.10, hy - .70, zz + .13), (hx - .20, hy - .52, zz + .07), .26, .035, mat=wood("board", "#22170e", "#493320", "#775839", along=2))
+    yard.bucket((hx - .92, hy - .20, zz + .10), .95)
+    log((hx + .66, hy + .06, zz - .05), (hx + 1.02, hy + .60, zz + 1.45), .020, cut=False)
+    for i in range(10):  # what was chopped out this morning
+        a, s = K.R.uniform(-.6, 2.8), K.R.uniform(.05, .11)
+        lump((hx + .74 * math.cos(a), hy + .64 * math.sin(a), zz + .05), (s, s * .8, s * .45), plain("chip", "#7f979f", .15, vary=.4, scale=9, bump=.2), .22, sub=3, freq=2.2)
+    # a lantern on a staff, so that whoever fetches water in the dark finds it again
+    x, y = hx + .95, hy + .95
+    z = float(land(np.array(x), np.array(y)))
+    log((x, y, z - .2), (x - .05, y, z + 1.95), .026, cut=False)
+    tube([(x - .05, y, z + 1.86), (x - .22, y - .02, z + 1.92), (x - .30, y - .03, z + 1.84)], .008, K.iron(), 6)
+    lantern((x - .30, y - .03, z + 1.36), 1.35, "post", hook=.16)
+
+
+def woods():
+    ys = np.concatenate([np.linspace(2.2, 60, 460), np.linspace(60.4, 260, 200)])
+    T, Y = np.meshgrid(np.linspace(-1.5, 1.5, 700), ys)
+    X = T * (Y + 9)
+    inside = smooth(-7.9, -7.3, X) * smooth(9.9, 9.3, X) * smooth(16.4, 15.7, Y) * smooth(2.3, 2.8, Y)
+    lie = .10 * smooth(.62, .2, np.abs(X - way(Y))) * smooth(15.4, 16.2, Y)
+    Z = land(X, Y) + .10 * fbm(X * .45, Y * .45, 3, 61) - .55 * inside - lie
+    d = np.clip(.34 * smooth(.1, .5, fbm(X * .9, Y * .9, 4, 93)) * smooth(15, 24, Y) + .30 * lie / .10 * smooth(60, 16, Y), 0, 1)[..., None]
+    mesh("floor", np.stack([X, Y, Z], -1).reshape(-1, 3), K.grid_faces(X.shape[1], X.shape[0]), K.snowy("snow"), (K.SNOW * (1 - d) + np.array(K.hexc("#3a3328")) * d).reshape(-1, 3))
+    kinds = [(3, 13.0, .34), (4, 15.0, .28), (6, 11.0, .40), (8, 17.0, .30), (9, 8.0, .45)]
+    at = lambda x, y: float(land(np.array(float(x)), np.array(float(y))))  # noqa: E731
+    for k, x, y, s in ((3, 7.0, 9.6, 1.0), (1, 8.6, 12.0, 1.05), (0, 5.6, 14.4, 1.0), (4, 8.9, 8.2, .8), (2, 9.8, 16.2, 1.1), (3, 7.4, 19.0, 1.0), (0, -1.6, 25.0, .95),
+                       (3, 11.6, 10.2, 1.0), (2, 1.6, 29.5, 1.05), (4, -6.4, 14.0, .55), (4, -9.5, 19.0, .8), (1, -14.5, 24.0, .9), (4, -3.9, 19.5, .5)):
+        plant(kinds[k], (x, y, at(x, y) - .05), K.R.uniform(0, 6.28), s)
+    rg = np.random.default_rng(29)
+    n = 0
+    while n < 420:
+        y = float(14 + 190 * rg.random() ** 1.3)
+        x = float(rg.uniform(-1.15, 1.15) * (y + 7))
+        if abs(x - float(way(y))) < 2.4 + .05 * y: continue
+        thin = smooth(-3, -16, x)  # few on the open side, and lower down
+        size = rg.uniform(.75, 1.2)
+        if x < -.10 * y and at(x, y) + 14 * size > 1.6 + .16 * math.hypot(x, y) * (1 if x < -.3 * y else .2): continue  # the valley stays open: only tops that lie below it
+        if rg.random() < .55 * float(thin) or fbm(np.array([x * .03]), np.array([y * .03]), 3, 97)[0] < -.25: continue
+        plant(kinds[int(rg.integers(5))], (x, y, at(x, y) - .1), rg.uniform(0, 6.28), size)
+        n += 1
+    # two old ones at the edge, close by: between them the valley
+    for x, y, r_, lean in ((-3.55, 5.3, .22, -.010), (-2.35, 10.4, .16, .008), (6.55, 7.0, .22, .012)):
+        z0 = at(x, y)
+        log((x, y, z0 - .4), (x + lean * 9, y, z0 + 10.5), r_, bark="#33291f", cut=False)
+        for i in range(17):
+            a, z = K.R.uniform(0, 6.283), z0 + 1.7 + i * .33 + K.R.uniform(-.1, .1)
+            L = K.R.uniform(.18, .9)
+            tube([(x + r_ * .8 * math.cos(a), y + r_ * .8 * math.sin(a), z), (x + (r_ + L * .5) * math.cos(a), y + (r_ + L * .5) * math.sin(a), z - .05), (x + (r_ + L) * math.cos(a + .1), y + (r_ + L) * math.sin(a + .1), z - .16 * L)], .014, wood("twig", "#1d1712", "#362c23", "#54463a", along=2), 5, taper=.3)
+    for x, y, r_ in ((3.9, 3.7, .26), (4.6, 4.1, .34), (-4.4, 6.2, .40), (5.0, 10.8, .42)):  # stones, snowed over
+        lump((x, y, at(x, y) + r_ * .15), (r_, r_ * .8, r_ * .55), plain("stone", "#5b564c", .9, vary=.5, scale=6, bump=.6), .18, sub=4)
+
+
+def build(deep=False, variant=""):
+    K.seed(63)
+    g = ground()
+    g.build(lod=[(0, 1), (5.4, 2), (9.0, 3)])
+    K.THE_GROUND = g
+    stream()
+    woods()
+    x, y = FIRE
+    K.LIGHTS["fire"] = [(x - .14, y - .06, 1.0), (x + .15, y + .10, 1.1), (x, y, 1.5)]
+    near = [o for o in K.SCENE.objects if o.type == "MESH" and o.name.split(".")[0] in ("stone", "log", "bark", "plank", "beam", "lump")]
+    if near: K.settle(near, -7.2, 9.0, 2.7, 13.0, .0125, .085, .07, ground=g.field, sd=5)
+    yard.beyond(near=False)
+
+
+assert halt

@@ -61,3 +61,4 @@ button.cp-line:hover { color: #fff3df; } button.cp-line:hover .kbd { color: var(
 .scene-layer.staged .sc-bg { background: #050404 !important; filter: none !important; }
 .scene-layer.staged .sc-ridge, .scene-layer.staged .sc-pines, .scene-layer.staged .sc-town, .scene-layer.staged .sc-row, .scene-layer.staged .sc-glow, .scene-layer.staged .sc-lamp { opacity: 0 !important; animation: none; }
 .scene-layer.staged ~ #embers, .scene-layer.staged #embers { visibility: hidden; }
+.scene-layer.staged .sc-top { padding-bottom: 34px; background: linear-gradient(180deg, rgba(5,4,4,.60), transparent); color: rgba(243,234,218,.72); text-shadow: 0 1px 3px rgba(0,0,0,.9); }

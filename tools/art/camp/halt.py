@@ -53,7 +53,8 @@ def ground(deep=False):
     return g
 
 
-def woods(variant=""):
+def woods(variant="", side=1, sd=14, near=((5.30, 8.45, .19, .012), (-6.95, 6.2, .23, -.015)), lamp=True):
+    """side: -1 for the same clearing seen the other way about; near: trunks close by, bare to above one's head."""
     kinds = [(3, 13.0, .34), (4, 15.0, .28), (6, 11.0, .40), (8, 17.0, .30), (9, 8.0, .45)]
     # the floor
     ys = np.concatenate([np.linspace(5, 60, 400), np.linspace(60.5, 230, 190)])
@@ -67,8 +68,8 @@ def woods(variant=""):
     # those that stand round the clearing are placed, the rest grow as they like
     for k, x, y, s in ((3, -8.6, 13.0, 1.0), (1, -6.0, 15.6, 1.05), (0, -10.6, 9.6, 1.0), (2, -4.6, 18.6, 1.1), (4, -4.9, 13.6, .8), (0, 5.6, 14.6, 1.0), (3, 8.4, 12.6, 1.0), (1, 10.6, 9.4, 1.0), (4, 7.2, 15.4, .75), (2, 5.0, 19.6, 1.0),
                        (1, -12.5, 14.5, 1.1), (0, 12.2, 14.4, 1.1), (3, -4.4, 24.0, 1.0)):
-        plant(kinds[k], (x, y, float(rise(np.array(x), np.array(y))) - .05), K.R.uniform(0, 6.28), s)
-    rg = np.random.default_rng(14)
+        plant(kinds[(k + (side < 0)) % 5], (x * side, y, float(rise(np.array(x * side), np.array(y))) - .05), K.R.uniform(0, 6.28), s)
+    rg = np.random.default_rng(sd)
     n = 0
     while n < 330:
         y = float(20 + 175 * rg.random() ** 1.35)
@@ -77,13 +78,13 @@ def woods(variant=""):
         if way < 3.2 + .085 * y or fbm(np.array([x * .03]), np.array([y * .03]), 3, 95)[0] < -.22: continue
         plant(kinds[int(rg.integers(5))], (x, y, float(rise(np.array(x), np.array(y))) - .1), rg.uniform(0, 6.28), rg.uniform(.75, 1.2))
         n += 1
-    # two trunks close by, bare to above one's head
-    for x, y, r_, lean in ((5.30, 8.45, .19, .012), (-6.95, 6.2, .23, -.015)):
+    for x, y, r_, lean in near:
         log((x, y, -.3), (x + lean * 9, y, 9.5), r_, bark="#3a2f26", cut=False)
         for i in range(15):
             a, z = K.R.uniform(0, 6.283), 1.5 + i * .32 + K.R.uniform(-.1, .1)
             L = K.R.uniform(.18, .75)
             tube([(x + r_ * .8 * math.cos(a), y + r_ * .8 * math.sin(a), z), (x + (r_ + L * .5) * math.cos(a), y + (r_ + L * .5) * math.sin(a), z - .05), (x + (r_ + L) * math.cos(a + .1), y + (r_ + L) * math.sin(a + .1), z - .16 * L)], .014, wood("twig", "#1d1712", "#362c23", "#57493a", along=2), 6, taper=.2)
+    if not lamp: return
     if variant != "out1":  # the pair's lantern: gone with them when they are on the road
         lantern((4.96, 8.18, 1.50), 1.40, "post", hook=.16)
     tube([(5.14, 8.34, 1.96), (4.98, 8.20, 2.00), (4.96, 8.18, 1.94)], .007, K.iron(), 6)
