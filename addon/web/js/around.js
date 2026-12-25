@@ -68,7 +68,7 @@ window.Around = (function () {
   }
   function stop() { if (!on) return; on = false; clearInterval(timer); var a = all, l = loops, t = ctx.currentTime; loops = {}; a.gain.cancelScheduledValues(t); a.gain.setTargetAtTime(0, t, .3); setTimeout(function () { Object.keys(l).forEach(function (n) { if (l[n].src) try { l[n].src.stop(); } catch (e) { /* never started */ } }); a.disconnect(); }, 1600); }
   return {
-    start: start, stop: stop, wood: wood, walked: walked, toggle: function (s) { if (on) stop(); else start(s); return on; }, set: function () { wait.tent = Math.min(wait.tent || 9, 5); wait.hall = Math.min(wait.hall || 9, 9); },
+    start: start, stop: stop, wood: wood, walked: walked, nudge: function () { if (ctx && ctx.state === "suspended") ctx.resume(); }, toggle: function (s) { if (on) stop(); else start(s); return on; }, set: function () { wait.tent = Math.min(wait.tent || 9, 5); wait.hall = Math.min(wait.hall || 9, 9); },
     level: function (v) { vol = v; if (on) all.gain.setTargetAtTime(v * 1.7, ctx.currentTime, .1); }, get on() { return on; }, _tick: tick, _loops: function () { return loops; }, _once: once, _walk: walk
   };
 })();

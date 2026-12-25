@@ -10,7 +10,7 @@ from typing import Any
 
 import aqt
 from aqt import mw as _mw
-from aqt.qt import QColor, QDialog, QFileDialog, Qt, QTimer, QVBoxLayout
+from aqt.qt import QColor, QDialog, QFileDialog, Qt, QTimer, QVBoxLayout, QWebEngineSettings
 from aqt.utils import restoreGeom, saveGeom, tooltip
 from aqt.webview import AnkiWebView
 
@@ -51,6 +51,10 @@ class GameWindow(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.web = AnkiWebView(self, title="hoederer_camp")
+        try:  # the camp is heard from the first moment, not only after the first key
+            self.web.settings().setAttribute(QWebEngineSettings.WebAttribute.PlaybackRequiresUserGesture, False)
+        except Exception:
+            pass  # then the first key or click wakes it
         layout.addWidget(self.web)
 
         try:
