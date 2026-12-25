@@ -27,6 +27,7 @@ This is an Anki add-on game ("A Spared Life"). The plan of record is the **proje
 - Zoom (`stage.js`, D85) glides: events only move a target, a frame loop follows it, and `will-change` is on only while it moves. The way out from a sharp picture is glided on a copy of the page kept in a closed shadow tree (D88); don't change `#app`'s own styles while it is on stage, because any of them can redraw the whole page. Read `Stage.resting()` before measuring. Anything that draws every frame waits until it rests.
 - Dagmar's stall is `stores.py` (goods, satchel, road), `effects.py` (what an answer brings) and `js/stores.js`. A new thing needs: an entry in `stores.py`, a model in `tools/art/stall.py`, its effect with undo, a test. The pictures are placed by the point the thing stands on.
 - Reflection (D98; the kanji deck alone, D100) is `hoederer/reflection.py` (reads Anki, never writes; where a place lies is kept in the save so it never moves, and `test_reflection.py` pins the player's own water), `js/reflection.js` (one layer under `#screen` with one canvas, used three ways: `open`, `beside` a card, `lights` after a session) and `js/hush.js` (its sounds). **What happens in the dark is written in reflection.js: don't tell the player.** It may only listen to a card: it never delays one, takes no clicks or keys beside one, and never shows a word the card asks for. Everything must go on without WebGL2. Places are modelled and lit in `tools/art/reflection/`.
+- The camp's places (D101 to D103) are photographed 3D scenes with every light on its own (`tools/art/camp/`, read its README first), added up live by `js/place.js`; `js/sky.js` is the one clock, season and weather for the whole game (from `sign_of` in `stores.py`), `js/around.js` puts each sound where it comes from. Nobody is drawn: people are shadows, muffled voices without words, footprints. Everything about a place is data (`tools/art/camp/places.py` and `js/camp_art.js`), never code in the page. Until the player has judged the test page (`tools/preview/camp/`), the game doesn't use them yet.
 - Esc on any new full-window screen must stop at the page (`stopPropagation`), or Anki's own web view closes the window.
 - Sounds are built by `tools/sounds/make_bank.py`. A sound starts after a moment of silence and rings out; what has a melody is never re-pitched.
 
@@ -35,10 +36,11 @@ This is an Anki add-on game ("A Spared Life"). The plan of record is the **proje
 ```
 python tools/build_story.py             # dialogue linter + Ink compile; must report 0 errors, 0 warnings
 python -m pytest tests -q
-node tests/checker.test.js && node tests/tiers.test.js && node tests/story_paths.test.js   # the last walks every episode down random paths
+node tests/checker.test.js && node tests/tiers.test.js && node tests/sky.test.js && node tests/story_paths.test.js   # the last walks every episode down random paths
 bash tests/smoke/run_smoke.sh      # real Anki, headless; must print only PASS lines
 python tools/preview/build_preview.py && python tests/ui/ui_checks.py   # the page at small-laptop size; then screenshot the screens you touched
 python tests/ui/reflection_checks.py   # Reflection, with a stepped clock (no graphics card needed)
+python tests/ui/place_checks.py        # the camp's places, the same way, on their test page
 python tools/build.py
 ```
 
