@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The yard, test page</title>
+<meta name="claude:search" content="A private test page for one place of the camp in A Spared Life: a snowed-in yard with a fire, drawn live in the browser. Sliders set the hour, the weather, how much was studied and how long nobody came; a counter shows frames per second.">
+<style>
+:root { color-scheme: dark; --ink: #e9dfcb; --dim: #a99c86; --line: rgba(233, 223, 203, .16); --ember: #e9883a; }
+* { box-sizing: border-box; min-width: 0 }
+html, body { margin: 0; height: 100%; background: #07080b; color: var(--ink); font: 15px/1.45 "Alegreya Sans", "Segoe UI", system-ui, sans-serif; overflow: hidden }
+#place { position: fixed; inset: 0; cursor: grab } #place canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
+#panel { position: fixed; left: 16px; bottom: 16px; width: 318px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; padding: 14px 16px 12px; background: rgba(12, 12, 15, .86); border: 1px solid var(--line); border-radius: 6px }
+#panel.shut > :not(header) { display: none } #panel.shut { width: auto; padding-bottom: 14px }
+header { display: flex; gap: 14px; align-items: center; justify-content: space-between } h1 { font: 600 17px/1.2 "Alegreya", Georgia, serif; margin: 0 }
+button { font: inherit; color: var(--ink); background: rgba(233, 223, 203, .07); border: 1px solid var(--line); border-radius: 4px; padding: 6px 11px; min-height: 34px; cursor: pointer } button:hover { background: rgba(233, 223, 203, .14) } button[aria-pressed=true] { background: var(--ember); border-color: var(--ember); color: #170d05 } button:focus-visible, input:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px }
+label { display: block; margin-top: 12px } label span { display: flex; justify-content: space-between; gap: 10px } label b { font-weight: 400; color: var(--dim); text-align: right } input[type=range] { width: 100%; height: 26px; margin: 0; accent-color: var(--ember) }
+.row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px } fieldset { border: 0; padding: 0; margin: 12px 0 0 } legend { padding: 0 }
+#meter { position: fixed; right: 16px; top: 16px; padding: 8px 12px; background: rgba(12, 12, 15, .80); border: 1px solid var(--line); border-radius: 6px; font-variant-numeric: tabular-nums; text-align: right } #meter b { font: 600 22px/1.1 "Alegreya", Georgia, serif; display: block } #meter small { color: var(--dim); font-size: 13px }
+#fail { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 30px } #fail[hidden] { display: none } p.tip { margin: 12px 0 0; color: var(--dim); font-size: 13.5px }
+</style>
+</head>
+<body>
+<div id="place"></div>
+<div id="fail" hidden><p id="why"></p></div>
+<div id="meter" aria-live="off"><b id="fps">–</b><small id="more">loading</small></div>
+<div id="panel">
+  <header><h1>The yard</h1><button id="fold" aria-expanded="true">Hide</button></header>
+  <label for="hour"><span>Hour <b id="hourT"></b></span><input id="hour" type="range" min="0" max="1439" step="1"></label>
+  <div class="row"><button id="nowB">Now</button><button id="run" aria-pressed="false">Let a day pass</button><button id="sound" aria-pressed="false">Sound</button></div>
+  <fieldset><legend>Weather</legend><div class="row" id="sky"></div></fieldset>
+  <label for="study"><span>Studied today <b id="studyT"></b></span><input id="study" type="range" min="0" max="100" step="1" value="45"></label>
+  <label for="away"><span>Days nobody came <b id="awayT"></b></span><input id="away" type="range" min="0" max="7" step="0.25" value="0"></label>
+  <p class="tip">Move the mouse to look around. Click something to lean in, Esc to step back.</p>
+</div>
+<script src="js/camp_art.js"></script>
+<script src="js/sky.js"></script>
+<script src="js/place.js"></script>
+<script src="js/around.js"></script>
+<script src="test.js"></script>
+</body>
+</html>

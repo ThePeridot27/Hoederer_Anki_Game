@@ -29,3 +29,16 @@ CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/):
   The files that contain these grunts (miss_*, fall_*, fizzle_*) are shared under CC BY-SA 4.0, credited to
   VoiceBosch, with the changes made here: trimmed, filtered, layered with other sounds, pitch and loudness changed.
   Every other file here is CC0, except charge_* (see the Pixabay recording above).
+
+The folder camp/ (v0.20) is made by tools/sounds/make_camp.py from public domain (CC0) recordings on Freesound, taken
+through ESC-50 (https://github.com/karolpiczak/ESC-50), and thanked all the same:
+- fire: kingsrow (181563, 182368, 182369), Everard (17808), SoundCollectah (158476), sagetyrtle (145774), Vurca (189212)
+- wind: klangfabrik, "winter wind" (117504); toiletrolltube (179496); eliasheuninck (29532)
+- boots in the snow: lwdickens (263490, 263491)
+- coughs: TheWah (98676), jyoung20 (125418); laughter: Eneasz (119459)
+- wood and hinges: morosopher, "Creaking pier" (191497); Ryding (94355)
+- crows: UncleSigmund (138344), Q.K. (56234); a dog far off: rickyjezz (122104)
+- water: hybu (139748, 139749), arseniiv (257349)
+The voices behind the canvas are public domain readings from LibriVox (Linda Johnson, through the LJ Speech Dataset; and
+a reading of "Sense and Sensibility", through CMU Pocketsphinx), played backwards, slowed and muffled: there are no
+words in them. The canvas, the pennant and the axe are made by the script.

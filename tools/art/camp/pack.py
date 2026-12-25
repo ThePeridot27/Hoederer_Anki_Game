@@ -1,0 +1,264 @@
+"""Turns what shoot.py, figure.py and flame.py made into what the page loads.
+
+    python pack.py place DIR GROUND.PLACE NAME [NAME_deep] [--patch NAME_x ...]
+    python pack.py shadow DIR GROUND.PLACE CLIP
+    python pack.py flame DIR
+
+A place is a folder of small grey pictures, one for each light (cube roots, so that the dark has steps enough), its colours,
+and a few masks. The page multiplies and adds them up for the hour, the weather and what burns (js/place.js). Everything is
+listed in js/camp_art.js.
+"""
+import argparse
+import json
+import os
+import sys
+
+import cv2
+import numpy as np
+
+from places import PLACES
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+IMG, JS = os.path.join(ROOT, "addon", "web", "img", "camp"), os.path.join(ROOT, "addon", "web", "js", "camp_art.js")
+NEAR, OCTAVES = 1.5, 11.0  # distance is kept as log2(d / NEAR) / OCTAVES
+
+
+def catalogue():
+    if not os.path.exists(JS):
+        return {}
+    t = open(JS, encoding="utf-8").read()
+    return json.loads(t[t.index("{"):t.rindex(";")])
+
+
+def write(cat):
+    with open(JS, "w", encoding="utf-8") as f:
+        f.write("/* Written by tools/art/camp/pack.py: the places of the camp, their lights and what can stand in them. */\nwindow.CAMP_ART = %s;\n" % json.dumps(cat, separators=(",", ":"), sort_keys=True))
+
+
+def load(path):
+    import OpenEXR
+    P = {}
+    for p in OpenEXR.File(path).parts:
+        for k, c in p.channels.items():
+            P[k.replace("ViewLayer.", "")] = c.pixels.astype(np.float32)
+    return P
+
+
+def lum(x):
+    return (x[..., :3] * np.array((.2126, .7152, .0722), np.float32)).sum(-1)
+
+
+def webp(path, img, q):
+    """q over 100: nothing lost."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    a = (np.clip(img, 0, 1) * 255 + .5).astype(np.uint8)
+    ok, b = cv2.imencode(".webp", a[..., ::-1] if a.ndim == 3 else a, [cv2.IMWRITE_WEBP_QUALITY, q])
+    assert ok
+    open(path, "wb").write(b.tobytes())
+    return len(b)
+
+
+def srgb(x):
+    return np.where(x <= .0031308, x * 12.92, 1.055 * np.power(np.maximum(x, 1e-7), 1 / 2.4) - .055)
+
+
+def layers(P, order):
+    """Colours, and for each light how much of it arrives."""
+    import pyoidn
+    alb = np.clip(P["Denoising Albedo"][..., :3], 0, 1)
+    nor = np.dstack([P["Denoising Normal." + c] for c in "XYZ"])
+    c = lambda x: np.ascontiguousarray(x)  # noqa: E731
+    alb = np.clip(pyoidn.denoise(c(alb)), 0, 1)
+    nor = pyoidn.denoise(c(nor))
+    la = np.maximum(lum(alb), .018)
+    out = {}
+    for g in order:
+        d = np.maximum(pyoidn.denoise(c(P["Combined_" + g][..., :3]), c(alb), c(nor), hdr=True, clean_aux=True), 0)
+        a = np.maximum(P["Combined"][..., 3], 1e-3)
+        out[g] = lum(d) / a / la
+    return alb, out
+
+
+def distance(P):
+    a = P["Combined"][..., 3]
+    z = P["Depth.Z"]
+    z = np.where(a < .5, 4000, np.minimum(z, 4000))
+    return np.clip(np.log2(np.maximum(z, NEAR) / NEAR) / OCTAVES, 0, 1).astype(np.float32)
+
+
+def index(P, j, names):
+    """How much of each point belongs to these groups."""
+    ids = [j["groups"][n] for n in names if n in j["groups"]]
+    x = P.get("Object Index.X", P.get("IndexOB.X"))
+    if x is None:
+        x = next(v for k, v in P.items() if "Index" in k)
+    x = np.rint(x)
+    return np.isin(x, ids).astype(np.float32)
+
+
+def masks(P, j, H, W):
+    s = W / 2592
+    b = lambda m, r: cv2.GaussianBlur(m, (0, 0), r * s)  # noqa: E731
+    canvas = index(P, j, ["canvas", "canvasend", "canvasback"])
+    soft = cv2.erode(canvas, np.ones((max(1, int(9 * s)),) * 2, np.uint8))
+    cloth = np.clip(b(soft, 16), 0, 1) ** 1.5  # canvas gives in the middle and is held at its edges
+    fly = np.zeros((H, W), np.float32)
+    flag = index(P, j, ["flag"])
+    if flag.any():
+        ys, xs = np.nonzero(flag)
+        x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
+        X, Y = np.meshgrid(np.arange(W), np.arange(H))
+        m = np.clip((X - x0) / (x1 - x0), 0, 1.15) * np.clip(1 - np.maximum(np.maximum(y0 - Y, Y - y1), np.maximum(x0 - X, X - x1 * 1.0)) / (26 * s), 0, 1)
+        fly = np.maximum(fly, np.clip(m, 0, 1).astype(np.float32))
+    wash = index(P, j, ["washing"])
+    n, lab, st, _ = cv2.connectedComponentsWithStats((wash > 0).astype(np.uint8))
+    Y = np.arange(H)[:, None]
+    X = np.arange(W)[None]
+    for x, y, w, h, area in st[1:]:
+        if area < 40 * s * s:
+            continue
+        m = np.clip((Y - y) / h, 0, 1.1) * np.clip(1 - np.maximum(np.maximum(x - X, X - x - w), Y - y - h) / (14 * s), 0, 1)
+        fly = np.maximum(fly, np.clip(m, 0, 1).astype(np.float32) * .42)
+    trees = index(P, j, ["trees"])
+    if trees.any():
+        t = b(cv2.dilate(trees, np.ones((max(1, int(13 * s)),) * 2, np.uint8)), 8)
+        line = np.clip(1 - np.arange(H)[:, None] / (H * .36), 0, 1)
+        fly = np.maximum(fly, np.clip(t, 0, 1) * line * .20 * (fly < .01))
+    glow = index(P, j, ["window"])
+    emb = index(P, j, ["embers"])
+    return cloth, fly, np.maximum(glow, emb * .5)
+
+
+def place(A):
+    d, key, name = A.dir, A.key, A.names[0]
+    ground, pl = key.split(".")
+    j = json.load(open(f"{d}/{name}.json"))
+    out = f"{IMG}/{ground}/{pl}"
+    cat = catalogue()
+    e = cat.setdefault("places", {}).setdefault(key, {})
+    e.update({k: j[k] for k in ("size", "fov", "horizon", "facing", "eye", "flames", "fire")}, near=NEAR, octaves=OCTAVES, lights=j["order"], sets={})
+    total = 0
+    for n, tag in zip(A.names, ("n", "d")):
+        P = load(f"{d}/{n}.exr")
+        jj = json.load(open(f"{d}/{n}.json"))
+        alb, L = layers(P, j["order"])
+        H, W = alb.shape[:2]
+        hi = {}
+        sizes = {}
+        for g in j["order"]:
+            v = L[g]
+            top = float(np.percentile(v[P["Combined"][..., 3] > .5], 99.85)) or 1.0
+            hi[g] = round(top, 5)
+            sizes[g] = webp(f"{out}/{tag}_{g}.webp", np.cbrt(np.clip(v / top, 0, 1)), 84 if g in ("sky", "fire1", "fire2", "fire3", "moon") else 80)
+        sizes["colour"] = webp(f"{out}/{tag}_c.webp", srgb(alb), 84)
+        # exact, or outlines would break up into squares; half as many points are enough
+        z = distance(P)
+        sizes["far"] = webp(f"{out}/{tag}_z.webp", z[::2, ::2] if W > 1600 else z, 101)
+        if tag == "n":
+            live(e, key, P, jj, out)
+        sizes["sky?"] = webp(f"{out}/{tag}_a.webp", P["Combined"][..., 3], 90)
+        cloth, fly, glow = masks(P, jj, H, W)
+        half = lambda m: cv2.resize(m, (W // 2, H // 2), interpolation=cv2.INTER_AREA)  # noqa: E731
+        sizes["cloth"] = webp(f"{out}/{tag}_m.webp", half(cloth), 85)
+        sizes["fly"] = webp(f"{out}/{tag}_f.webp", half(fly), 85)
+        sizes["glow"] = webp(f"{out}/{tag}_g.webp", glow, 85)
+        e["sets"][tag] = {"hi": hi, "w": W, "h": H}
+        print(tag, W, H, {k: v // 1000 for k, v in sizes.items()}, "kB; together", round(sum(sizes.values()) / 1e6, 2), "MB", flush=True)
+        total += sum(sizes.values())
+    if A.patch:
+        e["patches"] = e.get("patches", {})
+        for n in A.patch:
+            total += patch(d, n, out, j, e)
+    write(cat)
+    print("together", round(total / 1e6, 2), "MB")
+
+
+def live(e, key, P, j, out):
+    """What moves: where smoke leaves, where fires burn far away, and what stands in front of the fire."""
+    H, W = P["Depth.Z"].shape
+    p = PLACES.get(key, {})
+    e.update({k: p[k] for k in ("chimneys", "pot", "spots", "sounds") if p.get(k)})
+    z = np.where(P["Combined"][..., 3] < .5, 1e6, P["Depth.Z"])
+    fx, fy, fd = j["fire"]["page"]
+    f = W / 2 / np.tan(np.radians(j["fov"] / 2))
+    r = f / fd  # points to a metre, at the fire
+    x0, x1, y0, y1 = (int(v) for v in (fx * W - 1.05 * r, fx * W + 1.05 * r, fy * H - 2.2 * r, fy * H + .55 * r))
+    x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, W), min(y1, H)
+    m = (z[y0:y1, x0:x1] < fd - .16).astype(np.float32)
+    webp(f"{out}/front.webp", cv2.GaussianBlur(m, (0, 0), .8 * W / 2592 + .3), 88)
+    e["fire"] = dict(j["fire"], box=[round(x0 / W, 5), round(y0 / H, 5), round(x1 / W, 5), round(y1 / H, 5)])
+    hill = index(P, j, ["far"])
+    rng, far = np.random.default_rng(4), []
+    for a, b, high, n in p.get("far", []):
+        for i in range(n):
+            x = a + (b - a) * (i + .5 + .16 * rng.uniform(-1, 1)) / n
+            col = np.flatnonzero(hill[:, min(W - 1, int(x * W))] > .5)
+            if len(col) < 8:
+                continue
+            y = col[-1] + (col[0] - col[-1]) * (high + .012 * rng.uniform(-1, 1) + .03 * np.sin(x * 23))
+            yy, xx = int(y), int(x * W)
+            if hill[max(0, yy - 1):yy + 2, max(0, xx - 1):xx + 2].min() > .5:
+                far.append([round(x, 4), round(float(y) / H, 4), round(1.6 + 1.5 * rng.random(), 2)])
+    if far:
+        e["lights_far"] = far
+
+
+def patch(d, n, out, j, e):
+    """A piece of the picture with something else standing in it: all its layers on one sheet, five across."""
+    P = load(f"{d}/{n}.exr")
+    jj = json.load(open(f"{d}/{n}.json"))
+    alb, L = layers(P, j["order"])
+    H, W = alb.shape[:2]
+    hi = e["sets"]["n"]["hi"]
+    cloth, fly, glow = masks(P, jj, H, W)
+    tiles = [np.cbrt(np.clip(L[g] / hi[g], 0, 1)) for g in j["order"]] + [distance(P), P["Combined"][..., 3], glow]
+    rows = (len(tiles) + 4) // 5
+    sheet = np.zeros((rows * H, 5 * W), np.float32)
+    for i, t in enumerate(tiles):
+        sheet[(i // 5) * H:(i // 5 + 1) * H, (i % 5) * W:(i % 5 + 1) * W] = t
+    s = webp(f"{out}/p_{jj['patch']}_l.webp", sheet, 88) + webp(f"{out}/p_{jj['patch']}_c.webp", srgb(alb), 88)
+    e["patches"][jj["patch"]] = {"at": jj["crop"], "w": W, "h": H, "rows": rows}
+    print("patch", jj["patch"], W, H, s // 1000, "kB", flush=True)
+    return s
+
+
+def shadow(A):
+    clip = A.names[0]
+    j = json.load(open(f"{A.dir}/{clip}.json"))
+    ground, pl = A.key.split(".")
+    one = lambda n: lum(load(f"{A.dir}/{n}.exr")["RGB"])  # noqa: E731
+    base = np.maximum(one(clip + "_none"), 1e-4)
+    f = [np.clip((one(f"{clip}_{i:03d}") + .004 * base.max()) / (base + .004 * base.max()), 0, 1) for i in range(j["frames"])]
+    h, w = f[0].shape
+    across = int(np.ceil(np.sqrt(len(f) * h / w)))
+    rows = -(-len(f) // across)
+    sheet = np.ones((rows * h, across * w), np.float32)
+    for i, x in enumerate(f):
+        sheet[(i // across) * h:(i // across + 1) * h, (i % across) * w:(i % across + 1) * w] = cv2.GaussianBlur(x, (0, 0), .7)
+    s = webp(f"{IMG}/{ground}/{pl}/s_{clip}.webp", sheet, 72)
+    cat = catalogue()
+    cat["places"][A.key].setdefault("shadows", {})[clip] = {"at": j["crop"], "frames": len(f), "length": j["length"], "across": across, "rows": rows}
+    write(cat)
+    print("shadow", clip, sheet.shape, s // 1000, "kB")
+
+
+def flame(A):
+    cat = catalogue()
+    for kind, (w, h), cut in (("fire", (128, 160), (.16, .84)), ("torch", (64, 96), (.14, .86))):
+        a = np.load(f"{A.dir}/{kind}.npy").astype(np.float32)
+        x0, x1 = int(a.shape[2] * cut[0]), int(a.shape[2] * cut[1])
+        f = [cv2.resize(x[:, x0:x1], (w, h), interpolation=cv2.INTER_AREA) / 1.4 for x in a]
+        n = 8
+        sheet = np.vstack([np.hstack(f[r * n:r * n + n]) for r in range(len(f) // n)])
+        s = webp(f"{IMG}/{kind}.webp", np.sqrt(sheet), 80)
+        cat.setdefault("flames", {})[kind] = {"across": n, "rows": len(f) // n, "frames": len(f), "ratio": round((x1 - x0) / a.shape[1], 4)}
+        print(kind, sheet.shape, s // 1000, "kB")
+    write(cat)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("what"); ap.add_argument("dir"); ap.add_argument("key", nargs="?"); ap.add_argument("names", nargs="*"); ap.add_argument("--patch", nargs="*", default=[])
+    A = ap.parse_args()
+    {"place": place, "shadow": shadow, "flame": flame}[A.what](A)
+    sys.exit(0)
