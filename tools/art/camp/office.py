@@ -102,9 +102,25 @@ def books():
     K.turn(p, (X0 + .03, 2.55, 1.62), (90, 0, 90))
 
 
+def boards(x1, high=1.16):
+    """Painted boards as high as a chair's back, the green of every office there is."""
+    m = [wood("paint" + str(i), a, b, c_, along=2, wear=.55, rough=.62) for i, (a, b, c_) in enumerate((("#1f2b26", "#34473c", "#5f7263"), ("#22302a", "#384d41", "#657a69"), ("#1c2823", "#304339", "#586b5c")))]
+    def run(at, n, up):
+        for k in range(n):
+            a = at(k)
+            plank((*a, .03), (*a, high), .118, .018, up=up, mat=m[K.R.randrange(3)])
+    run(lambda k: (X0 + .06 + k * .122, Y1 - .035), int((x1 - X0 - .06) / .122), (0, 1, 0))
+    run(lambda k: (X0 + .035, Y1 - .10 - k * .122), int((Y1 - .2) / .122), (1, 0, 0))
+    run(lambda k: (X1 - .035, Y1 - .10 - k * .122), int((Y1 - .2) / .122), (1, 0, 0))
+    r = m[0]
+    beam((X0, Y1 - .045, high + .02), (x1, Y1 - .045, high + .02), .05, .045, r)
+    for x in (X0 + .045, X1 - .045): beam((x, Y1, high + .02), (x, 0, high + .02), .045, .05, r)
+
+
 def room():
     c, w, h = 1.38, 1.02, 2.04
-    R.shell(X0, X1, Y0, Y1, H + .1, 521, back=((c - w / 2 - X0, c + w / 2 - X0, 0, h),), step=.0125, tones=LIME, floor="boards", course=(.12, .21), wide=(.18, .44), rough=.008, joint=.007, relief=.32)
+    R.shell(X0, X1, Y0, Y1, H + .1, 521, back=((c - w / 2 - X0, c + w / 2 - X0, 0, h),), step=.0125, tones=LIME, floor="boards", course=(.12, .21), wide=(.18, .44), rough=.008, joint=.007, relief=.34, wash=("#a19d8b", .92))
+    boards(c - w / 2 - .20)
     R.behind(X0, X1, Y0 - .3, H)
     R.joists(X0, X1, Y0, Y1, H, 7, .15)
     for a, b in (((c - 2.3, 0), (c - w / 2, H + 1)), ((c + w / 2, 0), (c + 2.3, H + 1))): K.mesh("outer", [(a[0], Y1 + .34, a[1] - .2), (b[0], Y1 + .34, a[1] - .2), (b[0], Y1 + .34, b[1]), (a[0], Y1 + .34, b[1])], [(0, 1, 2, 3)], plain("inside", "#0a0807", vary=.1, bump=0), soft=False)

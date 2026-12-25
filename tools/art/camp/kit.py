@@ -400,8 +400,8 @@ STONE_TONES = ("#55524c", "#7d776c", "#665c4e")
 JOINT = "#48433b"
 
 
-def wall(p, q, h, z0=0.0, step=.02, course=(.17, .30), wide=(.24, .62), joint=.011, sd=1, rough=.016, holes=(), thick=0.0, damp=.8, soot=(), group=None, lean=0.0, tones=STONE_TONES, top=None, dust=.55, relief=1.0):
-    """A wall face of laid stone from p to q (seen from the side where q lies to the right of p). holes: (u0, u1, v0, v1[, arch])."""
+def wall(p, q, h, z0=0.0, step=.02, course=(.17, .30), wide=(.24, .62), joint=.011, sd=1, rough=.016, holes=(), thick=0.0, damp=.8, soot=(), group=None, lean=0.0, tones=STONE_TONES, top=None, dust=.55, relief=1.0, wash=None):
+    """A wall face of laid stone from p to q (seen from the side where q lies to the right of p). holes: (u0, u1, v0, v1[, arch]). wash: (colour, how much): limewash, many coats of it, gone here and there."""
     p, q = np.array(p, float), np.array(q, float)
     d = q - p
     w = float(np.hypot(*d))
@@ -436,6 +436,11 @@ def wall(p, q, h, z0=0.0, step=.02, course=(.17, .30), wide=(.24, .62), joint=.0
     for su, sv, sr in soot:
         s = smooth(sr, 0, np.hypot((U - su), (Vv - sv) * .55))[..., None]
         col = col * (1 - .8 * s)
+    if wash:
+        coat = wash[1] * smooth(-.62, -.34, fbm(U * 1.1, Vv * 1.1, 6, sd + 21) + .10 * fbm(U * 9, Vv * 9, 3, sd + 22)) * smooth(.02, .16, Vv + .05 * fbm(U * 6, Vv * 6, 3, sd + 23))
+        shade = 1 + .10 * fbm(U * .7, Vv * .7, 4, sd + 24) + .05 * fbm(U * 7, Vv * 4, 4, sd + 25) - .20 * smooth(.9, .1, Vv) - .10 * smooth(.10, .5, fbm(U * 5, Vv * .6, 4, sd + 26))
+        H = H * (1 - .62 * coat) + .0022 * fbm(U * 5, Vv * 5, 4, sd + 27) * coat
+        col = col * (1 - coat[..., None]) + np.array(hexc(wash[0])) * shade[..., None] * coat[..., None]
     if dust:  # snow blown onto the ledges the stones make
         ledge = blur(np.maximum(-np.gradient(H, step, axis=0), 0), 1.0)
         lie = smooth(.22, .75, ledge * (1 + .9 * fbm(U * 2.2, Vv * 2.2, 4, sd + 15))) * smooth(-.35, .35, fbm(U * .8, Vv * .8, 4, sd + 16) + dust - .45)

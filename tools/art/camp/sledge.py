@@ -81,7 +81,7 @@ def ground():
 
 def canvas():
     pole = wood("pole", "#2a1d12", "#55402b", "#86704f", along=2)
-    linen = cloth("canvas", "#b3a17c", "#6b5838", through=.34, seams=5, frost=.35)
+    linen = cloth("canvas", "#b3a17c", "#94825e", through=.34, seams=5, frost=.35)
     x0, x1, yf, zf, yb = -2.95, 2.75, 3.95, 2.50, 7.9
     for x, k in ((x0 + .10, 1), (x1 - .12, 0)):  # two forked poles in front, the ridge laid in them
         log((x - .02, yf + .02, -.1), (x + .02, yf, zf + .26), .042, cut=False)
@@ -202,6 +202,9 @@ def load():
     for x in (-1.02, -.70): rope((x, -.42, .28), (x + .02, .42, .28), .009, -.52)
 
 
+DRY = []
+
+
 def around(variant=""):
     K.sledge((-1.62, 5.35, .0), rot=.10, L=3.1, W=.92, load=load)
     crate((-1.30, 5.18, .30), (.86, .46, .16), .10)
@@ -220,7 +223,8 @@ def around(variant=""):
     sack((-3.45, 5.10, 0), (.27, .22, .30), .7)
     crate((3.45, 5.75, 0), (.70, .50, .42), -.25)
     crate((3.50, 5.75, .42), (.56, .42, .34), .15)
-    sack((3.05, 5.00, 0), (.25, .20, .27), 2.2)
+    with K.made() as it: sack((3.05, 5.00, 0), (.25, .20, .27), 2.2)
+    DRY[:] = [o.name for o in it]  # half under the canvas: snow would lie on it in rags
     sack((3.55, 4.95, 0), (.23, .19, .25), .3, col="#6f5f46")
     m = wood("haft", "#4a3018", "#85602f", "#b48c50", along=2)
     for i in range(4): tube([(3.15 + i * .10, 6.45, .0), (3.02 + i * .07, 5.98, 1.98)], .015, m, 8)
@@ -244,7 +248,7 @@ def build(deep=False, variant=""):
     x, y = FIRE
     K.LIGHTS["fire"] = [(x - .14, y - .06, .40), (x + .15, y + .10, .44), (x, y, .80)]
     near = [o for o in K.SCENE.objects if o.type == "MESH" and o.name.split(".")[0] not in ("ground", "split")]
-    keep = [o for o in near if o not in K.GROUPS.get("canvas", [])]
+    keep = [o for o in near if o not in K.GROUPS.get("canvas", []) and o.name not in DRY]
 
     def dry(X, Y, Z):  # nothing under the canvas
         return 1 - smooth(-3.3, -2.9, X) * smooth(3.15, 2.7, X) * smooth(3.55, 3.95, Y) * smooth(8.0, 7.5, Y)

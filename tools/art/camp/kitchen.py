@@ -115,7 +115,7 @@ def dresser():
 
 
 def room():
-    R.shell(X0, X1, Y0, Y1, H + .1, 561, left=((2.35 - Y0, 3.05 - Y0, .98, 1.72),), step=.0125, tones=LIME, floor="flags", course=(.12, .21), wide=(.18, .44), rough=.008, joint=.007, relief=.30)
+    R.shell(X0, X1, Y0, Y1, H + .1, 561, left=((2.35 - Y0, 3.05 - Y0, .98, 1.72),), step=.0125, tones=LIME, floor="flags", course=(.12, .21), wide=(.18, .44), rough=.008, joint=.007, relief=.36, wash=("#b4a88e", .95))
     R.behind(X0, X1, Y0 - .3, H)
     R.window("l", 2.70, .98, 1.72, .70, .46, 1, None, x=X0, splay=.05)
     R.joists(X0, X1, Y0, Y1, H, 8, .14)
