@@ -152,6 +152,26 @@ def mend(P, L):
     print("mended", int(hole.sum()), "points of sky,", count, "of daylight")
 
 
+def close(P, alb, L):
+    """Where the made ground ends before the painted mountains begin, a flat strip of sky shines through: the mountain goes down to the ground."""
+    c = P["Combined"].copy()
+    n, lab, st, _ = cv2.connectedComponentsWithStats((c[..., 3] < .5).astype(np.uint8))
+    for i in range(1, n):
+        x, y, w, h, area = st[i]
+        if y < 40 or w < 8 * h or area < 30:
+            continue
+        x0, x1, y0, y1 = max(0, x - 3), x + w + 3, y - 4, y + h + 2
+        for g in L:
+            L[g][y0:y1, x0:x1] = L[g][y0 - 1, x0:x1]
+        alb[y0:y1, x0:x1] = alb[y0 - 1, x0:x1]
+        z = P["Depth.Z"]
+        z[y0:y1, x0:x1] = z[y0 - 1, x0:x1]
+        P["Depth.Z"] = z
+        c[y0:y1, x0:x1, 3] = 1.0
+        print("closed a strip of sky", w, "x", h)
+    P["Combined"] = c
+
+
 def distance(P):
     a = P["Combined"][..., 3]
     z = P["Depth.Z"]
@@ -239,6 +259,8 @@ def place(A):
         alb, L = layers(P, j["order"])
         if j.get("indoors"):
             mend(P, L)
+        else:
+            close(P, alb, L)
         H, W = alb.shape[:2]
         if tag == "n":
             before = lum(alb)
