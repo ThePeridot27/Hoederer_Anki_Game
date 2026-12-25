@@ -156,7 +156,6 @@ def main() -> int:
         pg.keyboard.press("Enter")
         pg.wait_for_timeout(300)
         pg.evaluate("Place._look.hold(false)")
-        pg.evaluate("document.dispatchEvent(new MouseEvent('click'))")
         pg.evaluate("(() => { const b = document.createElement('button'); b.dataset.action = 'to-camp'; document.body.appendChild(b); b.click(); b.remove(); })()")
         pg.wait_for_function("Camp.on", timeout=20000)
         at_first = pg.evaluate("Place.world.study")

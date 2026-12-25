@@ -76,8 +76,8 @@ def light(P):
         point(fl["group"], fl["at"], {"candle": 40, "torch": 120, "coals": 60}[fl["kind"]] * (1.6 if fl["group"] == "tent" else 1), {"candle": .022, "torch": .07, "coals": .11}[fl["kind"]])
     for o in K.GROUPS.get("window", []):  # light that falls out of a window
         me = o.data
-        c = sum((Vector(v.co) for v in me.vertices), Vector()) / len(me.vertices)
-        nrm = me.polygons[0].normal
+        c = o.matrix_world @ (sum((Vector(v.co) for v in me.vertices), Vector()) / len(me.vertices))
+        nrm = (o.matrix_world.to_3x3() @ me.polygons[0].normal).normalized()
         l = bpy.data.lights.new("window", "AREA")
         l.shape, l.size, l.size_y, l.energy = "RECTANGLE", .5, .85, 60
         a = bpy.data.objects.new("window", l)

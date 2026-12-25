@@ -474,21 +474,21 @@ def bought(what):
     if what == "boots":  # two good pairs, at the mouth of the canvas
         boots((-2.02, 7.02, .012), 28)
         boots((-1.60, 7.24, .012), 6)
-    elif what == "baskets":  # the yoke leant on the far log, its baskets either side
+    elif what == "baskets":  # set down by the end of the far log, the yoke leant on it
         straw = plain("wicker", "#7a5c36", .9, vary=.5, scale=70, bump=1.0, dist=.004)
-        for px, py in ((-.42, 9.02), (.28, 9.18)):
+        for px, py in ((-1.06, 7.64), (-.80, 7.18)):
             n, m = 60, 26
             A, S = np.meshgrid(np.linspace(0, 2 * np.pi, n), np.linspace(0, 1, m))
             r_ = .145 + .055 * S + .007 * np.sin(A * 15 + np.pi * np.floor(S * 13)) - .012 * smooth(.9, 1, S)
             mesh("basket", np.stack([px + r_ * np.cos(A), py + r_ * np.sin(A), .015 + .27 * S], -1).reshape(-1, 3), K.grid_faces(n, m), straw)
             tube([(px + .20 * math.cos(t), py + .20 * math.sin(t), .285) for t in np.linspace(0, 6.283, 30)], .012, straw, 8)
             mesh("floor_of_it", [(px + .15 * math.cos(t), py + .15 * math.sin(t), .10) for t in np.linspace(0, 6.283, 20, endpoint=False)], [tuple(range(20))], plain("inside", "#0a0807", vary=.1, bump=0))
-            for s_ in (-1, 1): rope((px + s_ * .19, py, .285), (px, py, .60), .005, .01)
-        tube([(-.62, 9.00, .60), (-.42, 9.02, .625), (-.07, 9.10, .67), (.28, 9.18, .625), (.48, 9.22, .60)], .022, wood("haft", "#4a3018", "#85602f", "#b48c50", along=0), 12)
+            for s_ in (-1, 1): rope((px + s_ * .19, py, .285), (px + s_ * .02, py - .16, .20), .005, .03)  # its cords let go
+        tube([(-1.30, 7.02, .035), (-1.06, 7.20, .19), (-.84, 7.38, .33), (-.62, 7.54, .43), (-.46, 7.66, .475)], .022, wood("haft", "#4a3018", "#85602f", "#b48c50", along=0), 12)
     elif what == "whetstone":  # on the block, a wet mark round it
         stone = plain("whet", "#565c60", .55, vary=.35, scale=60, bump=.25, dist=.001)
-        beam((-2.70, 5.24, .443), (-2.55, 5.20, .443), .052, .036, stone, rough=.001)
-        lathe([(0, 0), (.030, 0), (.034, .004), (.034, .040), (.030, .042), (.028, .006), (0, .006)], iron("tin", "#5b5a56", "#6b5138", .45), (-2.88, 5.22, .425), n=26)
+        beam((-2.72, 5.23, .492), (-2.55, 5.19, .492), .058, .042, stone, rough=.001)
+        lathe([(0, 0), (.030, 0), (.034, .004), (.034, .040), (.030, .042), (.028, .006), (0, .006)], iron("tin", "#5b5a56", "#6b5138", .45), (-2.90, 5.21, .470), n=26)
 
 
 def seats(deep=False, variant=""):
@@ -729,7 +729,7 @@ def build_shadow():
     return stores()
 
 
-CROPS = {"logs": (.560, .625, .700, .880), "day": (.680, .640, .860, .835), "kit_boots": (.305, .745, .410, .875), "kit_baskets": (.445, .680, .545, .765), "kit_whetstone": (.140, .855, .285, .975)}  # which part of the picture a variant changes
+CROPS = {"logs": (.560, .625, .700, .880), "day": (.680, .640, .860, .835), "kit_boots": (.305, .745, .394, .875), "kit_baskets": (.395, .700, .490, .865), "kit_whetstone": (.140, .855, .285, .975)}  # which part of the picture a variant changes
 
 
 def build(deep=False, variant=""):
@@ -744,12 +744,12 @@ def build(deep=False, variant=""):
     stores()
     fire(variant)
     seats(deep, variant)
-    if variant.startswith("kit_"): bought(variant[4:])
     well()
     foreground(deep)
     near = [o for o in K.SCENE.objects if o.type == "MESH" and o not in big and o.name.split(".")[0] not in ("ground", "wall", "roof", "cap", "cheek", "reveal", "split")]
     settle(big, -12.6, 13.0, 4.4, 20.5, .032, .26 if not deep else .50, .24, ground=g.field, steep=1.5, sd=3, thin=.75, pass_by=.28 if deep else 0)
     snow_on(near, g, deep)
+    if variant.startswith("kit_"): bought(variant[4:])
     beyond()
 
 

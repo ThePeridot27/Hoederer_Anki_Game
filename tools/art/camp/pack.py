@@ -1,6 +1,7 @@
 """Turns what shoot.py, figure.py and flame.py made into what the page loads.
 
     python pack.py place DIR GROUND.PLACE NAME [NAME_deep] [--patch NAME_x ...] [--over PIECE.exr ...]
+    python pack.py pieces DIR GROUND.PLACE NAME_x ...      only these pieces, into a place that is there
     python pack.py shadow DIR GROUND.PLACE CLIP
     python pack.py flame DIR
     python pack.py data            only what places.py says: names, spots, sounds, stages
@@ -177,7 +178,7 @@ def masks(P, j, H, W):
         t = b(cv2.dilate(trees, np.ones((max(1, int(13 * s)),) * 2, np.uint8)), 8)
         line = np.clip(1 - np.arange(H)[:, None] / (H * .36), 0, 1)
         fly = np.maximum(fly, np.clip(t, 0, 1) * line * .20 * (fly < .01))
-    glow = cv2.GaussianBlur(index(P, j, ["window"]), (0, 0), 1.0 * s + .2)
+    glow = cv2.GaussianBlur(index(P, j, ["window", "farwindow"]), (0, 0), 1.0 * s + .2)
     # along outlines the numbers of two things run together and can look like a third: thin lines are nothing
     emb = cv2.morphologyEx(index(P, j, ["embers"]), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     return cloth, fly, np.maximum(glow, emb * .5)
@@ -245,6 +246,19 @@ def place(A):
         total += piece(jj["patch"], jj["crop"], alb, L, distance(P), P["Depth.Z"], P["Combined"][..., 3], masks(P, jj, H, W)[2], j, out, e)
     write(cat)
     print("together", round(total / 1e6, 2), "MB")
+
+
+def pieces(A):
+    """More things that can stand in a place that is packed already."""
+    ground, pl = A.key.split(".")
+    cat, out = catalogue(), f"{IMG}/{ground}/{pl}"
+    e = cat["places"][A.key]
+    for n in A.names:
+        P, jj = load(f"{A.dir}/{n}.exr"), json.load(open(f"{A.dir}/{n}.json"))
+        alb, L = layers(P, jj["order"])
+        H, W = alb.shape[:2]
+        piece(jj["patch"], jj["crop"], alb, L, distance(P), P["Depth.Z"], P["Combined"][..., 3], masks(P, jj, H, W)[2], jj, out, e)
+    write(cat)
 
 
 def front(e, j, z, W, H, out):
@@ -337,5 +351,5 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("what"); ap.add_argument("dir", nargs="?"); ap.add_argument("key", nargs="?"); ap.add_argument("names", nargs="*"); ap.add_argument("--patch", nargs="*", default=[]); ap.add_argument("--over", nargs="*", default=[]); ap.add_argument("--over_deep", nargs="*", default=[])
     A = ap.parse_args()
-    {"place": place, "shadow": shadow, "flame": flame, "data": lambda A: write(catalogue())}[A.what](A)
+    {"place": place, "pieces": pieces, "shadow": shadow, "flame": flame, "data": lambda A: write(catalogue())}[A.what](A)
     sys.exit(0)

@@ -113,7 +113,6 @@ def build(deep=False, variant=""):
     yard.stores(shelves=False)
     yard.fire(variant)
     yard.seats(deep, variant)
-    if variant.startswith("kit_"): yard.bought(variant[4:])
     K.seed(52)
     yard.loaded()
     yard.block_and_axe(deep)
@@ -121,5 +120,6 @@ def build(deep=False, variant=""):
     baggage()
     near = [o for o in K.SCENE.objects if o.type == "MESH" and o.name.split(".")[0] not in ("ground", "split")]
     yard.snow_on(near, g, deep, (-7.2, 8.4, 4.2, 14.8))
+    if variant.startswith("kit_"): yard.bought(variant[4:])
     woods(variant)
 

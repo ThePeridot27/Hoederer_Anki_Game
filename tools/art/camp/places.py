@@ -42,7 +42,7 @@ PLACES = {
         "spots": [
             {"id": "table", "name": "The war table", "at": [.665, .70], "do": "table", "key": "Space"},
             {"id": "hearth", "name": "The hearth", "at": [.835, .60], "do": "study"},
-            {"id": "bench", "name": "The long tables", "at": [.265, .67], "do": "journal", "sub": "the journal"},
+            {"id": "bench", "name": "The long tables", "at": [.265, .655], "do": "journal", "sub": "the journal", "up": 1},
         ],
         "sounds": {"fire": [3.8, 7.5], "voices": [-2.4, 9.0], "hall": [-2.4, 6.0], "wall": [-6, 6], "trees": [0, 40], "canvas": [0, 14], "well": [0, 14], "flag": [0, 30], "far": [40, 120]},
     },
@@ -102,6 +102,13 @@ PLACES = {
         ],
         "sounds": {"fire": [-7.2, 2.55], "voices": [-8, 1], "hall": [-10, -2], "canvas": [-9, 3], "well": [2.5, 6], "wall": [-8, 14], "trees": [6, 14], "far": [-60, 160], "watch": [[-6, 6], [1, 9]], "chop": [-12, 2]},
     },
+    # on the way: only behind scenes
+    "way.town": {"name": "The gate", "chimneys": [[-7.6, 12.35, 6.0], [-7.9, 21.4, 6.7], [-8.7, 32.6, 7.2], [8.0, 27.4, 7.1], [16, 64, 7.5], [-18, 58, 7]], "spots": [],
+                 "sounds": {"fire": [0, 40], "wall": [-8, 9], "trees": [20, 60], "canvas": [0, 30]}},
+    "way.row": {"name": "The street", "chimneys": [[-8.1, 7.2, 5.45], [-8.1, 8.4, 5.45], [-8.1, 17.8, 4.9], [-8.1, 26.0, 4.35], [8.1, 9.9, 5.4], [8.1, 18.1, 4.9], [8.1, 27.5, 4.2]], "pot": [1.75, 7.5, 1.16], "spots": [],
+                "sounds": {"fire": [1.75, 7.5], "wall": [-6, 10], "trees": [20, 80], "canvas": [0, 30]}},
+    "way.office": {"name": "The office", "lamps": {"fire": .55, "tent": .55}, "daylight": 3.0, "wall": 4.95, "vigil": 1, "spots": [], "sounds": {"fire": [-1.6, 3.6], "wall": [1.6, 5], "trees": [10, 60]}},
+    "way.kitchen": {"name": "The kitchen", "lamps": {"fire": .8, "tent": .6, "wall": .4}, "daylight": 20.0, "wall": 4.75, "vigil": 1, "spots": [], "sounds": {"fire": [1.7, 4.0], "wall": [-3, 3], "trees": [-10, 60]}},
 }
 
 GROUNDS = {
@@ -126,10 +133,10 @@ STAGES = {
         "camp": {"place": "march.halt", "flat": "snow"},
         "snow": {"place": "march.trail", "lean": [.38, .47], "near": 1.22, "flat": "snow"},
         "wartable": {"place": "march.sledge", "flat": "wartable"},
-        "kitchen": {"flat": "wartable"},
-        "office": {"flat": "ledger"},
-        "town": {"flat": "town"},
-        "row": {"flat": "row"},
+        "kitchen": {"place": "way.kitchen", "flat": "wartable"},
+        "office": {"place": "way.office", "flat": "ledger"},
+        "town": {"place": "way.town", "flat": "town"},
+        "row": {"place": "way.row", "flat": "row"},
     },
 }
 
