@@ -38,7 +38,7 @@ def steer(cat):
     """What the page has to know that isn't in a picture: names, spots, sounds, which place is next to which, which backdrop is where."""
     for key, e in cat.get("places", {}).items():
         p = PLACES.get(key, {})
-        for k in ("name", "chimneys", "pot", "spots", "sounds", "lamps", "daylight", "day", "wall", "vigil"):
+        for k in ("name", "chimneys", "pot", "spots", "sounds", "lamps", "daylight", "day", "wall", "vigil", "stove"):
             e.pop(k, None)
             if p.get(k):
                 e[k] = p[k]
@@ -208,6 +208,9 @@ def masks(P, j, H, W):
     glow = cv2.GaussianBlur(index(P, j, ["window", "farwindow"]), (0, 0), 1.0 * s + .2)
     # along outlines the numbers of two things run together and can look like a third: thin lines are nothing
     emb = cv2.morphologyEx(index(P, j, ["embers"]), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    if j.get("mouth"):  # behind a stove's door only its floor lies in coals
+        ys = np.nonzero(emb.max(1) > .5)[0]
+        emb = emb * np.clip(1 - (ys.max() - np.arange(H)) / max(1, (ys.max() - ys.min()) * .55), 0, 1)[:, None].astype(np.float32)
     return cloth, fly, np.maximum(glow, emb * .5)
 
 
@@ -251,7 +254,7 @@ def place(A):
         if tag == "n":
             live(e, key, P, jj, out)
         sizes["sky?"] = webp(f"{out}/{tag}_a.webp", P["Combined"][..., 3], 90)
-        cloth, fly, glow = masks(P, jj, H, W)
+        cloth, fly, glow = masks(P, dict(jj, mouth=PLACES.get(key, {}).get("mouth")), H, W)
         half = lambda m: cv2.resize(m, (W // 2, H // 2), interpolation=cv2.INTER_AREA)  # noqa: E731
         sizes["cloth"] = webp(f"{out}/{tag}_m.webp", half(cloth), 85)
         sizes["fly"] = webp(f"{out}/{tag}_f.webp", half(fly), 85)
@@ -303,12 +306,24 @@ def front(e, j, z, W, H, out):
     e["fire"] = dict(j["fire"], box=[round(x0 / W, 5), round(y0 / H, 5), round(x1 / W, 5), round(y1 / H, 5)])
 
 
+def mouth(e, j, at, m, W, H, out):
+    """at: where in the scene the foot of the opening is. m: what glows in it."""
+    ys, xs = np.nonzero(m > .5)
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    gx, gy = x1 - x0, y1 - y0
+    X0, Y0, X1, Y1 = max(0, x0 - 2 * gx), max(0, y0 - 3 * gy), min(W, x1 + 2 * gx), min(H, y1 + gy)
+    webp(f"{out}/front.webp", cv2.GaussianBlur(1 - m[Y0:Y1, X0:X1], (0, 0), .8 * W / 2592 + .3), 92)
+    e["fire"] = dict(j["fire"], at=list(at), page=[round((x0 + x1) / 2 / W, 5), round(y1 / H, 5), j["fire"]["page"][2]], box=[round(X0 / W, 5), round(Y0 / H, 5), round(X1 / W, 5), round(Y1 / H, 5)])
+
+
 def live(e, key, P, j, out):
     """What moves: where smoke leaves, where fires burn far away, and what stands in front of the fire."""
     H, W = P["Depth.Z"].shape
     p = PLACES.get(key, {})
     z = np.where(P["Combined"][..., 3] < .5, 1e6, P["Depth.Z"])
-    if j.get("fire") and 0 < j["fire"]["page"][0] < 1 and 0 < j["fire"]["page"][1] < 1:
+    if p.get("mouth"):  # the fire of a closed stove is seen through its mouth, and nowhere else
+        mouth(e, j, p["mouth"], index(P, j, ["embers"]), W, H, out)
+    elif j.get("fire") and 0 < j["fire"]["page"][0] < 1 and 0 < j["fire"]["page"][1] < 1:
         front(e, j, z, W, H, out)
     elif j.get("fire"):  # beside the reader: only its light is seen
         e["fire"] = j["fire"]
