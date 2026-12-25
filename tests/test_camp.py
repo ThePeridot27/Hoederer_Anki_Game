@@ -1,0 +1,102 @@
+"""The camp (D101): where it stands follows the story by itself, and it answers to the day's study, never to a grade."""
+import json
+import os
+import re
+import sys
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [os.path.join(ROOT, "addon"), os.path.join(ROOT, "tools", "story")]
+from anki.collection import Collection  # noqa: E402,F401  (import order)
+import backdrops  # noqa: E402
+from hoederer import camp, stores  # noqa: E402
+from hoederer.state import GameState  # noqa: E402
+
+SCENES = [{"id": "a"}, {"id": "b", "camp": "march"}, {"id": "c"}, {"id": "d", "camp": "elsewhere"}, {"id": "e"}]
+
+
+def art():
+    with open(os.path.join(ROOT, "addon", "web", "js", "camp_art.js"), encoding="utf-8") as f:
+        t = f.read()
+    return json.loads(t[t.index("{"):t.rindex(";")])
+
+
+def test_the_ground_follows_the_story():
+    assert camp.ground(SCENES, {}) == camp.FIRST
+    assert camp.ground(SCENES, {"a": 1}) == camp.FIRST
+    assert camp.ground(SCENES, {"a": 1, "b": 1}) == "march"
+    assert camp.ground(SCENES, {"a": 1, "b": 1, "c": 1, "d": 1, "e": 1}) == "elsewhere"
+    # an episode plays where the camp stood when it began, on a replay too
+    assert camp.grounds(SCENES) == {"a": camp.FIRST, "b": camp.FIRST, "c": "march", "d": "march", "e": "elsewhere"}
+
+
+def test_the_fire_grows_with_the_work_and_never_with_the_grade():
+    assert camp.studied({}, False) == 0
+    few, many = camp.studied({"lang_cards": 5}, False), camp.studied({"lang_cards": 40, "studies_cards": 40}, False)
+    assert 0 < few < many < 1 and camp.studied({"lang_cards": 5}, True) == 1
+    assert camp.studied({"studies_cards": 5}, False) == few  # either deck
+    assert camp.studied({"lang_cards": 5, "answered": 5, "lost": 5}, False) == few
+
+
+def test_days_away_snow_it_in_and_one_card_brings_it_back(tmp_path):
+    assert [camp.away(100, d) for d in (None, 100, 99, 98, 97, 96, 95, 94, 60)] == [0, 0, 0, 0, .25, .5, .75, 1, 1]
+    st = GameState(str(tmp_path))
+    st.data["last_day_played"] = 90
+    before = json.dumps(st.data, sort_keys=True)
+    assert camp.payload(st, 100, SCENES, False)["away"] == 1
+    assert json.dumps({k: v for k, v in st.data.items() if k != "days"}, sort_keys=True) == json.dumps({k: v for k, v in json.loads(before).items() if k != "days"}, sort_keys=True)  # nothing is lost
+    st.record_answer(100, rating="again", reading_right=False, typo=False, override=False, time_ms=9000, momentum=0, track="language", cid=1, kind="review")
+    p = camp.payload(st, 100, SCENES, False)
+    assert p["away"] == 0 and p["study"] > 0
+
+
+def test_one_weather_for_the_road_and_the_camp(tmp_path):
+    st = GameState(str(tmp_path))
+    for day in range(500, 540):
+        assert camp.payload(st, day, SCENES, False)["sign"] == stores.sign_of(st, day)["need"]
+    with open(os.path.join(ROOT, "addon", "web", "js", "sky.js"), encoding="utf-8") as f:
+        sky = f.read()
+    for sign in stores.SIGNS:
+        assert re.search(r"\b%s: \{ name:" % sign, sky), sign
+
+
+def test_every_place_is_whole():
+    a = art()
+    assert a["grounds"].get(camp.FIRST) and a["fallback"] in a["grounds"]
+    web = os.path.join(ROOT, "addon", "web", "img", "camp")
+    for key, e in a["places"].items():
+        d = os.path.join(web, *key.split("."))
+        for tag, s in e.get("sets", {}).items():
+            for n in e["lights"] + ["c", "z", "a", "m", "f", "g"]:
+                assert os.path.exists(os.path.join(d, f"{tag}_{n}.webp")), (key, tag, n)
+            assert set(s["hi"]) == set(e["lights"])
+        for n in e.get("patches", {}):
+            assert os.path.exists(os.path.join(d, f"p_{n}_l.webp")) and os.path.exists(os.path.join(d, f"p_{n}_c.webp")), (key, n)
+        assert e["name"] and e["spots"] and e["sounds"]["fire"]
+        assert bool(e.get("wall")) == bool(e.get("indoors"))
+    for g, v in a["grounds"].items():  # home is there, or nothing of it is yet
+        have = [k for k in v["row"] if k in a["places"]]
+        assert not have or v["home"] in have, g
+
+
+def test_the_linter_refuses_a_scene_with_nowhere_to_play():
+    check = lambda text: backdrops.check([("x.ink", text)], {"toll.yard", "toll.hall"})[0]  # noqa: E731
+    assert not check("=== a ===\n# bg: mess # hour: evening # sky: snow\nText.\n# bg: black\nText # hour: 6:40\n")
+    assert any("hour" in e for e in check("=== a ===\n# bg: mess\n"))
+    assert any("no such hour" in e for e in check("=== a ===\n# bg: mess # hour: teatime # sky: snow\n"))
+    assert any("no such weather" in e for e in check("=== a ===\n# bg: mess # hour: dawn # sky: hail\n"))
+    assert any("no backdrop" in e for e in check("=== a ===\n# bg: moon # hour: dawn # sky: snow\n"))
+    assert any("no such ground" in e for e in check("=== a ===\n# camp: moon\n"))
+    # a new episode starts with no hour of its own, and on the ground the last one moved to
+    assert any("hour" in e for e in check("=== a ===\n# bg: mess # hour: dawn # sky: snow\n=== b ===\n# bg: mess\n"))
+    assert any("no backdrop 'mess'" in e for e in check("=== a ===\n# camp: march\n# bg: mess # hour: dawn # sky: snow\n=== b ===\n# bg: mess # hour: dawn # sky: snow\n"))
+
+
+@pytest.mark.parametrize("name", ["fire", "table"])
+def test_where_the_camp_opens(tmp_path, name):
+    st = GameState(str(tmp_path))
+    st.set_setting("camp_home", name)
+    assert st.settings["camp_home"] == name
+    with pytest.raises(ValueError):
+        st.set_setting("camp_home", "moon")

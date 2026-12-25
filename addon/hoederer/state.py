@@ -51,6 +51,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "text_speed": "normal",  # slow | normal | fast | instant: how story lines appear
     "furigana_woven": "hover",  # hover | always: furigana on known words woven into English lines
     "lamp_beside": True,  # the word's own door and lamp beside the card (Reflection, D98)
+    "camp_home": "fire",  # fire | table: where the camp opens and where a session ends (D101)
     "lights_after": True,  # the lights of a session coming on when it ends
 }
 
@@ -486,6 +487,8 @@ class GameState:
             value = max(0, min(100, int(float(value))))
         if key == "portrait_backdrop" and value not in ("dark", "parchment"):
             raise ValueError("Unknown backdrop")
+        if key == "camp_home" and value not in ("fire", "table"):
+            raise ValueError("Unknown place")
         if key == "horror_effects" and value not in ("full", "reduced", "off"):
             raise ValueError("Unknown horror setting")
         if key == "studies_commit" and value not in ("think", "short", "type"):

@@ -22,6 +22,9 @@ sys.path.insert(0, os.path.join(ROOT, "addon"))
 
 from hoederer.seal import read_sealed, write_sealed  # noqa: E402
 
+sys.path.insert(0, os.path.join(ROOT, "tools", "story"))
+import backdrops  # noqa: E402
+
 SEALED = os.path.join(ROOT, "story", "sealed")
 OUT = os.path.join(ROOT, "addon", "story", "story.sealed")
 DECK_WORDS = os.path.join(ROOT, "story", "deck_words.tsv")
@@ -230,6 +233,10 @@ def main() -> int:
     if not speakers:
         print("ERROR no '// SPEAKERS:' line in the sealed sources")
         return 1
+    e, notes = backdrops.check(srcs)
+    all_errors += e
+    for n in notes:
+        print("note:", n)
     core = load_core_words()
     tagged: list[tuple[str, str]] = []
     outside: list[str] = []

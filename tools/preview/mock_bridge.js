@@ -41,7 +41,7 @@
     settings: { deck: "KANJI::Core 2000 kanji vocab", siege_daily_cap: 150, context_on_prompt: true, autoplay_word_audio: true,
       autoplay_sentence_audio: false, sfx_volume: 0.0, quick_mode: false, reduce_motion: false, field_overrides: {},
       portrait_zoom: Number(params.get("zoom") || 1), portrait_focus_y: Number(params.get("focus") || 15), portrait_backdrop: params.get("backdrop") || "dark", horror_effects: params.get("horror") || "full",
-      lamp_beside: params.get("lamp") === "1", lights_after: params.get("lights") === "1" }, // off unless asked for: most checks are about the card
+      lamp_beside: params.get("lamp") === "1", lights_after: params.get("lights") === "1", camp_home: params.get("home") || "table" }, // off unless asked for: most checks are about the card
     supplies: mode === "unstarted" ? 0 : 214,
     siege: { remaining: 1323, today: mode === "capped" ? 150 : 0, cap: 150, kept: 0, lost: 0, initial: null,
       started: mode !== "unstarted", backup_done: mode !== "unstarted", broken: false, days_left: 9 },
@@ -77,6 +77,7 @@
       line_kind: "speech", line_tr: "", past_siege: false,
       study_today: { minutes: 12, needed: 30, done: false },
       first: params.get("first") || "language", chest: CHEST, stores: STORES, hasty: Number(params.get("hasty") || 0), history: { kanji: stats(hist(11, 150, 0.12)), studies: stats(hist(5, 240, 0.08)) },
+      place: { ground: params.get("ground") || "toll", study: Number(params.get("study") || .4), away: Number(params.get("away") || 0), sign: params.get("sign") || "lantern", things: Number(params.get("things") || 3), out: params.get("stores") === "out" }, // ?home=fire opens the camp itself
       clarity: { value: 100, tier: Number(params.get("clarity") || 0), missed: 0 },
       studies: studiesInfo(), mind: litNow(),
       portraits: PORTRAITS, player: PLAYER, stage: 1, story: storyPayload(),

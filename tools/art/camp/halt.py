@@ -6,7 +6,9 @@ import numpy as np
 import kit as K
 import yard
 from kit import crate, fbm, lantern, log, lump, mesh, plain, plank, plant, smooth, tube, wood
-from yard import CROPS, FIRE  # noqa: F401  (shoot.py reads them)
+from yard import FIRE  # noqa: F401  (shoot.py reads it)
+
+CROPS = dict(yard.CROPS, out=(.795, .430, .885, .620))
 
 CAM = yard.CAM
 SIZE = yard.SIZE
@@ -32,7 +34,7 @@ def ground(deep=False):
     g.path([(-10.4, 8.0), (-7.6, 7.0), (-4.4, 6.5), (-.6, 6.7)], .60, .11, .45)  # where they came in
     g.rut([(-10.4, 7.7), (-7.6, 6.75), (-3.8, 6.0), (.8, 5.2), (3.6, 5.2)], deep=.055)
     g.path([(1.4, 9.4), (.4, 12.2), (-.2, 16.9)], .46, .09, .35)  # and where they look out
-    g.path([(fx + 1.0, fy + .5), (4.2, 8.6), (6.6, 10.2)], .36, .08, .35)
+    g.path([(fx + 1.0, fy + .5), (4.0, 8.4), (4.7, 8.0)], .36, .08, .35)
     g.path([(-2.4, 7.9), (-.9, 7.4), (.6, 7.3)], .45, .08, .5)
     for a, b, c in ((fx, fy, 2.0), (-2.4, 7.7, .8)):
         k = smooth(c * 1.15, c * .55, np.hypot(g.X - a, g.Y - b) * (1 + .25 * fbm(g.X * .9, g.Y * .9, 3, 71)))
@@ -51,7 +53,7 @@ def ground(deep=False):
     return g
 
 
-def woods():
+def woods(variant=""):
     kinds = [(3, 13.0, .34), (4, 15.0, .28), (6, 11.0, .40), (8, 17.0, .30), (9, 8.0, .45)]
     # the floor
     ys = np.concatenate([np.linspace(5, 60, 400), np.linspace(60.5, 230, 190)])
@@ -76,14 +78,15 @@ def woods():
         plant(kinds[int(rg.integers(5))], (x, y, float(rise(np.array(x), np.array(y))) - .1), rg.uniform(0, 6.28), rg.uniform(.75, 1.2))
         n += 1
     # two trunks close by, bare to above one's head
-    for x, y, r_, lean in ((6.35, 6.55, .20, .02), (-6.95, 6.2, .23, -.015)):
+    for x, y, r_, lean in ((5.30, 8.45, .19, .012), (-6.95, 6.2, .23, -.015)):
         log((x, y, -.3), (x + lean * 9, y, 9.5), r_, bark="#3a2f26", cut=False)
         for i in range(15):
             a, z = K.R.uniform(0, 6.283), 1.5 + i * .32 + K.R.uniform(-.1, .1)
             L = K.R.uniform(.18, .75)
             tube([(x + r_ * .8 * math.cos(a), y + r_ * .8 * math.sin(a), z), (x + (r_ + L * .5) * math.cos(a), y + (r_ + L * .5) * math.sin(a), z - .05), (x + (r_ + L) * math.cos(a + .1), y + (r_ + L) * math.sin(a + .1), z - .16 * L)], .014, wood("twig", "#1d1712", "#362c23", "#57493a", along=2), 6, taper=.2)
-    lantern((6.02, 6.30, 1.62), 1.40, "post", hook=.16)
-    tube([(6.18, 6.42, 2.10), (6.02, 6.30, 2.12), (6.02, 6.30, 2.06)], .007, K.iron(), 6)
+    if variant != "out1":  # the pair's lantern: gone with them when they are on the road
+        lantern((4.96, 8.18, 1.50), 1.40, "post", hook=.16)
+    tube([(5.14, 8.34, 1.96), (4.98, 8.20, 2.00), (4.96, 8.18, 1.94)], .007, K.iron(), 6)
 
 
 def baggage():
@@ -109,6 +112,7 @@ def build(deep=False, variant=""):
     yard.stores(shelves=False)
     yard.fire(variant)
     yard.seats(deep, variant)
+    if variant.startswith("kit_"): yard.bought(variant[4:])
     K.seed(52)
     yard.loaded()
     yard.block_and_axe(deep)
@@ -116,5 +120,5 @@ def build(deep=False, variant=""):
     baggage()
     near = [o for o in K.SCENE.objects if o.type == "MESH" and o.name.split(".")[0] not in ("ground", "split")]
     yard.snow_on(near, g, deep, (-7.2, 8.4, 4.2, 14.8))
-    woods()
+    woods(variant)
 

@@ -32,6 +32,7 @@
   // reload, no entrance plays twice and nothing blinks (D81). A new screen, or a new card, replaces the old one.
   function draw(html, key) {
     var scr = $("#screen"), was = scr.dataset.key || "";
+    if (key !== "place" && window.Camp) Camp.leave(key === "camp");
     if (was === key && scr.firstElementChild) {
       var t = document.createElement("template");
       t.innerHTML = html;
@@ -175,6 +176,8 @@
 
   function boot(data) {
     Table.use({ esc: esc, fmt: fmt, mins: mins, btn: btn, kbd: kbd, metric: metric, chart: inkChart });
+    Camp.use({ G: G, esc: esc, fmt: fmt, btn: btn, kbd: kbd, draw: draw, act: act, lead: lead, letter: storyLetter, story: storyReady, locus: setLocus, keys: setHotkeys, report: function (e) { reportError(e, "camp"); },
+      go: function (k, side) { renderCamp(true, { at: k, side: side }); }, table: function () { G.view = "table"; renderCamp(true); } });
     Stores.use({ G: G, esc: esc, fmt: fmt, btn: btn, kbd: kbd, draw: draw, art: Table.art, sfx: sfx, toast: toast, error: toastError, hotkeys: setHotkeys, overlay: openOverlay, close: closeOverlay,
       call: function (cmd, args) { return Bridge.call(cmd, args); }, camp: function () { renderCamp(true); }, leave: leaveCamp, take: takeStores, redraw: function () { if (G.screen === "encounter" && G.card) renderEncounter(); },
       ambience: function (kind) { ambience(kind || (G.screen !== "encounter" ? "tent" : G.mode === "studies" ? "tent" : "battle")); }, studyFront: studyFront, studyAnswer: function (c) { return studyAnswerBlock(c); }, ruby: wordRuby });
@@ -241,7 +244,7 @@
   }
 
   function reloadCamp() {
-    return Bridge.call("camp").then(function (data) { applyCamp(data); renderCamp(); }, toastError);
+    return Bridge.call("camp").then(function (data) { applyCamp(data); atHome(); renderCamp(); }, toastError);
   }
 
   function portraitHtml() {
@@ -456,10 +459,13 @@
     return st.deck && k ? k.new + k.learning + k.review : 0;
   }
 
-  function renderCamp(skipStory) {
-    ambience(null);
+  /** The camp is a place (camp.js); the war table is one of the things in it, brought close. Which of the two is up is G.view. */
+  function atHome() { G.view = G.settings.camp_home === "table" ? "table" : "place"; if (window.Camp) Camp.home(); }
+  function renderCamp(skipStory, how) {
+    ambience(null); if (!G.view) atHome();
     G.screen = "camp"; G.mode = null; G.card = null; G.session = null; G.history = []; G.momentum = 0; setMomentum();
-    setLocus("The war table");
+    var inPlace = G.view === "place" && Camp.can();
+    if (!inPlace) setLocus("The war table");
     setProgress(null);
     var c = G.camp;
     var jb = $("#btnJournal");
@@ -468,17 +474,21 @@
     var line = c.line || (siege && !c.siege.started ? "He has not looked up from the map yet." : "");
     var quiet = !c.line || c.line_kind === "narr";
     var studies = lead() === "studies", chest = c.chest && (c.studies || {}).deck;
-    draw(Table.camp({ camp: c, kit: G.kit, studies: studies, portrait: portraitHtml(), speech: speechHtml(line, quiet, c.line_kind === "jp" ? (c.line_tr || " ") : null), story: storyLetter() }), "camp");
+    var said = speechHtml(line, quiet, c.line_kind === "jp" ? (c.line_tr || " ") : null);
+    if (inPlace) Camp.open({ portrait: portraitHtml(), speech: said }, how);
+    else {
+      draw(Table.camp({ camp: c, kit: G.kit, studies: studies, portrait: portraitHtml(), speech: said, story: storyLetter() }), "camp");
+      // every key is printed on the thing it opens; the line at the bottom is only for what lies nowhere
+      setHotkeys((c.line_kind === "jp" ? [["T", "What he said"]] : []).concat(Camp.can() ? [["Space", "Out into the camp"]] : []));
+      if (Camp.can()) Camp.sound();
+    }
     $("#screen").scrollTop = 0;
-    // every key is printed on the thing it opens; the line at the bottom is only for what lies nowhere
-    var keys = c.line_kind === "jp" ? [["T", "What he said"]] : [];
-    setHotkeys(keys);
     if (window.Unease) Unease.start(c.clarity ? c.clarity.tier : 0, G.settings.horror_effects || "full");
     if (!skipStory) { maybeStory(); if (!G.storyPlaying) Stores.letter(); }
     if (Reflection.day != null && c.mind && Reflection.day !== c.mind.day) Reflection.stale();
     clearTimeout(G.mindWarm);
-    if (G.settings.lamp_beside || G.settings.lights_after) G.mindWarm = setTimeout(function () { if (G.screen === "camp" && !Scene.active()) warmMind(); }, 1500);
-    if (storyReady() && !G.mapWarm) { G.mapWarm = true; setTimeout(function () { if (G.screen === "camp" && !Scene.active()) CampaignMap.warm(); else G.mapWarm = false; }, 2600); }
+    if (G.settings.lamp_beside || G.settings.lights_after) G.mindWarm = setTimeout(function () { if (G.screen === "camp" && !Scene.active()) warmMind(); }, inPlace ? 5000 : 1500);
+    if (storyReady() && !G.mapWarm) { G.mapWarm = true; setTimeout(function () { if (G.screen === "camp" && !Scene.active()) CampaignMap.warm(); else G.mapWarm = false; }, inPlace ? 9000 : 2600); }
   }
 
   // ---------- Reflection (D98): what reflection.js can't know ----------
@@ -1261,6 +1271,7 @@
       ]) +
       group("Look and comfort", true, [
         setting("Interface size", "Everything in the camp, cards included.", pickOne("ui_zoom", [[90, "Smaller"], [100, "Normal"], [110, "Larger"], [125, "Largest"]], s.ui_zoom || 100)),
+        setting("Where you arrive", "By the fire, in the camp itself, or at the war table with everything on it. Space goes from one to the other.", pickOne("camp_home", [["fire", "By the fire"], ["table", "At the war table"]], s.camp_home || "fire")),
         setting("Lamp beside the card", "The word's own door in Reflection, next to its card. Its lamp catches when you know the reading.", toggle("lamp_beside")),
         setting("Lights after a session", "The kanji words you answered come on over the water before the summary. Any key goes on.", toggle("lights_after")),
         setting("Horror effects", "How far the camp, and the places in Reflection, can unsettle you.", pickOne("horror_effects", [["full", "Full"], ["reduced", "Reduced"], ["off", "Off"]], s.horror_effects || "full")),
@@ -1270,7 +1281,7 @@
       ]) +
       group("Sound", false, [
         setting("Sound effects", "Volume.", vol),
-        setting("Ambience", "Distant fighting under the Siege and the watch; a fire at the medic's shelf.", toggle("ambience")),
+        setting("Ambience", "The camp around you; distant fighting under the Siege and the watch; a fire at the medic's shelf.", toggle("ambience")),
         setting("Play word audio", "When the answer is shown.", toggle("autoplay_word_audio")),
         setting("Play sentence audio", "After the word audio.", toggle("autoplay_sentence_audio")),
         setting("Sound test", "Each press plays a different take. Press Heal five times to hear a phrase of the shelf's tune.", '<div class="snd-test">' +
@@ -1303,7 +1314,7 @@
   function saveImport() {
     Bridge.call("save.import").then(function (res) {
       if (!res || res.cancelled) return;
-      closeOverlay(); applyCamp(res.camp); G.storyLoaded = false; renderCamp(true);
+      closeOverlay(); applyCamp(res.camp); G.storyLoaded = false; Camp.forget(); atHome(); renderCamp(true);
       toast("Save imported.", 3000);
     }, toastError);
   }
@@ -1318,7 +1329,9 @@
       if (key === "deck" || key === "siege_daily_cap" || key === "studies_deck") {
         reloadCampQuiet().then(function () { if (key === "studies_deck" && $("#overlay .plan")) openStudiesPlan(); });
       }
-      else if (key === "horror_effects" && G.screen === "camp") renderCamp(true);
+      else if ((key === "horror_effects" || key === "reduce_motion" || key === "quick_mode") && G.screen === "camp") renderCamp(true);
+      else if (key === "camp_home" && G.screen === "camp") { atHome(); renderCamp(true); }
+      else if ((key === "sfx_volume" || key === "ambience") && G.screen === "camp" && Camp.can()) Camp.sound();
     }, toastError);
   }
 
@@ -1411,13 +1424,13 @@
   }
 
   function playScene(id, replay) {
-    ambience(null);
+    ambience(null); if (window.Camp) Camp.leave();
     G.storyPlaying = true;
     if (window.Unease) Unease.stop();
     return loadStory().then(function () { return Bridge.call("story.known"); }).then(function (k) {
       var siege = G.camp.siege || {};
       return Scene.play({
-        id: id, replay: !!replay, title: sceneTitle(id), vars: G.camp.story.vars, known: k.known,
+        id: id, replay: !!replay, title: sceneTitle(id), ground: ((G.sceneIndex || []).filter(function (x) { return x.id === id; })[0] || {}).ground, vars: G.camp.story.vars, known: k.known,
         portraits: G.camp.portraits, player: G.camp.player, settings: Object.assign({}, G.settings), stage: G.camp.stage || 1,
         kept: siege.kept, lost: siege.lost,
         onSetting: function (key, value) { saveSetting(key, value); },
@@ -1755,9 +1768,12 @@
   // ---------- input ----------
   function onClick(e) {
     var el = e.target.closest("[data-action]");
-    if (!el) return;
-    var a = el.dataset.action;
+    if (el) act(el.dataset.action, el, e);
+  }
+  function act(a, el, e) {
+    e = e || { preventDefault: function () {} };
     var map = {
+      "camp-study": campPrimary, "camp-table": function () { G.view = G.view === "table" ? "place" : "table"; sfx("paper"); renderCamp(true); }, "camp-go": function () { Camp.go(Number(el.dataset.d)); },
       "siege-intro": openSiegeIntro, "siege-start": function () { startSession("siege"); }, "contract-start": function () { startSession("contract"); },
       "siege-begin": beginSiege, "close-overlay": closeOverlay, "open-settings": openSettings, "fall-back": fallBack,
       "quit": function () { Bridge.call("quit"); }, "open-portraits": function () { Bridge.call("open_portraits").catch(toastError); },
@@ -1820,7 +1836,9 @@
     if (G.overlay && (tag === "INPUT" || tag === "TEXTAREA") && e.target.type !== "range" && e.key !== "Escape") return; // let text fields type
     if (e.key === "Escape") {
       e.preventDefault(); e.stopPropagation();
-      if (G.overlay) closeOverlay(); else openPause();
+      if (G.overlay) closeOverlay();
+      else if (G.screen === "camp" && G.view === "table" && G.settings.camp_home !== "table" && Camp.can()) act("camp-table"); // back from the table into the camp
+      else openPause();
       return;
     }
     if (G.overlay) { if (G.overlay.onKey) G.overlay.onKey(e); return; }
@@ -1828,6 +1846,7 @@
     if (e.key === "Tab" && ["camp", "encounter", "debrief", "stores"].indexOf(G.screen) >= 0) { e.preventDefault(); Stores.satchel(); return; }
     if (G.screen === "encounter" && scrollKey(e)) return;
     if (G.screen === "camp") {
+      if (Camp.on) { if (Camp.key(e)) return; } else if (e.key === " " && Camp.can()) { e.preventDefault(); act("camp-table"); return; }
       if (e.key === "Enter") { e.preventDefault(); campPrimary(); }
       else if (e.key === "1") { e.preventDefault(); startLanguage(); }
       else if ((e.key === "c" || e.key === "C") && G.camp.stores) { e.preventDefault(); Stores.open(); }

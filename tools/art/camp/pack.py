@@ -3,6 +3,7 @@
     python pack.py place DIR GROUND.PLACE NAME [NAME_deep] [--patch NAME_x ...] [--over PIECE.exr ...]
     python pack.py shadow DIR GROUND.PLACE CLIP
     python pack.py flame DIR
+    python pack.py data            only what places.py says: names, spots, sounds, stages
 
 A place is a folder of small grey pictures, one for each light (cube roots, so that the dark has steps enough), its colours,
 and a few masks. The page multiplies and adds them up for the hour, the weather and what burns (js/place.js). Everything is
@@ -16,7 +17,9 @@ import sys
 import cv2
 import numpy as np
 
-from places import PLACES
+import places as DATA
+
+PLACES = DATA.PLACES
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 IMG, JS = os.path.join(ROOT, "addon", "web", "img", "camp"), os.path.join(ROOT, "addon", "web", "js", "camp_art.js")
@@ -30,7 +33,19 @@ def catalogue():
     return json.loads(t[t.index("{"):t.rindex(";")])
 
 
+def steer(cat):
+    """What the page has to know that isn't in a picture: names, spots, sounds, which place is next to which, which backdrop is where."""
+    for key, e in cat.get("places", {}).items():
+        p = PLACES.get(key, {})
+        for k in ("name", "chimneys", "pot", "spots", "sounds", "lamps", "daylight", "wall", "vigil"):
+            e.pop(k, None)
+            if p.get(k):
+                e[k] = p[k]
+    cat.update(grounds=DATA.GROUNDS, stages=DATA.STAGES, fallback=DATA.FALLBACK)
+
+
 def write(cat):
+    steer(cat)
     with open(JS, "w", encoding="utf-8") as f:
         f.write("/* Written by tools/art/camp/pack.py: the places of the camp, their lights and what can stand in them. */\nwindow.CAMP_ART = %s;\n" % json.dumps(cat, separators=(",", ":"), sort_keys=True))
 
@@ -175,7 +190,8 @@ def place(A):
     out = f"{IMG}/{ground}/{pl}"
     cat = catalogue()
     e = cat.setdefault("places", {}).setdefault(key, {})
-    e.update({k: j[k] for k in ("size", "fov", "horizon", "facing", "eye", "flames", "fire")}, near=NEAR, octaves=OCTAVES, lights=j["order"], sets={})
+    e.pop("fire", None)
+    e.update({k: j[k] for k in ("size", "fov", "horizon", "facing", "eye", "flames")}, yaw=j.get("yaw", 0), indoors=int(bool(j.get("indoors"))), near=NEAR, octaves=OCTAVES, lights=j["order"], sets={})
     total = 0
     for f in os.listdir(out) if os.path.isdir(out) else ():
         if f.startswith("p_"):
@@ -217,7 +233,7 @@ def place(A):
             for n_ in A.patch:
                 pj = json.load(open(f"{d}/{n_}.json"))
                 own = pj["patch"].rstrip("0123456789") + "0"
-                if own not in e["patches"]:
+                if own not in e["patches"] and not own.startswith("kit_"):  # what was bought stays
                     x0, y0, x1, y1 = (round(v * k_) for v, k_ in zip(pj["crop"], (W, H, W, H)))
                     c = (slice(y0, y1), slice(x0, x1))
                     total += piece(own, pj["crop"], alb[c], {g: L[g][c] for g in L}, distance(P)[c], P["Depth.Z"][c], P["Combined"][..., 3][c], glow[c], j, out, e)
@@ -231,12 +247,8 @@ def place(A):
     print("together", round(total / 1e6, 2), "MB")
 
 
-def live(e, key, P, j, out):
-    """What moves: where smoke leaves, where fires burn far away, and what stands in front of the fire."""
-    H, W = P["Depth.Z"].shape
-    p = PLACES.get(key, {})
-    e.update({k: p[k] for k in ("chimneys", "pot", "spots", "sounds") if p.get(k)})
-    z = np.where(P["Combined"][..., 3] < .5, 1e6, P["Depth.Z"])
+def front(e, j, z, W, H, out):
+    """What stands in front of the fire, exactly."""
     fx, fy, fd = j["fire"]["page"]
     f = W / 2 / np.tan(np.radians(j["fov"] / 2))
     r = f / fd  # points to a metre, at the fire
@@ -245,6 +257,15 @@ def live(e, key, P, j, out):
     m = (z[y0:y1, x0:x1] < fd - .16).astype(np.float32)
     webp(f"{out}/front.webp", cv2.GaussianBlur(m, (0, 0), .8 * W / 2592 + .3), 88)
     e["fire"] = dict(j["fire"], box=[round(x0 / W, 5), round(y0 / H, 5), round(x1 / W, 5), round(y1 / H, 5)])
+
+
+def live(e, key, P, j, out):
+    """What moves: where smoke leaves, where fires burn far away, and what stands in front of the fire."""
+    H, W = P["Depth.Z"].shape
+    p = PLACES.get(key, {})
+    z = np.where(P["Combined"][..., 3] < .5, 1e6, P["Depth.Z"])
+    if j.get("fire"):
+        front(e, j, z, W, H, out)
     hill = index(P, j, ["far"])
     rng, far = np.random.default_rng(4), []
     for a, b, high, n in p.get("far", []):
@@ -271,7 +292,7 @@ def piece(name, crop, alb, L, z, metres, alpha, glow, j, out, e):
     for i, t in enumerate(tiles):
         sheet[(i // 5) * H:(i // 5 + 1) * H, (i % 5) * W:(i % 5 + 1) * W] = t
     s = webp(f"{out}/p_{name}_l.webp", sheet, 82) + webp(f"{out}/p_{name}_c.webp", srgb(alb), 88)
-    if name.startswith("logs"):  # and what of it stands in front of the flames
+    if name.startswith("logs") and j.get("fire"):  # and what of it stands in front of the flames
         s += webp(f"{out}/p_{name}_f.webp", cv2.GaussianBlur((metres < j["fire"]["page"][2] - .16).astype(np.float32), (0, 0), 1.1), 88)
     e["patches"][name] = {"at": [round(v, 6) for v in crop], "w": W, "h": H, "rows": rows}
     print("piece", name, W, H, s // 1000, "kB", flush=True)
@@ -314,7 +335,7 @@ def flame(A):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("what"); ap.add_argument("dir"); ap.add_argument("key", nargs="?"); ap.add_argument("names", nargs="*"); ap.add_argument("--patch", nargs="*", default=[]); ap.add_argument("--over", nargs="*", default=[]); ap.add_argument("--over_deep", nargs="*", default=[])
+    ap.add_argument("what"); ap.add_argument("dir", nargs="?"); ap.add_argument("key", nargs="?"); ap.add_argument("names", nargs="*"); ap.add_argument("--patch", nargs="*", default=[]); ap.add_argument("--over", nargs="*", default=[]); ap.add_argument("--over_deep", nargs="*", default=[])
     A = ap.parse_args()
-    {"place": place, "shadow": shadow, "flame": flame}[A.what](A)
+    {"place": place, "shadow": shadow, "flame": flame, "data": lambda A: write(catalogue())}[A.what](A)
     sys.exit(0)

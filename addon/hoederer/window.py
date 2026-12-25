@@ -14,7 +14,7 @@ from aqt.qt import QColor, QDialog, QFileDialog, Qt, QTimer, QVBoxLayout
 from aqt.utils import restoreGeom, saveGeom, tooltip
 from aqt.webview import AnkiWebView
 
-from . import chest, effects, portraits, stores
+from . import camp, chest, effects, portraits, stores
 from .engine import Engine, GameError
 from .lines import Lines, part_of_day
 from .reflection import Reflection
@@ -83,7 +83,7 @@ class GameWindow(QDialog):
             body = f.read()
         self.web.stdHtml(
             body,
-            css=[base + "css/fonts.css", base + "css/game.css", base + "css/table.css", base + "css/map.css", base + "css/stores.css", base + "css/reflection.css"],
+            css=[base + "css/fonts.css", base + "css/game.css", base + "css/table.css", base + "css/map.css", base + "css/stores.css", base + "css/reflection.css", base + "css/camp.css"],
             js=[
                 base + "vendor/wanakana.min.js",
                 base + "vendor/ink.js",
@@ -108,6 +108,7 @@ class GameWindow(QDialog):
                 base + "js/sky.js",
                 base + "js/place.js",
                 base + "js/around.js",
+                base + "js/camp.js",
                 base + "js/reflection.js",
                 base + "js/app.js",
             ],
@@ -381,6 +382,7 @@ class GameWindow(QDialog):
             "chest": chest.payload(self.state, self.margins),
             "hasty": self._hasty(),
             "mind": self.mind.lit(),
+            "place": camp.payload(self.state, today, self.story.scenes, bool(share_done or self.state.study_today(today)["done"] or self.state.day(today).get("studies_completed"))),
         }
 
     def _hasty(self) -> int:
@@ -494,7 +496,8 @@ class GameWindow(QDialog):
     def cmd_story_load(self) -> dict[str, Any]:
         if not self.story.available:
             raise GameError("The story files are missing or damaged. Reinstall the add-on.")
-        return {"story": self.story.story_json(), "scenes": self.story.scenes, "vars": self.story.data.get("vars", [])}
+        stood = camp.grounds(self.story.scenes)
+        return {"story": self.story.story_json(), "scenes": [dict(sc, ground=stood[sc["id"]]) for sc in self.story.scenes], "vars": self.story.data.get("vars", [])}
 
     def cmd_story_known(self) -> dict[str, Any]:
         return {"known": self.engine.known_words(self.story.woven_words().keys())}

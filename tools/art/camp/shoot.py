@@ -158,7 +158,7 @@ def main():
         x, y, z = (a - b for a, b in zip(at, P.CAM["at"]))
         x, y = x * math.cos(yaw) - y * math.sin(yaw), x * math.sin(yaw) + y * math.cos(yaw)
         return [round(.5 + f * x / y / W, 5), round((1 - P.CAM["horizon"]) - f * z / y / H, 5), round(y, 3)]
-    meta = {"size": P.SIZE, "fov": P.CAM["fov"], "horizon": P.CAM["horizon"], "facing": P.FACING, "eye": P.CAM["at"], "groups": {g: i + 1 for i, g in enumerate(sorted(K.GROUPS))},
+    meta = {"size": P.SIZE, "fov": P.CAM["fov"], "horizon": P.CAM["horizon"], "yaw": P.CAM["yaw"], "facing": P.FACING, "eye": P.CAM["at"], "groups": {g: i + 1 for i, g in enumerate(sorted(K.GROUPS))},
             "flames": [dict(fl, page=page(fl["at"])) for fl in K.FLAMES], "order": getattr(P, "ORDER", ORDER), "indoors": bool(getattr(P, "INDOORS", False)), "inside": getattr(K, "INSIDE", None)}
     if getattr(P, "FIRE", None):
         meta["fire"] = {"at": P.FIRE, "page": page((P.FIRE + (0,))[:3]), "size": getattr(P, "FLAME", 1.0)}

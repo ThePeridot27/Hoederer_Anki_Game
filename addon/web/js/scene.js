@@ -47,7 +47,7 @@
     Luke: { slot: "luke", label: "Luke", player: true, horned: false, color: "#a7a39a" },
     Voice: { voice: true },
   };
-  var META_TAGS = { title: 1, part: 1, trigger: 1, pace: 1, after: 1, stage: 1, rev: 1, leg: 1, cost: 1, count: 1, map: 1 };
+  var META_TAGS = { title: 1, part: 1, trigger: 1, pace: 1, after: 1, stage: 1, rev: 1, leg: 1, cost: 1, count: 1, map: 1, camp: 1 };
   var SPEED = { slow: 28, normal: 55, fast: 120, instant: 0 };
   var TOKEN = /«([^/»]+)\/([^/»]+)\/([^»]+)»|｜?([一-鿿々〆ヵヶ]+)《([^》]+)》|\*([^*]+)\*/g;
   var JP = /[぀-ヿ一-鿿]/;
@@ -145,19 +145,23 @@
   }
 
   // ---------- effects ----------
-  function setBg(name) {
-    var el = layer();
-    el.setAttribute("data-bg", name);
+  /** The backdrop: a place of the camp at the scene's own hour and weather where there is a picture of it (camp.js), else the painted silhouette. */
+  function setBg(name, hour, sky, fire) {
+    var el = layer(), art = ((window.CAMP_ART || {}).stages || {}), stage = (art[S.ground] || {})[name] || (art["*"] || {})[name], mine = S.bg = { name: name };
+    if (hour) S.hour = hour; if (sky) S.sky = sky;
     el.classList.remove("fx-cold", "fx-dim");
+    if (window.Camp && name !== "black") Camp.backdrop($(".sc-bg", el), S.ground, { bg: name, hour: S.hour, sky: S.sky, fire: fire }).then(function (ok) { if (S && S.bg === mine) { el.classList.toggle("staged", !!ok); el.setAttribute("data-bg", (stage && stage.flat) || name); } });
+    else { el.classList.remove("staged"); if (window.Camp) Camp.unstage(); }
+    el.setAttribute("data-bg", el.classList.contains("staged") ? el.getAttribute("data-bg") : (stage && stage.flat) || name);
     if (window.Embers) Embers.setMode(name === "snow" || name === "gate" || name === "town" || name === "row" ? (S.snow ? "snow" : "embers") : "embers");
   }
   function effect(name) {
     var el = layer(), reduce = S.settings.reduce_motion || S.settings.quick_mode;
     if (name === "shake" && !reduce) { el.classList.remove("fx-shake"); void el.offsetWidth; el.classList.add("fx-shake"); setTimeout(function () { el.classList.remove("fx-shake"); }, 650); }
     else if (name === "flash") { var f = $(".sc-flash", el); f.classList.remove("go"); void f.offsetWidth; f.classList.add(reduce ? "soft" : "go"); setTimeout(function () { f.classList.remove("go", "soft"); }, 900); }
-    else if (name === "cold") el.classList.add("fx-cold");
-    else if (name === "dim") el.classList.add("fx-dim");
-    else if (name === "snow") { S.snow = true; if (window.Embers) Embers.setMode("snow"); }
+    else if (name === "cold") { el.classList.add("fx-cold"); if (window.Camp) Camp.mood({ cold: 1 }); }
+    else if (name === "dim") { el.classList.add("fx-dim"); if (window.Camp) Camp.mood({ dim: 1 }); }
+    else if (name === "snow") { S.snow = true; if (window.Camp) Camp.mood({ sign: "snow" }); if (window.Embers) Embers.setMode("snow"); }
     else if (name === "embers") { S.snow = false; if (window.Embers) { Embers.setMode("embers"); Embers.setIntensity(14); } }
   }
 
@@ -167,7 +171,7 @@
       S = {
         id: opts.id, resolve: resolve, settings: opts.settings || {}, portraits: opts.portraits || {}, player: opts.player || {},
         known: {}, expr: {}, met: {}, log: [], stage: Number(opts.stage || 1), showTr: false, typing: null, waiting: false, choices: null,
-        portraitKey: "", portraitWho: null, snow: false, menu: false, ended: false, title: opts.title || "", replay: !!opts.replay,
+        portraitKey: "", portraitWho: null, snow: false, menu: false, ground: opts.ground || "", hour: "", sky: "", bg: null, ended: false, title: opts.title || "", replay: !!opts.replay,
       };
       (opts.known || []).forEach(function (w) { S.known[w] = 1; });
       story.ResetState();
@@ -218,16 +222,20 @@
   }
 
   function handle(raw, tags) {
-    var fx = [], pause = false, whisper = false, card = false, expr = null;
+    var fx = [], pause = false, whisper = false, card = false, expr = null, bg = null, hour = "", sky = "", fire = null;
     tags.forEach(function (t) {
       var i = t.indexOf(":"), k = (i < 0 ? t : t.slice(0, i)).trim(), v = i < 0 ? "" : t.slice(i + 1).trim();
       if (META_TAGS[k]) return;
-      if (k === "bg") setBg(v);
+      if (k === "bg") bg = v;
+      else if (k === "hour") hour = v;
+      else if (k === "sky") sky = v;
+      else if (k === "fire") fire = Number(v);
       else if (k === "fx") { if (v === "pause") pause = true; else if (v === "whisper") whisper = true; else fx.push(v); }
       else if (k === "meet") S.met[v] = 1;
       else if (k === "expr") expr = v;
       else if (k === "title_card") card = true;
     });
+    if (bg || ((hour || sky || fire != null) && S.bg)) setBg(bg || S.bg.name, hour, sky, fire);
     var line = parseLine(raw);
     if (expr && line.who) S.expr[line.who] = expr;
     if (!line.text && !line.tr) { fx.forEach(effect); setTimeout(step, pause ? 700 : 0); return; }
@@ -411,13 +419,13 @@
     var el = layer();
     el.classList.remove("in");
     el.classList.add("out");
-    if (window.Embers) { Embers.setMode("embers"); Embers.setIntensity(0); }
+    if (window.Embers) { Embers.setMode("embers"); Embers.setIntensity(0); } S.bg = null;
     var resolve = S.resolve, home = S.canvasHome;
     setTimeout(function () {
       var cv = document.getElementById("embers");
       if (cv && home) { home[0].insertBefore(cv, home[1]); cv.classList.remove("in-scene"); }
       el.hidden = true; el.innerHTML = ""; el.className = "scene-layer";
-      document.body.classList.remove("in-scene");
+      document.body.classList.remove("in-scene"); if (window.Camp) Camp.unstage();
       S = null;
       resolve(result);
     }, 420);

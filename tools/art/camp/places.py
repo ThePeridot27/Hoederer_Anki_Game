@@ -1,19 +1,118 @@
-"""What lives in each place: read by pack.py (and by nothing that needs Blender). Metres, seen from the door of the picture:
-x to the right, y away, z up.
+"""Everything the game knows about its places, as data. pack.py writes it into web/js/camp_art.js; the story build checks
+scenes against it. Nothing here needs Blender, and nothing in the page has to change for a new place.
 
-chimneys   where smoke leaves a roof
-pot        what steams over the fire
-far        small fires a long way off: rows on a hillside (page x from, to; share of the hill's height; how many)
-spots      what can be gone up to: where it is on the page, how near, what it opens
-sounds     where each sound comes from (metres): js/around.js
+A new place: model it (a module next to this one), render and pack it, add it to PLACES. For a camp somewhere else, add a
+ground to GROUNDS and let the episode after which the camp stands there carry the tag  # camp: <ground>. For a scene's
+backdrop, add a line to STAGES and use its name in  # bg: <name> , with  # hour:  and  # sky:  beside it.
+
+PLACES      ground.place ->
+  name       what the top of the page says
+  lamps      how strong a lamp is beside the usual (tent, post, wall, torch, window)
+  daylight   a room: how much brighter day is than what falls through its windows (eyes get used to it)
+  wall       a room: how far away its last wall is; weather begins behind it.  vigil: somebody sits up here all night
+  chimneys, pot, far    smoke, steam, small fires a long way off (rows on a hillside: page x from, to, height on it, how many)
+  spots      what can be gone up to: name, where on the page, what it does (and its key, printed beside it); up: its name stands over it
+  sounds     where each sound comes from, in metres from the eye: x right, y away
+  shadow     whose shadow can fall on the canvas (a clip made by figure.py)
+GROUNDS     ground -> home: where one arrives; row: the places from left to right
+STAGES      ground (or "*") -> backdrop -> place, and how near the eye goes; flat: no picture yet, the old painted one stands in
 """
+
+YARD_SOUNDS = {"fire": [1.75, 7.5], "canvas": [-4.6, 9.0], "voices": [-6.4, 9.6]}
 
 PLACES = {
     "toll.yard": {
+        "name": "The yard",
         "chimneys": [[-8.35, 10.4, 7.05]],
         "pot": [1.75, 7.5, 1.16],
         "far": [[.60, .665, .30, 7], [.585, .67, .47, 9], [.79, .97, .42, 11], [.775, .985, .66, 13]],
-        "spots": {},
-        "sounds": {"fire": [1.75, 7.5, .3], "canvas": [-4.6, 9.0, 1.6], "voices": [-6.4, 9.6, 1.2], "hall": [-8.0, 11.5, 1.6], "torches": [-1.5, 15.0, 2.6], "well": [6.3, 9.2, 1.0], "flag": [-1.4, 16.0, 8.5], "wall": [8.0, 14.6, 4.0], "trees": [9.0, 40.0, 8.0]},
+        "spots": [
+            {"id": "fire", "name": "The fire", "at": [.632, .70], "do": "study"},
+            {"id": "stall", "name": "Dagmar's stall", "at": [.245, .60], "do": "stores", "key": "C"},
+            {"id": "water", "name": "The well", "at": [.872, .615], "do": "mind", "key": "R", "sub": "Reflection", "up": 1},
+            {"id": "log", "name": "What was said", "at": [.515, .765], "do": "journal", "sub": "the journal"},
+            {"id": "gate", "name": "Past the gate", "at": [.424, .50], "do": "map", "key": "M", "sub": "the map"},
+        ],
+        "sounds": dict(YARD_SOUNDS, hall=[-8.0, 11.5], torches=[-1.5, 15.0], well=[6.3, 9.2], flag=[-1.4, 16.0], wall=[8.0, 14.6], trees=[9.0, 40.0], far=[40, 120]),
+        "shadow": "counting",
+    },
+    "toll.hall": {
+        "name": "The hall",
+        "lamps": {"tent": .5, "post": .9}, "daylight": 48.0, "wall": 14.2,
+        "spots": [
+            {"id": "table", "name": "The war table", "at": [.665, .70], "do": "table", "key": "Space"},
+            {"id": "hearth", "name": "The hearth", "at": [.835, .60], "do": "study"},
+            {"id": "bench", "name": "The long tables", "at": [.265, .67], "do": "journal", "sub": "the journal"},
+        ],
+        "sounds": {"fire": [3.8, 7.5], "voices": [-2.4, 9.0], "hall": [-2.4, 6.0], "wall": [-6, 6], "trees": [0, 40], "canvas": [0, 14], "well": [0, 14], "flag": [0, 30], "far": [40, 120]},
+    },
+    "toll.sick": {
+        "name": "The infirmary",
+        "lamps": {"wall": .5, "tent": .62, "post": .6}, "daylight": 14.0, "wall": 5.2, "vigil": 1,
+        "far": [[.405, .46, .30, 5], [.40, .465, .50, 6], [.402, .462, .70, 5]],
+        "spots": [
+            {"id": "shelf", "name": "The medic's shelf", "at": [.64, .455], "do": "studies", "key": "2"},
+            {"id": "desk", "name": "Plan today", "at": [.625, .70], "do": "plan", "key": "P"},
+            {"id": "book", "name": "Your word-book", "at": [.372, .79], "do": "ledgers", "key": "L", "sub": "the ledgers"},
+        ],
+        "sounds": {"fire": [2.0, 2.0], "voices": [6, 2], "hall": [8, 4], "wall": [-.4, 6], "trees": [-.4, 40], "canvas": [6, 6], "well": [8, 8], "flag": [0, 40], "far": [0, 120]},
+    },
+    "toll.wall": {
+        "name": "The wall",
+        "lamps": {"post": .8, "wall": .7},
+        "far": [[.06, .30, .22, 16], [.05, .33, .34, 19], [.08, .36, .46, 18], [.40, .60, .30, 13], [.42, .62, .44, 14]],
+        "spots": [
+            {"id": "valley", "name": "The valley", "at": [.36, .47], "do": "map", "key": "M", "sub": "the map"},
+            {"id": "post", "name": "The corner post", "at": [.79, .60], "do": "studies", "key": "2", "sub": "read by the brazier"},
+        ],
+        "sounds": {"fire": [3.0, 5.5], "voices": [6, -6], "hall": [8, -8], "torches": [4, 4], "wall": [-4, 4], "trees": [-10, 40], "canvas": [4.4, 6.6], "well": [6, -8], "flag": [-6, -3], "far": [-20, 90]},
+    },
+    "march.halt": {
+        "name": "The halt",
+        "pot": [1.75, 7.5, 1.16],
+        "spots": [
+            {"id": "fire", "name": "The fire", "at": [.632, .70], "do": "study"},
+            {"id": "stall", "name": "Dagmar's stall", "at": [.245, .60], "do": "stores", "key": "C"},
+            {"id": "log", "name": "What was said", "at": [.515, .765], "do": "journal", "sub": "the journal"},
+            {"id": "way", "name": "The way on", "at": [.505, .50], "do": "map", "key": "M", "sub": "the map"},
+        ],
+        "sounds": dict(YARD_SOUNDS, hall=[-7, 12], well=[4, 8], wall=[8, 20], trees=[4, 26], far=[-30, 140]),
+        "shadow": "counting",
     },
 }
+
+GROUNDS = {
+    "toll": {"home": "toll.yard", "row": ["toll.hall", "toll.yard", "toll.sick", "toll.wall"]},
+    "march": {"home": "march.halt", "row": ["march.sledge", "march.halt", "march.trail"]},
+}
+FALLBACK = "march"  # a ground nobody has drawn yet looks like any night in the woods
+
+STAGES = {
+    "toll": {
+        "infirmary": {"place": "toll.sick", "flat": "infirmary"},
+        "mess": {"place": "toll.hall", "lean": [.36, .60], "near": 1.28, "flat": "mess"},
+        "wartable": {"place": "toll.hall", "lean": [.66, .60], "near": 1.32, "flat": "wartable"},
+        "wall": {"place": "toll.wall", "flat": "wall"},
+        "yard": {"place": "toll.yard", "flat": "gate"},
+        "gate": {"place": "toll.yard", "lean": [.44, .50], "near": 1.5, "flat": "gate"},
+        "ledger": {"flat": "ledger"},
+        "door": {"flat": "door"},
+    },
+    "*": {
+        "camp": {"place": "march.halt", "flat": "snow"},
+        "snow": {"place": "march.trail", "flat": "snow"},
+        "wartable": {"place": "march.sledge", "flat": "wartable"},
+        "kitchen": {"flat": "wartable"},
+        "office": {"flat": "ledger"},
+        "town": {"flat": "town"},
+        "row": {"flat": "row"},
+    },
+}
+
+HOURS = ("night", "midnight", "small", "dawn", "morning", "day", "noon", "afternoon", "dusk", "evening")  # sky.js knows what they mean; 17:40 works too
+SKIES = ("frost", "clear", "cloud", "snow", "mist", "thaw", "white")
+
+
+def stage(ground, name):
+    """The stage a scene's backdrop stands for, on this ground; None if nobody has thought of it."""
+    return STAGES.get(ground, {}).get(name) or STAGES["*"].get(name)

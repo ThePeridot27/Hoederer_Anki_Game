@@ -166,10 +166,10 @@ def main():
     data = {"cards": cards, "mind": mind(cards), "lines": lines, "story": story, "version": version, "maps": maps(story), "chests": chests(), "stores": stalls()}
     with open(os.path.join(ROOT, "tools", "preview", "mock_data.js"), "w", encoding="utf-8") as f:
         f.write("window.MOCK_DATA = " + json.dumps(data, ensure_ascii=False) + ";\n")
-    css = "".join(f'<link rel="stylesheet" href="{web}css/{n}">' for n in ("fonts.css", "game.css", "table.css", "map.css", "stores.css", "reflection.css"))
+    css = "".join(f'<link rel="stylesheet" href="{web}css/{n}">' for n in ("fonts.css", "game.css", "table.css", "map.css", "stores.css", "reflection.css", "camp.css"))
     js = "".join(f'<script src="{p}"></script>' for p in (
         "mock_data.js", "mock_bridge.js", web + "vendor/wanakana.min.js", web + "vendor/ink.js", web + "js/bridge.js", web + "js/checker.js",
-        web + "js/sfx.js", web + "js/embers.js", web + "js/unease.js", web + "js/tiers.js", web + "js/scene.js", web + "js/map_art.js", web + "js/map.js", web + "js/chest.js", web + "js/stall_art.js", web + "js/stores.js", web + "js/table_art.js", web + "js/table.js", web + "js/stage.js", web + "js/hush.js", web + "js/reflection_art.js", web + "js/camp_art.js", web + "js/sky.js", web + "js/place.js", web + "js/around.js", web + "js/reflection.js", web + "js/app.js"))
+        web + "js/sfx.js", web + "js/embers.js", web + "js/unease.js", web + "js/tiers.js", web + "js/scene.js", web + "js/map_art.js", web + "js/map.js", web + "js/chest.js", web + "js/stall_art.js", web + "js/stores.js", web + "js/table_art.js", web + "js/table.js", web + "js/stage.js", web + "js/hush.js", web + "js/reflection_art.js", web + "js/camp_art.js", web + "js/sky.js", web + "js/place.js", web + "js/around.js", web + "js/camp.js", web + "js/reflection.js", web + "js/app.js"))
     html = f"<!doctype html><html><head><meta charset='utf-8'><title>Preview</title>{css}</head><body>{body}{js}" \
            "<script>window.addEventListener('load',function(){Game.boot(window.__mockBoot())});</script></body></html>"
     with open(os.path.join(ROOT, "tools", "preview", "index.html"), "w", encoding="utf-8") as f:

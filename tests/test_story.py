@@ -367,11 +367,14 @@ def test_every_face_and_place_the_story_uses_exists():
     read = lambda *p: open(os.path.join(root, *p), encoding="utf-8").read()
     data = json.loads(read_sealed(STORY))
     text = data["story"] if isinstance(data["story"], str) else json.dumps(data["story"], ensure_ascii=False)
+    art = read("web", "js", "camp_art.js")
+    stages = json.loads(art[art.index("{"):art.rindex(";")])["stages"]
     app, scene, css, marks = read("web", "js", "app.js"), read("web", "js", "scene.js"), read("web", "css", "game.css"), read("web", "js", "map.js")
     for who in set(re.findall(r"\^meet: (\w+)", text)):
         assert 'slot: "%s"' % who in scene, who
         assert who == "hoederer" or (who in CAST_SLOTS and 'meet: "%s"' % who in app), who
     for bg in set(re.findall(r"\^bg: (\w+)", text)) - {"black"}:
-        assert "[data-bg=%s]" % bg in css, bg
+        stands_in = [g[bg]["flat"] for g in stages.values() if bg in g]  # the painted silhouette, where the place itself can't be drawn
+        assert stands_in and all("[data-bg=%s]" % flat in css for flat in stands_in), bg
     for mark in {m.strip() for s in data["scenes"] for m in str(s.get("map", "")).split(",") if m.strip()} - {"kesselhall", "fort"}:
         assert "feats." + mark in marks, mark
