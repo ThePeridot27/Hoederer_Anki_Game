@@ -11,7 +11,7 @@
     Array.prototype.forEach.call($("sky").children, function (b) { if (b.dataset.k) b.setAttribute("aria-pressed", b.dataset.k === w.sign); }); Place.set({ at: clock(), sign: w.sign, study: s / 100, away: away(a), things: w.things || 0 }); if (window.Around) Around.set();
   }
   $("sky").innerHTML = SKIES.map(function (s) { return '<button data-k="' + s[0] + '">' + s[1] + "</button>"; }).join("") + '<span style="flex:1 1 12px"></span><button id="who" aria-pressed="false">Someone under the canvas</button><button id="other">Another day’s things</button>';
-  $("sky").onclick = function (e) { var b = e.target.closest("button"); if (b && b.id === "who") { w.who = !w.who; b.setAttribute("aria-pressed", w.who); Place._look.someone(w.who ? 1 : 0); return; } if (b && b.id === "other") { w.things = (w.things || 0) + 1; put(); return; } if (b) { w.sign = b.dataset.k; put(); } };
+  $("sky").onclick = function (e) { var b = e.target.closest("button"); if (b && b.id === "who") { w.who = !w.who; b.setAttribute("aria-pressed", w.who); Place._look.someone(w.who ? 1 : 0); if (w.who && (!Place.burn || Place.burn.tent < .5)) { run = false; $("run").setAttribute("aria-pressed", false); $("hour").value = 1170; $("away").value = 0; put(); } return; } if (b && b.id === "other") { w.things = (w.things || 0) + 1; put(); return; } if (b) { w.sign = b.dataset.k; put(); } };
   ["hour", "study", "away"].forEach(function (k) { $(k).oninput = put; });
   function real() { var d = new Date(); $("hour").value = d.getHours() * 60 + d.getMinutes(); } real();
   $("nowB").onclick = function () { run = false; $("run").setAttribute("aria-pressed", false); real(); put(); };
