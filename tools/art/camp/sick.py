@@ -138,16 +138,16 @@ def slips(at):
 def today(variant):
     """On the sill, another day: whoever lies there has something to look at."""
     x, y, z = -.40, Y1 + .02, 1.035
-    if variant == "day1":  # a twig of spruce in a bottle
-        R.bottle((x, y, z), .030, .13, "#1f3a34", False)
-        K.seed(9)
-        for a, h_, d in ((20, .30, 0), (-24, .26, 1), (4, .34, 2)):
-            tip = (x + math.sin(math.radians(a)) * h_ * .6, y - .01 * d, z + .11 + h_ * .62)
-            tube([(x, y, z + .08), ((x + tip[0]) / 2, y, z + .16 + h_ * .3), tip], .0035, plain("twig_", "#2d2119", .9), 6, taper=.4)
-            for k in range(34):
-                q = .22 + .78 * k / 34
-                px, pz = x + (tip[0] - x) * q, z + .10 + (tip[2] - z - .10) * q
-                for s_ in (-1, 1): tube([(px, y, pz), (px + s_ * .030 * (1.15 - q * .6), y + K.R.uniform(-.012, .012), pz + .020)], .0014, plain("needle_", "#22331f", .7, vary=.4), 4)
+    if variant == "day1":  # a boat, folded out of a page nobody needed
+        P = plain("page", "#b3a47d", .85, vary=.35, scale=30, bump=.2)
+        L, w, h = .105, .036, .052
+        with K.made() as it:
+            for s_ in (-1, 1):
+                v = [(-L, 0, h * 1.25), (L, 0, h * 1.25), (-L * .52, s_ * w * .55, 0), (L * .52, s_ * w * .55, 0), (0, s_ * w, h * .92), (0, s_ * w * .8, 0)]
+                f = [(0, 2, 4), (2, 5, 4), (5, 3, 4), (3, 1, 4)]
+                K.mesh("page", v, f, P, soft=False)
+            K.mesh("page", [(-.050, .002, .010), (.050, .002, .010), (0, .002, .108), (-.050, -.002, .010), (.050, -.002, .010), (0, -.002, .108)], [(0, 1, 2), (4, 3, 5)], P, soft=False)
+        K.turn(it, (x, y - .01, z), (0, 0, 9))
     elif variant == "day2":  # a horse out of firewood, for somebody's child
         w = plain("whittled", "#94714a", .7, vary=.35, scale=26, bump=.7, dist=.004)
         with K.made() as it:

@@ -24,7 +24,7 @@ python shoot.py yard WORK --variant logs1         # a piece of it with something
 python figure.py yard WORK/shadow counting --frames 84 --scale .36 --crop .06,.42,.30,.82
 python pack.py place WORK toll.yard yard yard_deep --patch yard_logs1 yard_logs2 yard_logs3 yard_day1 ...
 python pack.py shadow WORK/shadow toll.yard counting
-python pack.py pieces WORK toll.yard yard_kit_boots       # one more thing that can stand there, into a packed place
+python pack.py pieces WORK toll.yard yard_kit_boots       # one more thing that can stand there, into a packed place (again after every `place`)
 python pack.py data                                       # after a change in places.py alone
 python ../../preview/camp/build.py OUT            # the test page: open OUT/index.html through a small web server
 ```
@@ -54,4 +54,12 @@ What was learnt:
 - A piece in `CROPS` shows only what lies inside its box. Look at it with `--crop` a little larger than the box first, measure,
   then render: a box that ends too soon cuts the thing off without a word.
 - Rooms leak: `rooms.shell` seals floor and roof, and `pack.py` mends the pinholes that are left (`mend`).
+- What stands before a window must be solid: twigs and needles thinner than a point turn into black and white dots by day.
+  Its flame is drawn by the page (`lit` in `places.py`), never a light of its own: that would end at the edge of the piece.
+- `K.cap` lays snow on a flat stone, `K.heaped` round the foot of a tree, `log(root=…)` lets a trunk spread where it stands.
+  `settle` is for everything else; on narrow stones seen from close by it hovers.
+- Limewash (`wash=` in `rooms.shell`) and painted boards make a room somebody's own; five rooms of bare stone are one room.
+- A place left alone for days needs its own picture (`--deep`) out of doors; indoors `place.js` lets all lamps but a few go out.
+- Variants come in families: `day0…n` (one a day), `logs0…3` (the day's work), `out0/out1` (a pair on the road), `kit_*` (bought,
+  by its id in `stores.py` or `chest.py`). `CROPS` can be worked out from a box in the scene with `K.crop_of`.
 - Where the day's work stands on the page is chosen by itself: in the corner that hides fewer of the place's `spots`.
