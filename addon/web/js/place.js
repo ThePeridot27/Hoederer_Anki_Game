@@ -267,7 +267,7 @@
   }
   var flared = 0; // wood was just put on
   function draw(pl) {
-    var T = pl.tex, hi = pl.art.sets.n.hi, u, W = canvas.width, H = canvas.height, f = pl.fire, F = f.coals ? 0 : burn.fire, Z = f.size || 1, inside = pl.art.indoors, fl = inside ? Math.max(L.flame, .52) : L.flame, ex = L.exposure * mix(1, .86, L.cover * L.day) * mix(1, 1.55, L.dark * (1 - smooth(0, .5, F))), calm = world.calm ? .35 : 1, i;
+    var T = pl.tex, hi = pl.art.sets.n.hi, u, W = canvas.width, H = canvas.height, f = pl.fire, F = f.coals ? 0 : burn.fire, Z = f.size || 1, inside = pl.art.indoors, fl = inside ? Math.max(L.flame, .52) : L.flame, ex = L.exposure * mix(1, pl.art.day || 1, L.day) * mix(1, .86, L.cover * L.day) * mix(1, 1.55, L.dark * (1 - smooth(0, .5, F))), calm = world.calm ? .35 : 1, i;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.disable(gl.BLEND); gl.bindVertexArray(vaos.scene); u = use("scene"); share(u, pl);
     bind(u.uStill, 0, T.still.t); bind(u.uCol, 1, T._c.t); bind(u.uAux, 2, T._x.t); bind(u.uDynA, 3, T._a.t); bind(u.uDynB, 4, T._b.t); bind(u.uN, 5, noiseTex); bind(u.uShadow, 6, pl.shadow || blank); gl.uniform2f(u.uFar, pl.art.near, pl.art.octaves);
     var g = Math.pow(F, 1.15) * fl * ex * (1 + .30 * flared), w1 = .34 * flick(now, 1, .55 * calm), w2 = .46 * flick(now, 2, .55 * calm), w3 = .46 * flick(now, 3, .7 * calm) * smooth(.15, .7, F), hot = scale(RED, g); pl.fireNow = (w1 + w2 + w3) / 1.26 * Math.pow(F, 1.15);
@@ -369,7 +369,7 @@
     plain = plain || Still({ flames: function () { return { im: strips, art: ART.flames }; }, moved: function () { if (A.moved) A.moved(); }, window: function (pl, h) { frameOf = h ? h.clientWidth / Math.max(1, h.clientHeight) : 16 / 9; eye.x = eye.y = 0; return win = windowOf(pl); },
       now: function () { var a = scale(L.sky, 260), q = Math.max(a[0], a[1], a[2], 1); return { burn: burn, snow: W_.snow, wet: W_.wet, gust: W_.wind, flake: a.map(function (v) { return clamp(v / q * 190 + 40, 60, 240); }) }; },
       light: function (pl) {
-        var c = slowly(pl), F = pl.fire.coals ? 0 : burn.fire, inside = pl.art.indoors, fl = inside ? Math.max(L.flame, .52) : L.flame, ex = L.exposure * mix(1, .86, L.cover * L.day) * mix(1, 1.55, L.dark * (1 - smooth(0, .5, F))) * (1 - world.dim * .55), day = inside ? mix(1, pl.art.daylight || 1, L.day) : 1, g = Math.pow(F, 1.15) * fl * ex, by = {};
+        var c = slowly(pl), F = pl.fire.coals ? 0 : burn.fire, inside = pl.art.indoors, fl = inside ? Math.max(L.flame, .52) : L.flame, ex = L.exposure * mix(1, pl.art.day || 1, L.day) * mix(1, .86, L.cover * L.day) * mix(1, 1.55, L.dark * (1 - smooth(0, .5, F))) * (1 - world.dim * .55), day = inside ? mix(1, pl.art.daylight || 1, L.day) : 1, g = Math.pow(F, 1.15) * fl * ex, by = {};
         Object.keys(c).forEach(function (k) { by[k] = scale(c[k], ex * (k === "wall" || k === "window" ? 1 : day)); }); by.fire1 = scale(RED, g * .34); by.fire2 = scale(RED, g * .46); by.fire3 = scale(RED, g * .46 * smooth(.15, .7, F)); by.tent = scale(TALLOW, 1.75 * burn.tent * fl * ex); by.post = scale(pl.embers ? EMBER : TALLOW, .9 * burn.post * fl * ex); by.torch = scale(RED, .72 * burn.torch * fl * ex); pl.fireNow = pl.fire.coals ? burn.post * .32 : Math.pow(F, 1.15); gust = W_.wind;
         return { by: by, zen: scale(L.zenith, ex), hor: scale(L.horizon, ex), fog: .0022 + W_.mist * .056 + W_.snow * .006, fogC: scale(mix3(L.horizon, scale(L.sky, 1.35), .45), ex * mix(1, .92, W_.mist)), room: inside ? pl.art.wall || 7 : 2.5 };
       } });

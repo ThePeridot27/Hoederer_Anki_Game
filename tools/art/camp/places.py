@@ -9,6 +9,7 @@ PLACES      ground.place ->
   name       what the top of the page says
   lamps      how strong a lamp is beside the usual (tent, post, wall, torch, window)
   daylight   a room: how much brighter day is than what falls through its windows (eyes get used to it)
+  day        under a roof but not a room: how much longer eyes are open there by day
   wall       a room: how far away its last wall is; weather begins behind it.  vigil: somebody sits up here all night
   chimneys, pot, far    smoke, steam, small fires a long way off (rows on a hillside: page x from, to, height on it, how many)
   spots      what can be gone up to: name, where on the page, what it does (and its key, printed beside it); up: its name stands over it
@@ -84,7 +85,7 @@ PLACES = {
     },
     "march.sledge": {
         "name": "Under the canvas",
-        "lamps": {"wall": .55, "post": .9},
+        "lamps": {"wall": .55, "post": .9}, "day": 2.2,
         "spots": [
             {"id": "table", "name": "The war table", "at": [.655, .655], "do": "table", "key": "Space"},
             {"id": "shelf", "name": "The medic's chest", "at": [.335, .57], "do": "studies", "key": "2"},

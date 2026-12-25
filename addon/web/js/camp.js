@@ -56,12 +56,13 @@ window.Camp = (function () {
   function spotHtml(s, i) {
     var n = news(s), hot = /back|read/.test(n); return '<button class="cp-spot' + (hot ? " hot" : "") + (s.up ? " up" : "") + '" data-spot="' + i + '"><i class="cp-dot"></i><span class="cp-name">' + U.esc(s.name) + (s.key ? " " + U.kbd(s.key) : "") + (s.sub || n ? "<em>" + U.esc(n || s.sub) + "</em>" : "") + "</span></button>";
   }
+  function crowd(x0, x1) { return ART.places[here].spots.filter(function (s) { return s.at[0] > x0 && s.at[0] < x1 && s.at[1] > .58; }).length; } // away from home the day's work stands in the emptier corner, so that nothing in the picture lies under it
   function wayHtml(dir, k) { return k ? '<button class="cp-way ' + (dir < 0 ? "l" : "r") + '" data-action="camp-go" data-d="' + dir + '"><span>' + (dir < 0 ? U.kbd("←") : "") + U.esc(ART.places[k].name) + (dir > 0 ? U.kbd("→") : "") + "</span></button>" : ""; }
   function beside(dir) { var r = row(), i = r.indexOf(here); return i < 0 ? null : r[i + dir] || null; }
   function html(o) {
     var a = ART.places[here] || {}; spots = (a.spots || []).filter(function (s) { return doing(s); });
     return '<div class="cp"><div class="cp-view" data-keep="1"></div><div class="cp-low"></div><div class="cp-ui"><div class="cp-spots">' + spots.map(spotHtml).join("") + "</div>" + wayHtml(-1, beside(-1)) + wayHtml(1, beside(1)) +
-      (here === home() ? '<section class="commander cp-man">' + o.portrait + o.speech + "</section>" : "") + '<div class="cp-work' + (here === home() ? "" : " l") + '">' + work() + "</div></div></div>";
+      (here === home() ? '<section class="commander cp-man">' + o.portrait + o.speech + "</section>" : "") + '<div class="cp-work' + (here === home() || crowd(0, .32) > crowd(.68, 1) ? "" : " l") + '">' + work() + "</div></div></div>";
   }
 
   // ---------- coming, going ----------

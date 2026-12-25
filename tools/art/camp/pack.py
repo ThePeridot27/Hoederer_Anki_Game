@@ -38,7 +38,7 @@ def steer(cat):
     """What the page has to know that isn't in a picture: names, spots, sounds, which place is next to which, which backdrop is where."""
     for key, e in cat.get("places", {}).items():
         p = PLACES.get(key, {})
-        for k in ("name", "chimneys", "pot", "spots", "sounds", "lamps", "daylight", "wall", "vigil"):
+        for k in ("name", "chimneys", "pot", "spots", "sounds", "lamps", "daylight", "day", "wall", "vigil"):
             e.pop(k, None)
             if p.get(k):
                 e[k] = p[k]
@@ -279,8 +279,10 @@ def live(e, key, P, j, out):
     H, W = P["Depth.Z"].shape
     p = PLACES.get(key, {})
     z = np.where(P["Combined"][..., 3] < .5, 1e6, P["Depth.Z"])
-    if j.get("fire"):
+    if j.get("fire") and 0 < j["fire"]["page"][0] < 1 and 0 < j["fire"]["page"][1] < 1:
         front(e, j, z, W, H, out)
+    elif j.get("fire"):  # beside the reader: only its light is seen
+        e["fire"] = j["fire"]
     hill = index(P, j, ["far"])
     rng, far = np.random.default_rng(4), []
     for a, b, high, n in p.get("far", []):

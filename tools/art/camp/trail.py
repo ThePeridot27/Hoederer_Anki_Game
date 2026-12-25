@@ -127,14 +127,19 @@ def today(variant):
     z = float(land(np.array(x), np.array(y)))
     snow = plain("heap", "#c3c9d2", .95, vary=.08, scale=5, bump=.25, dist=.012)
     if variant == "day1":  # somebody had an hour, and nobody to salute him
-        lump((x, y, z + .17), (.21, .20, .19), snow, .05, sub=5)
-        lump((x + .01, y, z + .43), (.145, .14, .13), snow, .05, sub=5)
-        lump((x, y - .01, z + .61), (.095, .092, .088), snow, .05, sub=5)
-        for u, v in ((-.032, .63), (.034, .632)): lump((x + u, y - .098, z + v), (.011, .008, .011), plain("coal", "#0c0b0b", .5), .1, sub=2)
+        # rolled by hand in cold snow: flat where it sat, dented where it was held, patched where it broke
+        lump((x, y, z + .145), (.235, .215, .175), snow, .16, sub=6, freq=2.6, flat=.3)
+        lump((x + .022, y + .01, z + .385), (.150, .146, .122), snow, .17, sub=5, freq=2.9, rot=(6, 9, 0))
+        lump((x + .006, y - .006, z + .565), (.098, .096, .084), snow, .15, sub=5, freq=2.7, rot=(-4, -7, 0))
+        for _ in range(26):  # handfuls pressed on at the joins, and what fell off
+            t, lvl = K.R.uniform(0, 6.28), K.R.choice([(.27, .165), (.29, .15), (.49, .105), (.03, .25), (.02, .30)])
+            r_ = K.R.uniform(.018, .042)
+            lump((x + lvl[1] * math.cos(t) + .01, y + lvl[1] * math.sin(t), z + lvl[0] + K.R.uniform(-.02, .02)), (r_ * 1.3, r_ * 1.2, r_ * .8), snow, .2, sub=3)
+        for u, v in ((-.034, .585), (.036, .578)): lump((x + u + .006, y - .096, z + v), (.012, .008, .010), plain("coal", "#0c0b0b", .5), .22, sub=2)
         with K.made() as it: K.bowl((0, 0, 0), .095)
-        K.turn(it, (x, y, z + .735), (184, 6, 0))
-        tube([(x + .12, y - .02, z + .46), (x + .30, y - .06, z + .56), (x + .36, y - .07, z + .66)], .008, wood("twig", "#1d1712", "#362c23", "#54463a", along=2), 5)
-        tube([(x - .12, y - .02, z + .46), (x - .30, y - .08, z + .40)], .008, wood("twig", "#1d1712", "#362c23", "#54463a", along=2), 5)
+        K.turn(it, (x + .012, y, z + .690), (187, 9, 0))
+        tube([(x + .13, y - .02, z + .41), (x + .30, y - .06, z + .52), (x + .36, y - .07, z + .62)], .008, wood("twig", "#1d1712", "#362c23", "#54463a", along=2), 5)
+        tube([(x - .10, y - .02, z + .41), (x - .22, y - .07, z + .37), (x - .31, y - .08, z + .31)], .008, wood("twig", "#1d1712", "#362c23", "#54463a", along=2), 5)
         tube([(x + .33, y - .10, z + .02), (x + .36, y - .07, z + .92)], .010, wood("haft", "#4a3018", "#85602f", "#b48c50", along=2), 6)  # with a spear
     elif variant == "day2":  # firewood, put down for a moment
         for i in range(11):
@@ -142,12 +147,12 @@ def today(variant):
             log((x - .42 + .02 * i % .1, y - .16 + .075 * (i % 5) + .03 * (i // 5), z + .05 + .075 * (i // 5)), (x + .40 + a, y - .10 + .075 * (i % 5) + a * .4 + .03 * (i // 5), z + .06 + .075 * (i // 5)), K.R.uniform(.022, .040), cut=True)
         rope_ = plain("hemp", "#8a7448", .95)
         for u in (-.2, .2): tube([(x + u, y - .22, z), (x + u, y - .18, z + .15), (x + u, y + .02, z + .22), (x + u, y + .24, z + .14), (x + u, y + .28, z)], .009, rope_, 6)
-    elif variant == "day3":  # a snare: a bent stick, a loop, nothing in it
-        m = wood("twig", "#1d1712", "#362c23", "#54463a", along=2)
-        tube([(x - .30, y + .05, z - .05), (x - .27, y + .04, z + .45), (x - .12, y, z + .72), (x + .08, y - .03, z + .74)], .013, m, 7, taper=.6)
-        tube([(x + .08, y - .03, z + .74), (x + .10, y - .03, z + .36)], .0022, K.iron(), 5)
-        tube([(x + .10 + .075 * math.sin(t), y - .03, z + .28 - .078 * math.cos(t) * -1 * 1.0) for t in np.linspace(0, 6.283, 24)], .0022, K.iron(), 5)
-        for u in (-.03, .23): tube([(x + u, y - .03, z - .05), (x + u + .01, y - .03, z + .30)], .008, m, 5)
+    elif variant == "day3":  # boughs cut for the beds, and the axe that cut them
+        for k_, (u, w, a, h_) in enumerate(((-.40, .06, 82, .10), (-.36, -.10, 76, .13), (-.30, .16, 90, .18), (-.38, .02, 79, .24), (-.26, -.06, 86, .30), (-.34, .10, 74, .35))):
+            for o in K.plant((71 + k_ % 3, 1.5, .30), (x + u * .8, y + w * .8, z + h_ * .8), size=.50):
+                o.rotation_euler = (math.radians(K.R.uniform(-12, 12)), math.radians(a), math.radians(K.R.uniform(-14, 14)))
+        log((x + .62, y - .16, z - .02), (x + .63, y - .15, z + .24), .105, cut=True)
+        K.turn(yard.axe(), (x + .60, y - .17, z + .27), (0, 0, -24))
 
 
 def build(deep=False, variant=""):
