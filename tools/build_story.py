@@ -234,7 +234,7 @@ def main() -> int:
         print("ERROR no '// SPEAKERS:' line in the sealed sources")
         return 1
     e, notes = backdrops.check(srcs)
-    all_errors += e
+    all_errors += e + backdrops.stale()
     for n in notes:
         print("note:", n)
     core = load_core_words()

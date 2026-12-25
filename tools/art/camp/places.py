@@ -19,7 +19,8 @@ PLACES      ground.place ->
   sounds     where each sound comes from, in metres from the eye: x right, y away
   shadow     whose shadow can fall on the canvas (a clip made by figure.py)
 GROUNDS     ground -> home: where one arrives; row: the places from left to right
-STAGES      ground (or "*") -> backdrop -> place, and how near the eye goes; flat: no picture yet, the old painted one stands in
+STAGES      ground (or "*") -> backdrop -> place, and how near the eye goes; flat: no picture yet, the old painted one stands in;
+            own: the camp itself, so every ground with pictures needs a line of its own for it
 """
 
 YARD_SOUNDS = {"fire": [1.75, 7.5], "canvas": [-4.6, 9.0], "voices": [-6.4, 9.6]}
@@ -136,9 +137,9 @@ STAGES = {
         "door": {"place": "toll.passage", "lean": [.52, .46], "near": 1.45, "flat": "door"},
     },
     "*": {
-        "camp": {"place": "march.halt", "flat": "snow"},
+        "camp": {"place": "march.halt", "flat": "snow", "own": 1},
         "snow": {"place": "march.trail", "lean": [.38, .47], "near": 1.22, "flat": "snow"},
-        "wartable": {"place": "march.sledge", "flat": "wartable"},
+        "wartable": {"place": "march.sledge", "flat": "wartable", "own": 1},
         "kitchen": {"place": "way.kitchen", "flat": "wartable"},
         "office": {"place": "way.office", "flat": "ledger"},
         "town": {"place": "way.town", "flat": "town"},

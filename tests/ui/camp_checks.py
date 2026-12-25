@@ -23,7 +23,7 @@ results: list[bool] = []
 
 # the hour stands still at half past six in the evening, and the places draw only when they are told to
 CLOCK = """(() => { const D = Date, b = new D(2026, 11, 25, 18, 30).getTime() - D.now(); window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + b); } static now() { return D.now() + b; } }; })();"""
-READY = "window.Place && Camp.on && Place.key === Camp.here && (Place.plain || (Place._look.P && Place._look.P.made && !Place._look.P.busy))"
+READY = "window.Place && Camp.on && Place.key === Camp.here && (Place.plain ? !!document.querySelector('.cp-view .pl-view') : (Place._look.P && Place._look.P.made && !Place._look.P.busy))"
 PLAY = """async ([id, ground]) => { Game._state.storySnooze = true; if (!Scene.loaded()) { const r = await Bridge.call('story.load'); Scene.load(r.story, r.vars); }
 Scene.play({ id, ground, vars: {}, known: [], portraits: {}, player: {}, settings: Object.assign({}, Game._state.settings, { text_speed: 'instant' }) }); }"""
 
@@ -236,6 +236,14 @@ def main() -> int:
         check("without a graphics card the camp is there all the same", pg.evaluate("Place.plain && !!document.querySelector('.cp-view .pl-view')"))
         lit = pg.evaluate("(() => { const c = document.querySelector('.pl-view'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 40) s += d[i]; return s / (d.length / 40); })()")
         check("and it isn't dark", lit > 12, lit)
+        look = "(() => { const c = document.querySelector('.pl-view'); return [...c.getContext('2d').getImageData(0, 0, c.width, c.height).data.filter((v, i) => i % 44 === 0)]; })()"
+        pg.evaluate("Place.set({ kit: [], things: 0 })")
+        pg.wait_for_timeout(1500)
+        bare = pg.evaluate(look)
+        pg.evaluate("Place.set({ kit: ['boots', 'baskets'] })")
+        pg.wait_for_timeout(2000)
+        more = pg.evaluate(look)
+        check("what was bought stands there too", sum(abs(a - b) > 12 for a, b in zip(bare, more)) > 40, sum(abs(a - b) > 12 for a, b in zip(bare, more)))
         pg.keyboard.press("ArrowLeft")
         there(pg, row[row.index(home) - 1])
         check("one walks there too", True)

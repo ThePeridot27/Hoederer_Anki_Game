@@ -94,6 +94,36 @@ def test_the_linter_refuses_a_scene_with_nowhere_to_play():
     assert any("no backdrop 'mess'" in e for e in check("=== a ===\n# camp: march\n# bg: mess # hour: dawn # sky: snow\n=== b ===\n# bg: mess # hour: dawn # sky: snow\n"))
 
 
+def test_the_linter_says_what_would_otherwise_go_wrong_in_silence(monkeypatch):
+    """Whoever writes the next chapter doesn't know how the page reads it."""
+    every = {k for g in backdrops.places.GROUNDS.values() for k in g["row"]}
+    check = lambda text, pics=every: backdrops.check([("x.ink", text)], pics)  # noqa: E731
+    head = "# hour: dawn # sky: snow\n"
+    # a tag nobody reads
+    assert any("unknown tag '# hours'" in e for e in check("=== a ===\n# bg: mess # hours: dawn # sky: snow\n")[0])
+    assert any("unknown tag '# Sky'" in e for e in check("=== a ===\n# bg: mess # hour: dawn # Sky: snow\n")[0])
+    # the camp moves with an episode, not in the middle of one
+    assert not check("=== a ===\n# title: A\n\n# camp: march\nText.\n")[0]
+    assert any("belongs to the headings" in e for e in check("=== a ===\n# title: A\nText.\n# camp: march\n")[0])
+    # the camp itself, on a ground that has its own pictures, is never another ground's camp
+    assert not check("=== a ===\n# camp: march\n=== b ===\n# bg: camp " + head)[0]
+    assert any("another camp" in e for e in check("=== a ===\n# bg: camp " + head)[0])
+    assert not check("=== a ===\n# bg: snow " + head)[0]  # out in the woods one may be from anywhere
+    # a ground without pictures works, and says what it looks like until then
+    monkeypatch.setitem(backdrops.places.GROUNDS, "bridge", {"home": "bridge.camp", "row": ["bridge.camp"]})
+    errors, notes = check("=== a ===\n# camp: bridge\n=== b ===\n# bg: camp " + head)
+    assert not errors and any("'bridge' has no pictures yet" in n for n in notes)
+
+
+def test_the_page_was_packed_after_the_last_change():
+    assert backdrops.stale() == []
+
+
+def test_a_new_place_changes_only_data(monkeypatch):
+    monkeypatch.setitem(backdrops.places.STAGES["*"], "bridge", {"place": "way.bridge", "flat": "snow"})
+    assert backdrops.stale()  # forgotten: pack.py data
+
+
 @pytest.mark.parametrize("name", ["fire", "table"])
 def test_where_the_camp_opens(tmp_path, name):
     st = GameState(str(tmp_path))

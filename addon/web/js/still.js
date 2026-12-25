@@ -1,7 +1,8 @@
 /* The camp without a graphics card (D101): the same pictures and the same light as in place.js, added up on the processor.
  *
  * One picture, half the size, worked out again when the light has changed (once a minute, or when something happens), with
- * flames and a little snow drawn over it a few times a second. No moving eye, no smoke, no mist that drifts. place.js hands
+ * flames and a little snow drawn over it a few times a second. What was bought and what changes from day to day stands there
+ * too. No moving eye, no smoke, no mist that drifts. place.js hands
  * over here by itself when WebGL2 isn't there or gives up; whoever calls Place.show never has to know.
  */
 window.Still = function (T) { // T: what place.js lends
@@ -15,13 +16,26 @@ window.Still = function (T) { // T: what place.js lends
     for (var i = 0; i < d.length; i += 4) { var v = d[i] / 255, t = v * v * 1.4; d[i] = 255 * clamp(1.5 * Math.pow(t, .55), 0, 1); d[i + 1] = 255 * clamp(1.05 * Math.pow(t, .95), 0, 1); d[i + 2] = 255 * clamp(.62 * Math.pow(t, 1.8), 0, 1); d[i + 3] = 255 * clamp(t * 2.2, 0, 1); }
     x.putImageData(q, 0, 0); return { c: c, S: S, w: c.width / S.across, h: c.height / S.rows };
   }
-  function show(host, p, set) {
+  /** Other things standing there: laid into the picture's numbers, each at its place. pieces: [{p: where and how big, im: [its lights, its colours]}] */
+  function lay_in(p, pieces) {
+    var hi = p.art.sets.n.hi, order = p.art.lights.concat(["z", "a"]);
+    pieces.forEach(function (q) {
+      var a = q.p.at, x0 = Math.round(a[0] * W), y0 = Math.round(a[1] * H), w = Math.min(W, Math.round(a[2] * W)) - x0, h = Math.min(H, Math.round(a[3] * H)) - y0; if (w < 1 || h < 1) return;
+      var c = document.createElement("canvas"); c.width = w; c.height = h; var x = c.getContext("2d", { willReadFrequently: true }), read = function (im, sx, sy) { x.drawImage(im, sx, sy, q.p.w, q.p.h, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; };
+      order.forEach(function (k, i) {
+        var d = read(q.im[0], (i % 5) * q.p.w, Math.floor(i / 5) * q.p.h), to = k === "z" ? buf.far : k === "a" ? buf.solid : buf.lights[k];
+        for (var n = 0; n < w * h; n++) { var v = d[n * 4] / 255; to[(y0 + Math.floor(n / w)) * W + x0 + n % w] = k === "z" ? p.art.near * Math.pow(2, v * p.art.octaves) : k === "a" ? v : v * v * v * hi[k]; }
+      });
+      var d = read(q.im[1], 0, 0); for (var n = 0; n < w * h; n++) { var j = ((y0 + Math.floor(n / w)) * W + x0 + n % w) * 3; for (var e = 0; e < 3; e++) buf.col[j + e] = Math.pow(d[n * 4 + e] / 255, 2.2); }
+    });
+  }
+  function show(host, p, set, pieces) {
     pl = p; H = Math.round(W * p.art.size[1] / p.art.size[0]); var n = W * H, i, hi = p.art.sets[set].hi, im = p.set[set]; if (!base) { base = document.createElement("canvas"); top = document.createElement("canvas"); base.className = "pl-view"; top.className = "pl-view"; }
     base.width = W; base.height = H; host.insertBefore(top, host.firstChild); host.insertBefore(base, top); buf = { lights: {}, col: new Float32Array(n * 3), out: base.getContext("2d").createImageData(W, H) };
     p.art.lights.forEach(function (k) { buf.lights[k] = grey(im[k], hi[k]); }); var c = pixels(im.c), lut = new Float32Array(256); for (i = 0; i < 256; i++) lut[i] = Math.pow(i / 255, 2.2); for (i = 0; i < n; i++) { buf.col[i * 3] = lut[c[i * 4]]; buf.col[i * 3 + 1] = lut[c[i * 4 + 1]]; buf.col[i * 3 + 2] = lut[c[i * 4 + 2]]; }
     buf.solid = grey(im.a); buf.far = grey(im.z); for (i = 0; i < n; i++) buf.far[i] = p.art.near * Math.pow(2, buf.far[i] * p.art.octaves);
     if (!fires.fire) { var S = T.flames(); fires.fire = flame(S.im.fire, S.art.fire); fires.torch = flame(S.im.torch, S.art.torch); } if (!flakes.length) for (i = 0; i < 220; i++) flakes.push([Math.random(), Math.random(), Math.random()]);
-    draw(); start();
+    lay_in(p, pieces || []); draw(); start();
   }
   function draw() { // the sums of place.js, without what flickers
     if (!pl) return; var c = T.light(pl), n = W * H, L = buf.lights, keys = Object.keys(L).filter(function (k) { var q = c.by[k]; return q && q[0] + q[1] + q[2] > 1e-5; }), o = buf.out.data, r = new Float32Array(n), g = new Float32Array(n), b = new Float32Array(n), i, x, y;
@@ -30,7 +44,7 @@ window.Still = function (T) { // T: what place.js lends
     for (y = 0, i = 0; y < H; y++) {
       var up = Math.pow(clamp((hz - .30 * H - y) / hz * 1.5, 0, 1), .62), s0 = c.hor[0] + (c.zen[0] - c.hor[0]) * up, s1 = c.hor[1] + (c.zen[1] - c.hor[1]) * up, s2 = c.hor[2] + (c.zen[2] - c.hor[2]) * up;
       for (x = 0; x < W; x++, i++) {
-        var j = i * 3, a = buf.solid[i], R = buf.col[j] * r[i], G = buf.col[j + 1] * g[i], B = buf.col[j + 2] * b[i], d = buf.far[i]; if (d > c.room) { var f = 1 - Math.exp(-(d - 2.5) * c.fog); if (f > 0) { R += (c.fogC[0] - R) * f; G += (c.fogC[1] - G) * f; B += (c.fogC[2] - B) * f; } }
+        var j = i * 3, a = buf.solid[i], R = buf.col[j] * r[i], G = buf.col[j + 1] * g[i], B = buf.col[j + 2] * b[i], d = buf.far[i]; if (d > c.room) { R *= c.beyond; G *= c.beyond; B *= c.beyond; var f = 1 - Math.exp(-(d - 2.5) * c.fog); if (f > 0) { R += (c.fogC[0] - R) * f; G += (c.fogC[1] - G) * f; B += (c.fogC[2] - B) * f; } }
         if (a < .99) { R = s0 + (R - s0) * a; G = s1 + (G - s1) * a; B = s2 + (B - s2) * a; } var k = i * 4; o[k] = at(R); o[k + 1] = at(G); o[k + 2] = at(B); o[k + 3] = 255;
       }
     }

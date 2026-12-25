@@ -50,9 +50,9 @@ def payload(state: GameState, today: int, scenes: list[dict[str, Any]], done: bo
     seen, data = state.data["story"].get("seen", {}), state.data
     return {
         "ground": ground(scenes, seen),
-        "study": studied(data["days"].get(str(today), {}), done),
+        "study": studied((data.get("days") or {}).get(str(today)) or {}, done),
         "away": away(today, data.get("last_day_played")),
         "sign": stores.sign_of(state, today)["need"],
         "things": today + sum(1 for s in scenes if s["id"] in seen),  # what lies about: another day, another episode
-        "out": bool(data["stores"]["road"]),
+        "out": bool((data.get("stores") or {}).get("road")),
     }

@@ -371,12 +371,18 @@
     plain = plain || Still({ flames: function () { return { im: strips, art: ART.flames }; }, moved: function () { if (A.moved) A.moved(); }, window: function (pl, h) { frameOf = h ? h.clientWidth / Math.max(1, h.clientHeight) : 16 / 9; eye.x = eye.y = 0; return win = windowOf(pl); },
       now: function () { var a = scale(L.sky, 260), q = Math.max(a[0], a[1], a[2], 1); return { burn: burn, snow: W_.snow, wet: W_.wet, gust: W_.wind, flake: a.map(function (v) { return clamp(v / q * 190 + 40, 60, 240); }) }; },
       light: function (pl) {
-        var c = slowly(pl), F = pl.fire.coals ? 0 : burn.fire, inside = pl.art.indoors, fl = inside ? Math.max(L.flame, .52) : L.flame, ex = L.exposure * mix(1, pl.art.day || 1, L.day) * mix(1, .86, L.cover * L.day) * mix(1, 1.55, L.dark * (1 - smooth(0, .5, F))) * (1 - world.dim * .55), day = inside ? mix(1, pl.art.daylight || 1, L.day) : 1, g = Math.pow(F, 1.15) * fl * ex, by = {};
+        var c = slowly(pl), F = pl.fire.coals ? 0 : burn.fire, inside = pl.art.indoors, beyond = inside ? mix(.42, 1, L.day) : 1, fl = inside ? Math.max(L.flame, .52) : L.flame, ex = L.exposure * mix(1, pl.art.day || 1, L.day) * mix(1, .86, L.cover * L.day) * mix(1, 1.55, L.dark * (1 - smooth(0, .5, F))) * (1 - world.dim * .55), day = inside ? mix(1, pl.art.daylight || 1, L.day) : 1, g = Math.pow(F, 1.15) * fl * ex, by = {};
         Object.keys(c).forEach(function (k) { by[k] = scale(c[k], ex * (k === "wall" || k === "window" ? 1 : day)); }); by.fire1 = scale(RED, g * .34); by.fire2 = scale(RED, g * .46); by.fire3 = scale(RED, g * .46 * smooth(.15, .7, F)); by.tent = scale(TALLOW, 1.75 * burn.tent * fl * ex); by.post = scale(pl.embers ? EMBER : TALLOW, .9 * burn.post * fl * ex); by.torch = scale(RED, .72 * burn.torch * fl * ex); pl.fireNow = pl.fire.coals ? burn.post * .32 : Math.pow(F, 1.15); gust = W_.wind;
-        return { by: by, zen: scale(L.zenith, ex), hor: scale(L.horizon, ex), fog: .0022 + W_.mist * .056 + W_.snow * .006, fogC: scale(mix3(L.horizon, scale(L.sky, 1.35), .45), ex * mix(1, .92, W_.mist)), room: inside ? pl.art.wall || 7 : 2.5 };
+        return { by: by, beyond: beyond, zen: scale(L.zenith, ex * beyond), hor: scale(L.horizon, ex * beyond), fog: .0022 + W_.mist * .056 + W_.snow * .006, fogC: scale(mix3(L.horizon, scale(L.sky, 1.35), .45), ex * beyond * mix(1, .92, W_.mist)), room: inside ? pl.art.wall || 7 : 2.5 };
       } });
-    if (P && P.key === key && plain.canvas) { if (plain.canvas.parentNode !== host) { var n = plain.canvas.nextSibling; if (n) host.insertBefore(n, host.firstChild); host.insertBefore(plain.canvas, n); } plain._draw(); plain.start(); return Promise.resolve(true); }
-    return load(key).then(function (pl) { if (mine !== asked) return false; lens(pl); P = pl; plain.show(host, pl, depth_(pl) === 1 ? "d" : "n"); return true; }).catch(function (e) { broke = true; broken(e); return false; });
+    if (P && P.key === key && plain.canvas) { if (plain.canvas.parentNode !== host) { var n = plain.canvas.nextSibling; if (n) host.insertBefore(n, host.firstChild); host.insertBefore(plain.canvas, n); } if (wanted(P) !== P.laid) return dress(P, host).then(function () { return true; }); plain._draw(); plain.start(); return Promise.resolve(true); }
+    return load(key).then(function (pl) { if (mine !== asked) return false; lens(pl); P = pl; return dress(pl, host).then(function () { return true; }); }).catch(function (e) { broke = true; broken(e); return false; });
+  }
+  /** The same picture with what stands there today: whole or snowed in, and the pieces over it. */
+  function dress(pl, host) {
+    var d = depth_(pl) >= .8 && pl.art.sets.d ? "d" : "n", ps = d === "d" ? [] : patches(pl), dir = BASE + pl.key.replace(".", "/") + "/"; pl.laid = wanted(pl);
+    return Promise.all([pl.set[d] ? null : fetchSet(pl.key, d).then(function (s) { pl.set[d] = s; })].concat(ps.map(function (n) { return pl.patch[n] || Promise.all([image(dir + "p_" + n + "_l.webp"), image(dir + "p_" + n + "_c.webp")]).then(function (i) { pl.patch[n] = i; }); }))).then(function () {
+      if (P !== pl || !playing) return; relight(pl); plain.show(host, pl, d, ps.map(function (n) { return { p: pl.art.patches[n], im: pl.patch[n] }; })); });
   }
   var broke = false;
   /** The place one leaves stays as a picture until the next one is there, and then goes over into it. */
@@ -391,7 +397,7 @@
     if (s) all.push(image(dir + "s_" + Object.keys(s)[0] + ".webp").then(function (i) { if (gl && P === pl) pl.shadow = grey(i); }));
     return Promise.all(all).catch(broken);
   }
-  function set(w) { Object.keys(w).forEach(function (k) { world[k] = w[k]; }); if (P && gl) { relight(P); P.lit = 0; } else if (P && plain) { relight(P); plain.again(); } }
+  function set(w) { Object.keys(w).forEach(function (k) { world[k] = w[k]; }); if (P && gl) { relight(P); P.lit = 0; } else if (P && plain) { relight(P); var on_ = plain.canvas && plain.canvas.parentNode; if (on_ && playing && P.laid && wanted(P) !== P.laid) dress(P, on_).catch(broken); else plain.again(); } }
   function look(x, y) { touched = performance.now(); eye.tx = clamp(x, -1, 1); eye.ty = clamp(y, -1, 1); }
   function jump(at, z) { lean(at, z); eye.z = eye.tz; eye.cx = eye.tcx; eye.cy = eye.tcy; }
   function lean(at, z) { touched = performance.now(); if (!at) { eye.tz = 1; eye.tcx = eye.tcy = .5; } else { eye.tz = z || 2; eye.tcx = at[0]; eye.tcy = at[1]; } if (dead && plain && P) { eye.z = eye.tz; eye.cx = eye.tcx; eye.cy = eye.tcy; plain.lay(); } }
