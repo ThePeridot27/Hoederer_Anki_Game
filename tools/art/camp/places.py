@@ -60,7 +60,7 @@ PLACES = {
     },
     "toll.sick": {
         "name": "The infirmary",
-        "lamps": {"wall": .7, "tent": .40, "post": .8}, "daylight": 300, "wall": 5.2, "vigil": 1, "seams": [[0, .0, 1, .215], [.50, .86, 1, 1]],
+        "lamps": {"wall": .7, "tent": .40, "post": .8}, "daylight": 300, "wall": 5.2, "vigil": 1, "seams": [[.50, .86, 1, 1]],
         "lit": {"kit_lamp": {"at": [.58, 3.895, .981], "group": "tent", "kind": "candle", "size": .034}},
         "far": [[.405, .46, .42, 3], [.40, .465, .62, 1]],
         "spots": [
