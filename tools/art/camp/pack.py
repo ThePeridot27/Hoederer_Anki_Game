@@ -143,6 +143,11 @@ def mend(P, L):
             calm = cv2.morphologyEx(v, cv2.MORPH_OPEN, np.ones((13, 13), np.uint8))
             dots = small(v > 4 * calm + .02 * np.percentile(v, 99.5), most * 3) | hole
             L[g] = np.where(dots, calm, v)
+            y0 = int(v.shape[0] * .88)  # and along the foot of the walls: a crack is thin, a patch of daylight on the floor isn't
+            foot = L[g][y0:]
+            wide = cv2.morphologyEx(foot, cv2.MORPH_OPEN, np.ones((int(23 * W / 2240),) * 2, np.uint8))
+            crack = cv2.dilate((foot > 2.5 * wide + .02 * np.percentile(v, 99.5)).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+            foot[crack] = wide[crack]
             count += int(dots.sum())
     print("mended", int(hole.sum()), "points of sky,", count, "of daylight")
 
