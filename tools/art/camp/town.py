@@ -21,22 +21,29 @@ def lie(x, y):
 
 def gap():
     """Two ends of a town wall, two posts, a chain; a sheet under oilcloth on the right one."""
-    for a, b, sd in (((-13.5, 8.6), (-3.15, 8.05), 611), ((3.25, 8.05), (13.5, 8.8), 612)):
-        L = math.hypot(b[0] - a[0], b[1] - a[1])
-        broken = (lambda u, L=L: 3.0 - .9 * smooth(L - 1.6, L, u) - .25 * np.abs(np.sin(u * 2.3))) if a[0] < 0 else (lambda u: 3.0 - 1.0 * smooth(1.7, 0, u) - .22 * np.abs(np.sin(u * 1.9 + 1)))
-        wall(a, b, 3.0, -.05, step=.020, sd=sd, dust=.4, tones=H.GRANITE, course=(.20, .36), wide=(.34, .85), rough=.026, top=broken)
-        u = np.linspace(0, L, 420)  # its broken top, wide enough for snow to lie on
-        d = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
-        z = np.minimum(broken(u), 3.0) - .06 + .03 * fbm(u * 3, u * 0, 3, sd)
-        rows = [np.stack([a[0] + d[0] * u, a[1] + d[1] * u + o, z - .05 * (o in (0, .75))], -1) for o in (0, .12, .38, .63, .75)]
-        K.mesh("wall", np.concatenate(rows), K.grid_faces(420, 5), K.painted("stone"), np.tile(np.array(K.hexc("#5b5650")), (420 * 5, 1)))
-        wall((b[0], b[1] + .75), (a[0], a[1] + .75), 3.0, -.05, step=.04, sd=sd + 5, dust=.3, tones=H.GRANITE, top=lambda u: 2.8 - .3 * np.abs(np.sin(u * 2)))
-    for x, s in ((-3.15, 1), (3.25, -1)): wall((x, 8.05) if s > 0 else (x, 8.85), (x, 8.85) if s > 0 else (x, 8.05), 2.05, -.05, step=.022, sd=620 + s, dust=.35, tones=H.GRANITE)
+    G = H.GRANITE
+    for x0, x1, sd in ((-13.5, -3.62, 611), (3.72, 13.5, 612)):
+        wall((x0, 8.10), (x1, 8.10), 2.30, -.05, step=.020, sd=sd, dust=.4, tones=G, course=(.20, .36), wide=(.34, .85), rough=.026)
+        wall((x1, 8.80), (x0, 8.80), 2.30, -.05, step=.05, sd=sd + 5, dust=.3, tones=G)
+        x, k = x0, 0  # coping stones, each laid by somebody else: a little higher, a little forward, one gone
+        while x < x1 - .05:
+            w = min(K.R.uniform(.72, 1.12), x1 - x)
+            up, out = K.R.uniform(-.02, .02), K.R.uniform(-.03, .03)
+            if (sd, k) not in ((611, 8), (612, 3)): block(x + .006, x + w - .006, 7.99 + out, 8.91, 2.235 + up, 2.43 + up, sd=sd + 30 + k, step=.022, tones=G, course=(.30, .40), wide=(1.5, 2.0), rough=.016, dust=.2)
+            x, k = x + w, k + 1
+    for x0, x1, h, sd in ((-3.70, -2.86, 2.86, 620), (2.92, 3.78, 2.78, 621)):  # the piers the gate hung on
+        block(x0, x1, 7.94, 8.92, -.1, h, sd=sd, step=.018, tones=G, course=(.24, .38), wide=(.34, .62), rough=.024, dust=.35)
+        block(x0 - .09, x1 + .09, 7.85, 9.01, h - .02, h + .17, sd=sd + 3, step=.02, tones=G, course=(.3, .4), wide=(1.5, 2.0), rough=.014, dust=.2)
+        s_ = 1 if x0 < 0 else -1
+        ex = x1 if s_ > 0 else x0
+        for zz in (.55, 2.05):  # their hinges are still in the stone
+            beam((ex, 8.02, zz), (ex + s_ * .10, 8.02, zz), .05, .07, iron())
+            lathe([(.030, 0), (.030, .13), (.018, .13), (.018, 0)], iron(), (ex + s_ * .12, 8.02, zz - .065), n=16)
     oak = wood("oldpost", "#17100b", "#332419", "#5c4733", along=2)
-    for x in (-2.55, 2.62): beam((x, 7.85, -.2), (x + .02, 7.85, 1.62), .24, .24, oak, rough=.012)
+    for x in (-2.55, 2.62): beam((x, 7.72, -.2), (x + .02, 7.72, 1.62), .22, .22, oak, rough=.012)
     I = iron("chain", "#3a3632", "#5a3a26", .55)
     n = 46  # links, hanging in their curve
-    pts = [(-2.43 + 4.93 * t, 7.82, 1.24 - .44 * (1 - (2 * t - 1) ** 2)) for t in np.linspace(0, 1, n)]
+    pts = [(-2.43 + 4.93 * t, 7.70, 1.24 - .44 * (1 - (2 * t - 1) ** 2)) for t in np.linspace(0, 1, n)]
     for i in range(n - 1):
         a, b = np.array(pts[i]), np.array(pts[i + 1])
         d = (b - a) / np.linalg.norm(b - a)
@@ -45,9 +52,9 @@ def gap():
         h, r = .072, .030
         loop = [c + d * (h * math.cos(t)) + side * (r * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 15)]
         tube([tuple(v) for v in loop], .0085, I, 6)
-    for x in (-2.55, 2.62): lathe([(.05, 0), (.062, .01), (.062, .02), (.05, .03), (.04, .02), (.04, .01)], I, (x, 7.72, 1.24), n=20, tilt=(90, 0, 0))
+    for x in (-2.55, 2.62): lathe([(.05, 0), (.062, .01), (.062, .02), (.05, .03), (.04, .02), (.04, .01)], I, (x, 7.60, 1.24), n=20, tilt=(90, 0, 0))
     # the sheet
-    x, y, z = 2.62, 7.715, 1.20
+    x, y, z = 2.62, 7.595, 1.20
     U, V = np.meshgrid(np.linspace(-1, 1, 90), np.linspace(-1, 1, 130))
     ink = .8 * (np.sin(V * 52) > .35) * (np.abs(U) < .74) * (np.abs(V) < .80) * (fbm(U * 26, V * 9, 2, 8) > -.12)
     ink = np.maximum(ink, .9 * (np.abs(V - .86) < .045) * (np.abs(U) < .52))
@@ -136,9 +143,9 @@ def build(deep=False, variant=""):
     K.THE_GROUND = g
     gap()
     street()
-    big = [o for o in K.SCENE.objects if o.name.split(".")[0] in ("wall", "roof")]
+    big = [o for o in K.SCENE.objects if o.name.split(".")[0] in ("wall", "roof", "slab")]
     K.settle(big, -13.5, 13.5, 7.2, 42.0, .038, .30, .24, ground=None, steep=1.5, sd=3, thin=.75, floor=.3)
-    small = [o for o in K.SCENE.objects if o.type == "MESH" and o not in big and o.name.split(".")[0] not in ("ground", "wall", "roof", "snowcap", "pane", "sheet", "ice", "stack")]
+    small = [o for o in K.SCENE.objects if o.type == "MESH" and o not in big and o.name.split(".")[0] not in ("ground", "wall", "roof", "slab", "snowcap", "pane", "sheet", "ice", "stack")]
     K.settle(small, -5.6, 5.6, 7.3, 15.5, .0125, .05, .05, ground=g.field, sd=5)
     # behind: the works, more roofs, the mountain
     keep = row.fall
