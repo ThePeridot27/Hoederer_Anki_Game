@@ -1163,9 +1163,37 @@ def cap(x0, x1, y0, y1, z, h=.16, sd=1, over=.008, lean=.0, step=.012, group="sn
     return mesh("snowcap", np.stack([X, Y, Z], -1).reshape(-1, 3), grid_faces(n, m), snowy("snow"), np.tile(SNOW, (n * m, 1)), group=group)
 
 
+def bird(done=True):
+    """Whittled on long watches."""
+    w = plain("whittled", "#94714a", .7, vary=.35, scale=26, bump=.7, dist=.004)
+    lump((0, 0, .062), (.076, .044, .046), w, .05 if done else .10, sub=4, rot=(0, -18, 0), freq=2.2)
+    lump((.066, 0, .112), (.032, .029, .030), w, .05 if done else .12, sub=4)
+    if done: lathe([(.013, 0), (.009, .016), (0, .036)], w, (.092, 0, .112), n=7, tilt=(0, 92, 0), soft=False)
+    plank((-.045, 0, .052), (-.165, 0, .030), .050, .010 if done else .024, mat=w)
+    if done:
+        for s_ in (-1, 1): lump((-.012, s_ * .036, .070), (.056, .012, .026), w, .06, sub=3, rot=(0, -10, s_ * 5))
+    lump((0, 0, .012), (.060, .044, .020), w, .05, sub=3)
+
+
+def crop_of(cam, size, x0, x1, y0, y1, z0, z1, pad=.012):
+    """Which part of the page a box in the scene fills: so that a piece in CROPS never cuts off what it is there to show."""
+    f = size[0] / 2 / math.tan(math.radians(cam["fov"] / 2))
+    a = math.radians(cam["yaw"])
+    us, vs = [], []
+    for x in (x0, x1):
+        for y in (y0, y1):
+            for z in (z0, z1):
+                X, Y = x - cam["at"][0], y - cam["at"][1]
+                X, Y = X * math.cos(a) - Y * math.sin(a), X * math.sin(a) + Y * math.cos(a)
+                us.append(.5 + f * X / Y / size[0])
+                vs.append(1 - cam["horizon"] - f * (z - cam["at"][2]) / Y / size[1])
+    r = (min(us) - pad, min(vs) - pad * size[0] / size[1] * .6, max(us) + pad, max(vs) + pad * size[0] / size[1] * .6)
+    return tuple(round(min(1.0, max(0.0, v)), 4) for v in r)
+
+
 # ------------------------------------------------------------------ things that lie about a camp
-def log(p, q, r=.14, sd=None, bark="#4a3a2d", group=None, cut=True, sawn="#a98a5c"):
-    """A length of trunk: furrowed bark, sawn ends with their rings."""
+def log(p, q, r=.14, sd=None, bark="#4a3a2d", group=None, cut=True, sawn="#a98a5c", root=None):
+    """A length of trunk: furrowed bark, sawn ends with their rings. root: it still stands; so far above p the ground begins, and there it spreads."""
     sd = R.randrange(9999) if sd is None else sd
     p, q = Vector(p), Vector(q)
     L = (q - p).length
@@ -1181,6 +1209,10 @@ def log(p, q, r=.14, sd=None, bark="#4a3a2d", group=None, cut=True, sawn="#a98a5
         ka, kt = R.uniform(.4, 5.9), R.uniform(0, L)
         knot += np.exp(-(((A - ka) * r / .035) ** 2 + ((T - kt) / .04) ** 2))
     rr = r * (1 + .05 * fbm(np.cos(A) * .9 + sd, np.sin(A) * .9 + T * .8, 3, sd + 1)) * (1 + .055 * (fur - .6) + .05 * (who - .5) * fur + .012 * fbm(A * 4, T * 22, 3, sd + 2) + .10 * knot)
+    if root is not None:  # roots: a few strong ones, with hollows between
+        h = np.maximum(T - root, 0) / r
+        toes = .5 + .5 * np.cos(A * 5 + 1.3 * np.sin(A * 2 + sd) + sd)
+        rr = rr * (1 + np.exp(-h / .75) * (.30 + .62 * toes ** 1.6) + .16 * np.exp(-h / 2.6))
     V = np.stack([rr * np.cos(A), rr * np.sin(A), T], -1).reshape(-1, 3)
     i = np.arange((k - 1) * n)
     a, c = np.divmod(i, n)
@@ -1189,6 +1221,10 @@ def log(p, q, r=.14, sd=None, bark="#4a3a2d", group=None, cut=True, sawn="#a98a5
     col = b * (.28 + .95 * fur.reshape(-1, 1) * tone.reshape(-1, 1)) * (1 + .35 * fbm(A * 2, T * 3, 4, sd + 4).reshape(-1, 1))
     moss = smooth(.15, .5, fbm(A * 1.5, T * 2.5, 4, sd + 6)).reshape(-1, 1) * .4
     col = col * (1 - moss) + np.array(hexc('#5d6350')) * moss
+    if root is not None:  # snow the wind has thrown against it
+        wind = .5 + .5 * np.cos(A - 3.9)
+        lie = smooth(.35, .75, wind * .75 + .45 * fbm(A * 1.6, T * 1.4, 4, sd + 9) + .75 * np.exp(-np.maximum(T - root, 0) / .22) - .10 * np.clip(T - root, 0, 9) ** .5) * (.45 + .55 * fur) * np.exp(-np.maximum(T - root - .4, 0) / 1.6)
+        col = col * (1 - lie.reshape(-1, 1)) + SNOW * lie.reshape(-1, 1)
     o = mesh("log", V, F, painted("bark2", grain=70, bump=.7, dist=.01), np.clip(col, 0, 1), group=group)
     M = Matrix.Translation(p) @ frame_of(q - p).to_4x4()
     o.matrix_world = M
@@ -1208,6 +1244,16 @@ def log(p, q, r=.14, sd=None, bark="#4a3a2d", group=None, cut=True, sawn="#a98a5
             e.matrix_world = M
             out.append(e)
     return out
+
+
+def heaped(x, y, r, floor, h=.17, wide=.42, sd=1, wind=2.4):
+    """Snow heaped round the foot of what stands in it. floor: the height of the ground there, for any x and y."""
+    n, m = 90, 26
+    A, S = np.meshgrid(np.linspace(0, 2 * np.pi, n), np.linspace(0, 1, m))
+    out = r * .55 + (wide * (1.1 + .35 * np.cos(A - wind) + .18 * fbm(np.cos(A) * 1.4 + sd, np.sin(A) * 1.4, 3, sd))) * S
+    X, Y = x + out * np.cos(A), y + out * np.sin(A)
+    up = h * (.72 + .45 * np.cos(A - wind) + .25 * fbm(np.cos(A) * 2 + sd, np.sin(A) * 2 + S * 2, 3, sd + 1)) * (1 - smooth(0, 1, S)) - .03 * S ** 3
+    return mesh("heaped", np.stack([X, Y, floor(X, Y) + up], -1).reshape(-1, 3), grid_faces(n, m), snowy("snow"), np.tile(SNOW, (n * m, 1)))
 
 
 def split_log(p, q, r=.09, sd=None, group=None):

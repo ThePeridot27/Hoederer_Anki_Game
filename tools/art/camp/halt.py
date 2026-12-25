@@ -79,7 +79,8 @@ def woods(variant="", side=1, sd=14, near=((5.30, 8.45, .19, .012), (-6.95, 6.2,
         plant(kinds[int(rg.integers(5))], (x, y, float(rise(np.array(x), np.array(y))) - .1), rg.uniform(0, 6.28), rg.uniform(.75, 1.2))
         n += 1
     for x, y, r_, lean in near:
-        log((x, y, -.3), (x + lean * 9, y, 9.5), r_, bark="#3a2f26", cut=False)
+        log((x, y, -.3), (x + lean * 9, y, 9.5), r_, bark="#3a2f26", cut=False, root=.3 + float(K.THE_GROUND.field(np.array([[x]]), np.array([[y]]))[0, 0]) if K.THE_GROUND else None)
+        if K.THE_GROUND: K.heaped(x, y, r_, K.THE_GROUND.field, sd=int(abs(x) * 10))
         for i in range(15):
             a, z = K.R.uniform(0, 6.283), 1.5 + i * .32 + K.R.uniform(-.1, .1)
             L = K.R.uniform(.18, .75)

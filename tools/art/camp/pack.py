@@ -39,7 +39,7 @@ def steer(cat):
     """What the page has to know that isn't in a picture: names, spots, sounds, which place is next to which, which backdrop is where."""
     for key, e in cat.get("places", {}).items():
         p = PLACES.get(key, {})
-        for k in ("name", "chimneys", "pot", "spots", "sounds", "lamps", "daylight", "day", "wall", "vigil", "stove"):
+        for k in ("name", "chimneys", "pot", "spots", "sounds", "lamps", "daylight", "day", "wall", "vigil", "stove", "out"):
             e.pop(k, None)
             if p.get(k):
                 e[k] = p[k]

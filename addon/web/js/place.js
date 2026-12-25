@@ -219,7 +219,7 @@
     if (P && P.art.indoors) { dusk = Math.max(dusk, .75); gone *= .68; } var b = P && P.art.lamps || {}, vigil = P && P.art.vigil; // in a room some light burns by day; by the sick somebody sits up
     var o = { fire: mix(mix(.16, 1, Math.pow(clamp(s, 0, 1), .75)), .05, gone), tent: dusk * (1 - gone) * (1 - (vigil ? .35 : awake ? .5 : .92) * clamp(late, 0, 1)), post: dusk * mix(.75, 1, gone) * (s > .3 || gone > .5 ? 1 : .0), wall: dusk * (1 - gone) * (s > .6 ? 1 : .35), torch: dusk * mix(1, .0, gone), window: dusk * mix(1, .12, gone) * (1 - .6 * clamp(late, 0, 1)), dusk: smooth(5, -4, L.sun.alt), d: d, late: late };
     if (P && P.embers) o.post = mix(o.post, mix(.55, 1, s) * (1 - .9 * gone), P.art.indoors || dusk > .2 ? 1 : .7); // a brazier glows as long as somebody feeds it
-    if (world.out && P && (P.art.patches || {}).out1) o.post = 0; // they took their lantern along
+    if (world.out && P && P.art.out) o[P.art.out] = 0; // they took their lantern along
     Object.keys(b).forEach(function (k) { if (o[k] != null) o[k] *= b[k]; }); return o;
   }
   function hour() { var d = moment(); return d.getHours() + d.getMinutes() / 60; }

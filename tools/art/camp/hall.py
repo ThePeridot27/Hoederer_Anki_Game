@@ -12,6 +12,7 @@ FIRE = (3.78, 7.55, .16)
 FLAME = .82  # how big the fire is beside the one in the yard
 CAM = {"at": (-.35, .0, 1.60), "yaw": 4.0, "fov": 80.0, "horizon": .515}
 SIZE = (2240, 1052)
+CROPS = {"day": K.crop_of(CAM, SIZE, -1.52, -1.04, 3.48, 3.96, .0, .86), "kit_pot": K.crop_of(CAM, SIZE, -2.64, -2.26, 4.72, 5.04, .745, 1.02)}
 FACING = 250.0
 INDOORS = True
 ORDER = ["sky", "glowW", "sunW", "moon", "fire1", "fire2", "fire3", "tent", "post", "wall"]
@@ -216,12 +217,49 @@ def banner(x, y, top, w, h):
     for q in (-1, 1): rope((x + q * w * .42, y - .05, top + .03), (x + q * .10, y, top + .34), .004, 0)
 
 
+def today(variant):
+    """On the stool that is always the same man's, another day."""
+    x, y, t = -1.28, 3.72, .462
+    if variant == "day1":  # his gloves, and a roll of bandage
+        g = plain("glove", "#3a2415", .6, vary=.5, scale=12, bump=.4, dist=.003)
+        for u, a in ((-.05, 14), (.06, -22)):
+            with K.made() as it:
+                K.lump((0, 0, .020), (.045, .062, .017), g, .06, sub=4)
+                for k in range(4): tube([(-.030 + k * .020, .050, .020), (-.034 + k * .023, .110 - .010 * abs(k - 1.4), .014)], .0095, g, 8, taper=.8)
+                tube([(.040, .0, .020), (.074, .040, .016)], .0105, g, 8, taper=.8)
+                K.lathe([(.034, 0), (.038, .05), (.044, .085), (.040, .085)], g, (0, -.050, .020), n=20, tilt=(90, 0, 0), sq=.45)
+            K.turn(it, (x + u, y - .01, t + (.018 if u > 0 else 0)), (0, 0, a))
+    elif variant == "day2":  # a bowl scraped clean, the spoon in it
+        K.bowl((x, y, t), .092, fill="#1c130d")
+        tube([(x + .03, y - .02, t + .035), (x + .10, y - .07, t + .085), (x + .165, y - .115, t + .115)], .0055, plain("spoon", "#7c5a36", .7, vary=.4, scale=30), 8)
+    elif variant == "day3":  # something half carved, the knife in the wood, shavings on the floor
+        with K.made() as it: K.bird(False)
+        K.turn(it, (x - .03, y + .02, t), (0, 0, 28))
+        tube([(x + .02, y - .10, t + .012), (x + .11, y - .075, t + .012)], .0095, K.wood("haft", "#4a3018", "#85602f", "#b48c50", along=2), 8)
+        K.mesh("blade", [(x - .075, y - .128, t + .010), (x + .02, y - .108, t + .010), (x + .02, y - .092, t + .013), (x - .055, y - .110, t + .012)], [(0, 1, 2, 3)], plain("steel", "#8b8d90", .3, 1.0, vary=.2, scale=30, bump=.1, dist=.002), soft=False)
+        w = plain("whittled", "#94714a", .7, vary=.35, scale=26, bump=.7, dist=.004)
+        K.seed(6)
+        for _ in range(34):
+            a, d = K.R.uniform(0, 6.28), K.R.uniform(.08, .34)
+            px, py = x + d * math.cos(a), y - .05 + d * math.sin(a) * .8
+            r_ = K.R.uniform(.010, .020)
+            tube([(px + r_ * math.cos(q), py + .004 * q, .022 + r_ + r_ * math.sin(q)) for q in np.linspace(0, 4.6, 9)], .0022, w, 4)
+
+
+def bought(what):
+    if what == "pot":  # at his place at the long table, a lid on it: for whoever was away for a day
+        from yard import warm_pot
+        warm_pot((-2.45, 4.88, .745))
+
+
 def build(deep=False, variant=""):
     K.seed(41)
     walls()
     hearth()
     wartable()
     tables()
+    if variant.startswith("day"): today(variant)
+    if variant.startswith("kit_"): bought(variant[4:])
 
 
 assert tube_ring and rope

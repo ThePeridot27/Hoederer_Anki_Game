@@ -69,6 +69,10 @@ def skull(at):
 # what comes from Dagmar's stall and belongs to the shelf: each at its own spot, so that they never lie on one another
 CROPS = {"kit_ribbon": (.604, .690, .641, .805), "kit_bell": (.686, .655, .718, .738), "kit_glass": (.571, .630, .601, .716), "kit_wax": (.654, .698, .685, .738), "kit_kettle": (.729, .640, .782, .752),
          "kit_herbs": (.452, .210, .502, .400), "kit_board": (.459, .415, .519, .610), "kit_almanac": (.748, .400, .798, .580), "kit_index": (.592, .790, .690, .968), "kit_satchel": (.168, .455, .240, .700)}
+CROPS["kit_pins"] = K.crop_of(CAM, SIZE, .70, 1.22, Y1 - .04, Y1, .92, 1.13)
+CROPS["kit_slips"] = K.crop_of(CAM, SIZE, 1.36, 1.56, 3.70, 3.86, .766, .90)
+CROPS["kit_lamp"] = K.crop_of(CAM, SIZE, .48, .68, 3.80, 3.98, .80, 1.04)
+CROPS["day"] = K.crop_of(CAM, SIZE, -.60, -.20, Y1 - .02, Y1 + .06, 1.02, 1.40)
 
 
 def bought(what, desk_=(1.18, 3.98, .766)):
@@ -99,6 +103,65 @@ def bought(what, desk_=(1.18, 3.98, .766)):
     elif what == "almanac": almanac((2.17, Y1 - .025, 1.47))
     elif what == "index": drawers((x + .02, y - .12, 0))
     elif what == "satchel": satchel((-1.98, Y1 - .06, 1.60))
+    elif what == "pins": notes((x - .23, Y1 - .012, 1.03))
+    elif what == "slips": slips((x + .27, y - .20, t))
+    elif what == "lamp": oil(x - .60, y - .085, t + .073, s=.86)  # on the two books nobody has asked for
+
+
+def notes(at, wall=True):
+    """Somebody's own words, pinned up where the eyes go: slips of paper, each with its pin."""
+    x, y, z = at
+    P = plain("pin", "#b9b4a6", .25, 1.0, vary=.1, bump=0)
+    for i, (u, v, w, h, a) in enumerate(((-.19, .01, .080, .105, 4), (-.09, -.025, .095, .070, -6), (.01, .02, .070, .095, 2), (.10, -.01, .090, .075, 7), (.19, .015, .075, .100, -3))):
+        p = R.paper((0, 0, 0), w, h, 0, 40 + i, .004, lambda U, V, i=i: .75 * (np.sin(V * (17 + 3 * i) + i) > .40) * (np.abs(U) < .72 + .10 * np.sin(V * 7 + i)) * (np.abs(V) < .78), ("#c2b48e", "#b8a77e", "#cabd9a")[i % 3], 60)
+        K.turn(p, (x + u, y - .006, z + v), (90, 0, a if wall else 0))
+        lump((x + u, y - .016, z + v + h * .40), (.0055, .0055, .0055), P, .02, sub=2)
+
+
+def slips(at):
+    """The rest is for having to answer her."""
+    x, y, z = at
+    T = iron("tin", "#77756f", "#6b5138", .35)
+    with K.made() as it:
+        lathe([(0, .002), (.048, .002), (.050, .006), (.050, .060), (.052, .062), (.052, .066), (.048, .066), (.046, .010), (0, .008)], T, n=44)
+        for i in range(12):  # strips of paper, standing in it like spills by a stove
+            a, r_ = i * 2.4, .012 + .026 * ((i * 5) % 7) / 6
+            u, v, h_ = r_ * math.cos(a), r_ * math.sin(a), .096 + .030 * ((i * 3) % 5) / 4
+            t_, w = a + .6 * math.sin(i), .0105
+            du, dv = w * math.cos(t_), w * math.sin(t_)
+            K.mesh("slip", [(u - du, v - dv, .01), (u + du, v + dv, .01), (u * 1.5 + du, v * 1.5 + dv, h_), (u * 1.5 - du, v * 1.5 - dv, h_)], [(0, 1, 2, 3)], plain("slip" + str(i % 3), ("#c2b48e", "#a99870", "#d0c4a2")[i % 3], .9, vary=.15), soft=False)
+        lathe([(0, 0), (.053, 0), (.053, .012), (.050, .012), (.050, .003), (0, .003)], T, (.092, -.022, .002), n=44)  # its lid beside it
+    K.turn(it, (x, y, z), (0, 0, 14))
+
+
+def today(variant):
+    """On the sill, another day: whoever lies there has something to look at."""
+    x, y, z = -.40, Y1 + .02, 1.035
+    if variant == "day1":  # a twig of spruce in a bottle
+        R.bottle((x, y, z), .030, .13, "#1f3a34", False)
+        K.seed(9)
+        for a, h_, d in ((20, .30, 0), (-24, .26, 1), (4, .34, 2)):
+            tip = (x + math.sin(math.radians(a)) * h_ * .6, y - .01 * d, z + .11 + h_ * .62)
+            tube([(x, y, z + .08), ((x + tip[0]) / 2, y, z + .16 + h_ * .3), tip], .0035, plain("twig_", "#2d2119", .9), 6, taper=.4)
+            for k in range(34):
+                q = .22 + .78 * k / 34
+                px, pz = x + (tip[0] - x) * q, z + .10 + (tip[2] - z - .10) * q
+                for s_ in (-1, 1): tube([(px, y, pz), (px + s_ * .030 * (1.15 - q * .6), y + K.R.uniform(-.012, .012), pz + .020)], .0014, plain("needle_", "#22331f", .7, vary=.4), 4)
+    elif variant == "day2":  # a horse out of firewood, for somebody's child
+        w = plain("whittled", "#94714a", .7, vary=.35, scale=26, bump=.7, dist=.004)
+        with K.made() as it:
+            lump((0, 0, .085), (.062, .024, .028), w, .05, sub=4)
+            tube([(.045, 0, .095), (.070, 0, .130), (.082, 0, .150)], .017, w, 10, taper=.75)
+            lump((.100, 0, .152), (.030, .012, .014), w, .05, sub=3, rot=(0, 24, 0))
+            for s_ in (-1, 1):
+                for u in (-.042, .042): tube([(u, s_ * .013, .080), (u + .004, s_ * .015, .0)], .0085, w, 8, taper=.75)
+                tube([(.078, s_ * .006, .160), (.074, s_ * .008, .178)], .0035, w, 5)
+            tube([(-.058, 0, .095), (-.078, 0, .070), (-.080, 0, .040)], .005, w, 6)
+        K.turn(it, (x, y - .01, z), (0, 0, 12))
+    elif variant == "day3":  # three apples, wrinkled, the last ones
+        for u, r_, c in ((-.075, .036, "#7a2f1c"), (.005, .038, "#8a5a22"), (.080, .033, "#6f2a1e")):
+            lump((x + u, y, z + r_ * .9), (r_, r_, r_ * .92), plain("apple" + c, c, .45, vary=.35, scale=16, bump=.25), .06, sub=4)
+            tube([(x + u, y, z + r_ * 1.7), (x + u + .006, y, z + r_ * 1.7 + .016)], .0016, plain("twig_", "#2d2119", .9), 5)
 
 
 def ribbon(at, edge):
@@ -228,6 +291,7 @@ def build(deep=False, variant=""):
     desk()
     bed()
     if variant.startswith("kit_"): bought(variant[4:])
+    if variant.startswith("day"): today(variant)
     from yard import beyond
     beyond()
     for o in K.GROUPS.get("far", []):  # let down, so that the window has some sky

@@ -36,11 +36,17 @@ def land(X, Y):
     return Z + (.26 * fbm(X * .17, Y * .17, 4, 95) + 1.2 * fbm(X * .04, Y * .04, 3, 96) * smooth(12, 40, np.hypot(X, Y)))
 
 
-def ground():
+def ground(deep=False):
     g = K.Ground(-7.5, 9.5, 2.6, 16.0, step=.0125, sd=67, swell=.09)
     g.Z += land(g.X, g.Y).astype(np.float32)
     b = np.abs(g.X - brook(g.Y))
     g.Z -= (.20 * smooth(1.15, .35, b)).astype(np.float32)  # the stream lies under it
+    if deep:  # nobody came for days: the trail is a hollow, the hole a dimple with a skin of ice
+        ys = np.linspace(2.6, 16, 18)
+        g.path([(float(way(y)), float(y)) for y in ys], .75, .05, 0)
+        k = smooth(.95, .30, np.hypot(g.X - HOLE[0], (g.Y - HOLE[1]) / .84) + .10 * fbm(g.X * 1.6, g.Y * 1.6, 3, 69))
+        g.Z += (.16 + .05 * fbm(g.X * .7, g.Y * .7, 3, 73) - .17 * k).astype(np.float32)
+        return g
     ys = np.linspace(2.6, 16, 18)
     g.path([(float(way(y)), float(y)) for y in ys], .52, .10, .42)
     g.rut([(float(way(y)) + .04, float(y)) for y in ys], deep=.055)
@@ -49,32 +55,58 @@ def ground():
     g.path([(float(way(4.4)), 4.4), (1.1, 5.0), (hx - .75, hy - .35)], .34, .07, .3)
     g.milling(hx - .75, hy - .35, .55, 18, .04)
     g.walk([(-.9, 5.2), (-2.2, 6.1), (-3.0, 7.2)], deep=.13)  # somebody went to the edge, and stood
-    k = smooth(.66, .54, np.hypot(g.X - hx, (g.Y - hy) / .86))
-    g.Z -= (.42 * k).astype(np.float32)
+    k = smooth(1.02, .52, np.hypot(g.X - hx, (g.Y - hy) / .84) + .10 * fbm(g.X * 1.6, g.Y * 1.6, 3, 69))  # banks of snow, round and soft
+    g.Z += (.05 * smooth(1.5, 1.0, np.hypot(g.X - hx, (g.Y - hy) / .84)) * (1 - k)).astype(np.float32)
+    g.Z -= (.46 * k).astype(np.float32)
     return g
 
 
-def stream():
-    """Black water, an arm's length of it, and the ice round it."""
+def stream(deep=False):
+    """Under the snow the stream goes on. Somebody has opened it again this morning: grey ice, a chopped hole, black water."""
     hx, hy = HOLE
-    zz = float(land(np.array(hx), np.array(hy))) - .16
-    n, m = 96, 20
+    zz = float(land(np.array(hx), np.array(hy))) - .262
+    F = K.THE_GROUND.field
+    up = lambda x, y, d=0.0: float(F(np.array([[x]]), np.array([[y]]))[0, 0]) + d  # noqa: E731
+    n, m = 260, 90
     A, S = np.meshgrid(np.linspace(0, 2 * np.pi, n), np.linspace(0, 1, m))
-    edge = .42 * (1 + .16 * np.sin(A * 3 + 1) + .09 * np.sin(A * 7) + .05 * np.sin(A * 13 + 2))
-    r = edge + S * .36
-    Z = np.where(S < .02, zz - .12, zz + .016 * np.sin(A * 5) * (1 - S) + .015 * S)
-    ice = np.array(K.hexc("#6f8790")) * (.50 + .55 * S[..., None]) * (1 + .35 * fbm(np.cos(A) * 3 * r, np.sin(A) * 3 * r, 4, 66)[..., None])
-    snow = smooth(.35, .92, S)[..., None]
-    mesh("ice", np.stack([hx + r * np.cos(A), hy + r * np.sin(A) * .86, Z], -1).reshape(-1, 3), K.grid_faces(n, m), K.painted("ice", .16, grain=40, bump=.08), np.clip(ice * (1 - snow) + K.SNOW * snow, 0, 1).reshape(-1, 3))
-    k = 60
-    mesh("water", [(hx + .64 * math.cos(a), hy + .55 * math.sin(a), zz - .085) for a in np.linspace(0, 6.283, k, endpoint=False)] + [(hx, hy, zz - .085)], [(i, (i + 1) % k, k) for i in range(k)], plain("blackwater", "#020304", .03, vary=0, bump=0))
-    plank((hx - 1.10, hy - .70, zz + .13), (hx - .20, hy - .52, zz + .07), .26, .035, mat=wood("board", "#22170e", "#493320", "#775839", along=2))
-    yard.bucket((hx - .92, hy - .20, zz + .10), .95)
-    log((hx + .66, hy + .06, zz - .05), (hx + 1.02, hy + .60, zz + 1.45), .020, cut=False)
-    for i in range(10):  # what was chopped out this morning
-        a, s = K.R.uniform(-.6, 2.8), K.R.uniform(.05, .11)
-        lump((hx + .74 * math.cos(a), hy + .64 * math.sin(a), zz + .05), (s, s * .8, s * .45), plain("chip", "#7f979f", .15, vary=.4, scale=9, bump=.2), .22, sub=3, freq=2.2)
-    # a lantern on a staff, so that whoever fetches water in the dark finds it again
+    if deep:
+        yard.bucket((hx - .95, hy - .06, up(hx - .95, hy - .06, -.15)), .95)
+        staff(hx, hy)
+        return
+    k = 15  # blows of the axe, round the rim
+    rg = np.random.default_rng(5)
+    turn_ = np.concatenate([np.sort((np.arange(k) + rg.uniform(-.3, .3, k)) / k * 2 * np.pi)])
+    far = rg.uniform(.25, .40, k)
+    edge = np.interp(A[0], np.concatenate([turn_ - 2 * np.pi, turn_, turn_ + 2 * np.pi]), np.tile(far, 3))[None]
+    r = edge + (1.12 - edge) * S ** 1.5
+    X, Y = hx + r * np.cos(A), hy + r * np.sin(A) * .84
+    Z = zz + .006 * fbm(X * 3, Y * 3, 3, 65) - .055 * (S < .012)
+    grey = np.array(K.hexc("#4e6570")) * (.62 + .30 * fbm(X * 4, Y * 4, 5, 66))[..., None] * (1 + .7 * smooth(.012, .10, S) * smooth(.22, .10, S))[..., None]  # paler where it was struck
+    crack = smooth(.035, .0, np.abs(fbm(X * 2.2, Y * 2.2, 3, 68)))[..., None] * .35
+    lie = smooth(.02, .42, fbm(X * 2.6, Y * 2.6, 4, 67) + 1.5 * (S - .42))[..., None]
+    col = (grey + crack) * (1 - lie) + K.SNOW * .96 * lie
+    mesh("ice", np.stack([X, Y, Z], -1).reshape(-1, 3), K.grid_faces(n, m), K.painted("ice", .14, grain=40, bump=.05), np.clip(col, 0, 1).reshape(-1, 3))
+    mesh("water", [(hx + .55 * math.cos(a), hy + .48 * math.sin(a), zz - .045) for a in np.linspace(0, 6.283, 60, endpoint=False)] + [(hx, hy, zz - .045)], [(i, (i + 1) % 60, 60) for i in range(60)], plain("blackwater", "#020304", .03, vary=0, bump=0))
+    # what was chopped out: plates, thrown to one side
+    plate = plain("plate", "#8ba1a9", .10, vary=.35, scale=14, bump=.12)
+    for i in range(9):
+        a, d = K.R.uniform(-.5, 1.5), K.R.uniform(.80, 1.16)
+        q, s = K.R.randrange(5, 8), K.R.uniform(.06, .13)
+        px, py = hx + d * math.cos(a), hy + d * math.sin(a) * .9
+        ring = [(s * K.R.uniform(.7, 1.15) * math.cos(t), s * K.R.uniform(.7, 1.15) * math.sin(t)) for t in np.linspace(0, 6.283, q, endpoint=False)]
+        v = [(u, w, 0) for u, w in ring] + [(u * .94, w * .94, .028) for u, w in ring]
+        f = [(0, t + 1, t) for t in range(1, q - 1)] + [(q, q + t, q + t + 1) for t in range(1, q - 1)] + [(t, (t + 1) % q, q + t) for t in range(q)] + [((t + 1) % q, q + (t + 1) % q, q + t) for t in range(q)]
+        o = mesh("plate", v, f, plate, soft=False)
+        K.turn([o], (px, py, up(px, py, .004)), (K.R.uniform(-24, 24), K.R.uniform(-24, 24), K.R.uniform(0, 360)))
+    ax, ay, bx, by = hx - 1.42, hy - .66, hx - .56, hy - .40
+    plank((ax, ay, up(ax, ay, .035)), (bx, by, up(bx, by, .045)), .26, .035, mat=wood("board", "#22170e", "#493320", "#775839", along=2))
+    yard.bucket((hx - .95, hy - .06, up(hx - .95, hy - .06, .005)), .95)
+    log((hx + .80, hy + .16, up(hx + .80, hy + .16, -.12)), (hx + 1.02, hy + .60, zz + 1.45), .020, cut=False)
+    staff(hx, hy)
+
+
+def staff(hx, hy):
+    """A lantern on a staff, so that whoever fetches water in the dark finds it again."""
     x, y = hx + .95, hy + .95
     z = float(land(np.array(x), np.array(y)))
     log((x, y, z - .2), (x - .05, y, z + 1.95), .026, cut=False)
@@ -111,7 +143,8 @@ def woods():
     # two old ones at the edge, close by: between them the valley
     for x, y, r_, lean in ((-3.55, 5.3, .22, -.010), (-2.35, 10.4, .16, .008), (6.55, 7.0, .22, .012)):
         z0 = at(x, y)
-        log((x, y, z0 - .4), (x + lean * 9, y, z0 + 10.5), r_, bark="#33291f", cut=False)
+        log((x, y, z0 - .4), (x + lean * 9, y, z0 + 10.5), r_, bark="#33291f", cut=False, root=.4)
+        if K.THE_GROUND.box[0] < x < K.THE_GROUND.box[1]: K.heaped(x, y, r_, K.THE_GROUND.field, sd=int(abs(x) * 10))
         for i in range(17):
             a, z = K.R.uniform(0, 6.283), z0 + 1.7 + i * .33 + K.R.uniform(-.1, .1)
             L = K.R.uniform(.18, .9)
@@ -157,15 +190,15 @@ def today(variant):
 
 def build(deep=False, variant=""):
     K.seed(63)
-    g = ground()
+    g = ground(deep)
     g.build(lod=[(0, 1), (5.4, 2), (9.0, 3)])
     K.THE_GROUND = g
-    stream()
+    stream(deep)
     woods()
     x, y = FIRE
     K.LIGHTS["fire"] = [(x - .14, y - .06, 1.0), (x + .15, y + .10, 1.1), (x, y, 1.5)]
     near = [o for o in K.SCENE.objects if o.type == "MESH" and o.name.split(".")[0] in ("stone", "log", "bark", "plank", "beam", "lump")]
-    if near: K.settle(near, -7.2, 9.0, 2.7, 13.0, .0125, .085, .07, ground=g.field, sd=5)
+    if near: K.settle(near, -7.2, 9.0, 2.7, 13.0, .0125, .19 if deep else .085, .13 if deep else .07, ground=g.field, sd=5)
     if variant.startswith("day"): today(variant)
     yard.beyond(near=False)
 

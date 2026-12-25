@@ -485,10 +485,23 @@ def bought(what):
             mesh("floor_of_it", [(px + .15 * math.cos(t), py + .15 * math.sin(t), .10) for t in np.linspace(0, 6.283, 20, endpoint=False)], [tuple(range(20))], plain("inside", "#0a0807", vary=.1, bump=0))
             for s_ in (-1, 1): rope((px + s_ * .19, py, .285), (px + s_ * .02, py - .16, .20), .005, .03)  # its cords let go
         tube([(-1.30, 7.02, .035), (-1.06, 7.20, .19), (-.84, 7.38, .33), (-.62, 7.54, .43), (-.46, 7.66, .475)], .022, wood("haft", "#4a3018", "#85602f", "#b48c50", along=0), 12)
+    elif what == "pot":  # by the fire's edge, a lid on it
+        warm_pot((FIRE[0] + .96, FIRE[1] - .44, .015))
     elif what == "whetstone":  # on the block, a wet mark round it
         stone = plain("whet", "#565c60", .55, vary=.35, scale=60, bump=.25, dist=.001)
         beam((-2.735, 5.175, .462), (-2.555, 5.215, .466), .062, .046, stone, rough=.001)
         lathe([(0, 0), (.030, 0), (.034, .004), (.034, .040), (.030, .042), (.028, .006), (0, .006)], iron("tin", "#5b5a56", "#6b5138", .45), (-2.835, 5.215, .438), n=26)
+
+
+def warm_pot(at, s=1.0):
+    """Clay, black from below, a lid and a cloth over the lid."""
+    C, S_ = plain("potclay", "#6a4a34", .6, vary=.45, scale=9, bump=.25), plain("potsoot", "#15110e", .9, vary=.3)
+    with K.made() as it:
+        lathe([(0, 0), (.085, 0), (.118, .035)], S_, n=40)
+        lathe([(.118, .035), (.138, .085), (.136, .130), (.108, .172), (.112, .186), (.100, .186), (.096, .170)], C, n=44)
+        lathe([(.118, .186), (.112, .198), (.060, .212), (.016, .216), (.018, .236), (.010, .244), (0, .244)], C, n=40)
+        for s_ in (-1, 1): tube([(s_ * .128, 0, .142), (s_ * .160, 0, .150), (s_ * .160, 0, .112), (s_ * .136, 0, .100)], .010, C, 10)
+    K.turn(it, at, (0, 0, 20), s)
 
 
 def seats(deep=False, variant=""):
@@ -585,9 +598,9 @@ def block_and_axe(deep=False):
         split_log((px - .2 * math.cos(t), py - .2 * math.sin(t), .03), (px + .2 * math.cos(t), py + .2 * math.sin(t), .05), .075)
 
 
-def foreground(deep=False):
+def foreground(deep=False, variant=""):
     K.seed(21)
-    loaded()
+    if variant != "out1": loaded()  # when a pair is on the road, so is the sledge
     block_and_axe(deep)
     # the woodpile, dry under the walk
     for row in range(9):
@@ -729,7 +742,7 @@ def build_shadow():
     return stores()
 
 
-CROPS = {"logs": (.560, .625, .700, .880), "day": (.680, .640, .860, .835), "kit_boots": (.305, .745, .394, .875), "kit_baskets": (.395, .700, .490, .865), "kit_whetstone": (.120, .775, .262, .870)}  # which part of the picture a variant changes
+CROPS = {"logs": (.560, .625, .700, .880), "day": (.680, .640, .860, .835), "kit_boots": (.305, .745, .394, .875), "kit_baskets": (.395, .700, .490, .865), "kit_whetstone": (.120, .775, .262, .870), "kit_pot": K.crop_of(CAM, SIZE, FIRE[0] + .80, FIRE[0] + 1.12, FIRE[1] - .60, FIRE[1] - .28, .0, .27, .008), "out": K.crop_of(CAM, SIZE, 3.35, 5.2, 4.45, 6.35, .0, 1.02)}  # which part of the picture a variant changes
 
 
 def build(deep=False, variant=""):
@@ -745,7 +758,7 @@ def build(deep=False, variant=""):
     fire(variant)
     seats(deep, variant)
     well()
-    foreground(deep)
+    foreground(deep, variant)
     near = [o for o in K.SCENE.objects if o.type == "MESH" and o not in big and o.name.split(".")[0] not in ("ground", "wall", "roof", "cap", "cheek", "reveal", "split")]
     settle(big, -12.6, 13.0, 4.4, 20.5, .032, .26 if not deep else .50, .24, ground=g.field, steep=1.5, sd=3, thin=.75, pass_by=.28 if deep else 0)
     snow_on(near, g, deep)

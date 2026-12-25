@@ -15,6 +15,7 @@ PLACES      ground.place ->
   wall       a room: how far away its last wall is; weather begins behind it.  vigil: somebody sits up here all night
   chimneys, pot, far    smoke, steam, small fires a long way off (rows on a hillside: page x from, to, height on it, how many)
   spots      what can be gone up to: name, where on the page, what it does (and its key, printed beside it); up: its name stands over it
+  out        which lamp a pair on the road has taken along
   sounds     where each sound comes from, in metres from the eye: x right, y away
   shadow     whose shadow can fall on the canvas (a clip made by figure.py)
 GROUNDS     ground -> home: where one arrives; row: the places from left to right
@@ -85,6 +86,7 @@ PLACES = {
         ],
         "sounds": dict(YARD_SOUNDS, hall=[-7, 12], well=[4, 8], wall=[8, 20], trees=[4, 26], far=[-30, 140]),
         "shadow": "counting",
+        "out": "post",
     },
     "march.sledge": {
         "name": "Under the canvas",
