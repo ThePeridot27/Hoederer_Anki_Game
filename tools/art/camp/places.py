@@ -9,6 +9,7 @@ PLACES      ground.place ->
   name       what the top of the page says
   lamps      how strong a lamp is beside the usual (tent, post, wall, torch, window)
   daylight   a room: how much brighter day is than what falls through its windows (eyes get used to it)
+  brim       a room: how much brighter than the sky outside something in it can be by day (else by whether the sun shines)
   ridge      a mountain modelled too high: where it ends on the page (how far down, how uneven, which one). holes: boxes where
              gaps in snow are closed
   seams      a room: boxes of the page where thin lines of daylight between floor, wall and roof are taken out (gaps between boards may stay)
@@ -121,7 +122,7 @@ PLACES = {
                  "sounds": {"fire": [0, 40], "wall": [-8, 9], "trees": [20, 60], "canvas": [0, 30]}},
     "way.row": {"name": "The street", "ridge": [.215, .15, 8], "chimneys": [[-8.1, 7.2, 5.45], [-8.1, 8.4, 5.45], [-8.1, 17.8, 4.9], [-8.1, 26.0, 4.35], [8.1, 9.9, 5.4], [8.1, 18.1, 4.9], [8.1, 27.5, 4.2]], "pot": [1.75, 7.5, 1.16], "spots": [],
                 "sounds": {"fire": [1.75, 7.5], "wall": [-6, 10], "trees": [20, 80], "canvas": [0, 30]}},
-    "way.office": {"name": "The office", "lamps": {"fire": .55, "tent": .8}, "daylight": 7.0, "stove": 1, "mouth": [-1.58, 3.40, .305], "wall": 4.95, "vigil": 1, "spots": [], "sounds": {"fire": [-1.6, 3.6], "wall": [1.6, 5], "trees": [10, 60]}},
+    "way.office": {"name": "The office", "lamps": {"fire": .55, "tent": .8}, "daylight": 95, "brim": 1.0, "seams": [[.115, .22, .145, .46], [.77, .26, .805, .60], [.18, .0, .76, .15]], "stove": 1, "mouth": [-1.58, 3.40, .305], "wall": 4.95, "vigil": 1, "spots": [], "sounds": {"fire": [-1.6, 3.6], "wall": [1.6, 5], "trees": [10, 60]}},
     "way.kitchen": {"name": "The kitchen", "lamps": {"fire": .52, "tent": 1.5, "wall": .3}, "daylight": 130, "stove": 1, "wall": 4.75, "seams": [[.135, .16, .165, .92], [.82, .16, .855, .55]], "vigil": 1, "spots": [], "sounds": {"fire": [1.7, 4.0], "wall": [-3, 3], "trees": [-10, 60]}},
 }
 

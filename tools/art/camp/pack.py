@@ -41,7 +41,7 @@ def steer(cat):
     """What the page has to know that isn't in a picture: names, spots, sounds, which place is next to which, which backdrop is where."""
     for key, e in cat.get("places", {}).items():
         p = PLACES.get(key, {})
-        for k in ("name", "chimneys", "pot", "spots", "sounds", "lamps", "daylight", "day", "wall", "vigil", "stove", "out", "lit"):
+        for k in ("name", "chimneys", "pot", "spots", "sounds", "lamps", "daylight", "day", "wall", "vigil", "stove", "out", "lit", "brim"):
             e.pop(k, None)
             if p.get(k):
                 e[k] = p[k]
@@ -132,12 +132,16 @@ def small(mask, most, grow=2):
     return cv2.dilate(keep[lab].astype(np.uint8), np.ones((2 * grow + 1,) * 2, np.uint8)) > 0
 
 
-def mend(P, L, seams=()):
+def mend(P, L, seams=(), wall=None):
     """A room is never quite tight: here and there a point of daylight gets in between two boards. Outside nobody would see it, on a dark beam it is a white dot."""
     W = P["Combined"].shape[1]
     most = 70 * (W / 2240) ** 2
     c = P["Combined"].copy()
     hole = small(c[..., 3] < .5, most)
+    if wall:  # and where the hills outside can be seen through a crack
+        there = np.zeros(hole.shape, bool)
+        for x0, y0, x1, y1 in seams: there[int(y0 * c.shape[0]):int(y1 * c.shape[0]), int(x0 * W):int(x1 * W)] = True
+        hole |= small(there & (P["Depth.Z"] > wall + .15), most * 4)
     c[..., 3][hole] = 1.0
     P["Combined"] = c
     P["Depth.Z"] = np.where(hole, cv2.erode(np.minimum(P["Depth.Z"], 4000).astype(np.float32), np.ones((15, 15), np.uint8)), P["Depth.Z"])
@@ -324,7 +328,7 @@ def place(A):
         if PLACES.get(key, {}).get("holes"):
             holes(alb, L, PLACES[key]["holes"])
         if j.get("indoors"):
-            mend(P, L, PLACES.get(key, {}).get("seams", ()))
+            mend(P, L, PLACES.get(key, {}).get("seams", ()), PLACES.get(key, {}).get("wall"))
         else:
             close(P, alb, L)
         H, W = alb.shape[:2]
