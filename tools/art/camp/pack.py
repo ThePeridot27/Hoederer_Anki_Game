@@ -192,6 +192,7 @@ def place(A):
     cat = catalogue()
     e = cat.setdefault("places", {}).setdefault(key, {})
     e.pop("fire", None)
+    e.pop("patches", None)
     e.update({k: j[k] for k in ("size", "fov", "horizon", "facing", "eye", "flames")}, yaw=j.get("yaw", 0), indoors=int(bool(j.get("indoors"))), near=NEAR, octaves=OCTAVES, lights=j["order"], sets={})
     total = 0
     for f in os.listdir(out) if os.path.isdir(out) else ():
@@ -308,7 +309,7 @@ def piece(name, crop, alb, L, z, metres, alpha, glow, j, out, e):
     s = webp(f"{out}/p_{name}_l.webp", sheet, 82) + webp(f"{out}/p_{name}_c.webp", srgb(alb), 88)
     if name.startswith("logs") and j.get("fire"):  # and what of it stands in front of the flames
         s += webp(f"{out}/p_{name}_f.webp", cv2.GaussianBlur((metres < j["fire"]["page"][2] - .16).astype(np.float32), (0, 0), 1.1), 88)
-    e["patches"][name] = {"at": [round(v, 6) for v in crop], "w": W, "h": H, "rows": rows}
+    e.setdefault("patches", {})[name] = {"at": [round(v, 6) for v in crop], "w": W, "h": H, "rows": rows}
     print("piece", name, W, H, s // 1000, "kB", flush=True)
     return s
 

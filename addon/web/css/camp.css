@@ -26,14 +26,14 @@ body.on-place .topbar, body.on-place .hotkeys { transition: opacity 1.4s ease; }
 
 /* today's work: Enter, as always */
 .cp-work { position: absolute; right: 34px; bottom: 34px; width: 340px; text-align: right; text-shadow: 0 1px 2px #000, 0 0 14px rgba(0,0,0,.9); }
-.cp-work.l { right: auto; left: 34px; text-align: left; } .cp-work.l .cp-line { justify-content: flex-start; } /* where he doesn't sit, his corner is free */
+.cp-work.l { right: auto; left: 34px; text-align: left; } .cp-work.l .cp-line { justify-content: flex-start; margin-left: 0; } /* where he doesn't sit, his corner is free */
 .cp-first { width: max-content; margin-left: auto; } .cp-work.l .cp-first { margin-left: 0; }
 .cp-first h3 { margin: 0; font-family: var(--font-story); font-size: 27px; font-weight: 600; line-height: 1.05; color: #f4e9d6; }
 .cp-first p { margin: 2px 0 9px; font-size: 16.5px; color: #cfc1ab; } .cp-first p b { color: #fff3df; font-weight: 600; }
 .cp-first .btn { text-shadow: none; padding: 8px 18px; font-size: 16.5px; background: rgba(20,11,7,.62); border-color: rgba(240,128,70,.75); color: #ffb98a; box-shadow: 0 0 26px rgba(229,100,46,.16), inset 0 0 18px rgba(229,100,46,.10); }
 .cp-first .btn:hover { background: linear-gradient(180deg, #ef7a3f, #c9501f); color: #1a0f0a; } .cp-done { display: inline-block; padding: 6px 0 4px; font-family: var(--font-story); font-style: italic; font-size: 21px; color: var(--good); }
-.cp-line { display: flex; justify-content: flex-end; align-items: center; gap: 10px; width: 100%; margin-top: 3px; padding: 4px 0; border: 0; background: none; font-size: 17px; color: #d8cbb6; cursor: pointer; text-shadow: inherit; }
-.cp-first + .cp-line { margin-top: 9px; } .cp-line span:not(.kbd) { font-weight: 500; } .cp-line i { font-style: normal; color: #a5977f; } .cp-line i b { color: #d8cbb6; font-weight: 600; }
+.cp-line { display: flex; justify-content: flex-end; align-items: center; gap: 10px; width: max-content; max-width: 100%; margin: 3px 0 0 auto; padding: 4px 0; border: 0; background: none; font-size: 17px; color: #d8cbb6; cursor: pointer; text-shadow: inherit; }
+.cp-first + .cp-line { margin-top: 9px !important; } .cp-line span:not(.kbd) { font-weight: 500; } .cp-line i { font-style: normal; color: #a5977f; } .cp-line i b { color: #d8cbb6; font-weight: 600; }
 button.cp-line:hover { color: #fff3df; } button.cp-line:hover .kbd { color: var(--ember-2); opacity: 1; } .cp-line.rest { cursor: default; opacity: .75; }
 .cp-line.hot span:not(.kbd), .cp-line.hot .kbd { color: var(--ember-2); }
 
