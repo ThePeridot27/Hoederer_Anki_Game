@@ -59,7 +59,7 @@ PLACES = {
     },
     "toll.sick": {
         "name": "The infirmary",
-        "lamps": {"wall": .7, "tent": .40, "post": .8}, "daylight": 300, "wall": 5.2, "vigil": 1, "seams": [[0, .0, 1, .16], [.50, .86, 1, 1]],
+        "lamps": {"wall": .7, "tent": .40, "post": .8}, "daylight": 300, "wall": 5.2, "vigil": 1, "seams": [[0, .0, 1, .215], [.50, .86, 1, 1]],
         "lit": {"kit_lamp": {"at": [.58, 3.895, .981], "group": "tent", "kind": "candle", "size": .034}},
         "far": [[.405, .46, .42, 3], [.40, .465, .62, 1]],
         "spots": [
@@ -97,6 +97,7 @@ PLACES = {
     },
     "march.sledge": {
         "name": "Under the canvas",
+        "lit": {"kit_lamp": {"at": [-1.61, 5.285, 1.471], "group": "wall", "kind": "candle", "size": .040}},
         "lamps": {"wall": .55, "post": .9}, "day": 2.2,
         "spots": [
             {"id": "table", "name": "The war table", "at": [.655, .655], "do": "table", "key": "Space"},

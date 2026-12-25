@@ -15,7 +15,8 @@ SIZE = (2240, 1052)
 FACING = 160.0
 ORDER = ["sky", "glowE", "glowW", "sunE", "sunN", "sunW", "moon", "fire1", "fire2", "fire3", "post", "wall"]
 CROPS = {"day": (.105, .715, .272, .965), "kit_ribbon": (.550, .662, .592, .765), "kit_wax": (.594, .664, .630, .702), "kit_glass": (.781, .610, .815, .705), "kit_bell": (.530, .115, .568, .300), "kit_board": (.574, .115, .678, .400),
-         "kit_kettle": (.612, .738, .716, .900), "kit_index": (.436, .800, .530, .975), "kit_almanac": (.196, .190, .246, .400), "kit_herbs": (.128, .110, .194, .370), "kit_satchel": (.822, .110, .906, .430)}
+         "kit_kettle": (.612, .738, .716, .900), "kit_index": (.436, .800, .530, .975), "kit_almanac": (.196, .190, .246, .400), "kit_herbs": (.128, .110, .194, .370), "kit_satchel": (.822, .110, .906, .430),
+         "kit_pins": K.crop_of(CAM, SIZE, 1.52, 2.04, 3.95, 4.0, 1.95, 2.52), "kit_slips": K.crop_of(CAM, SIZE, -1.10, -.88, 5.18, 5.36, 1.29, 1.45), "kit_lamp": K.crop_of(CAM, SIZE, -1.72, -1.50, 5.20, 5.38, 1.29, 1.50)}
 
 
 def bought(what):
@@ -43,6 +44,12 @@ def bought(what):
     elif what == "herbs":
         for u, c, sd in ((-2.10, "#5c5a34", 41), (-1.95, "#4b5236", 42)): R.herbs((u, yr, 2.30), 15, .28, sd, c)
     elif what == "satchel": sick.satchel((2.24, yr + .06, 2.34))
+    elif what == "pins":  # on a lath under the ridge, over the table, where the eyes go
+        for u in (1.60, 1.96): rope((u, yr, 2.10), (1.78 + (u - 1.78) * .8, yr, 2.53), .003, 0)
+        K.plank((1.55, yr + .008, 2.085), (2.01, yr + .008, 2.090), .050, .012, up=(0, -1, 0), mat=wood("lath", "#4a2f1b", "#6d4727", "#93683d", along=0))
+        sick.notes((1.78, yr, 2.040))
+    elif what == "slips": sick.slips((-1.02, 5.27, 1.306))
+    elif what == "lamp": sick.oil(-1.61, 5.285, 1.306, s=1.0, lit=False)  # its flame is the page's (lit, in places.py)
 
 
 def today(variant):

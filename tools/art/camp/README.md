@@ -25,6 +25,7 @@ python figure.py yard WORK/shadow counting --frames 84 --scale .36 --crop .06,.4
 python pack.py place WORK toll.yard yard yard_deep --patch yard_logs1 yard_logs2 yard_logs3 yard_day1 ...
 python pack.py shadow WORK/shadow toll.yard counting
 python pack.py pieces WORK toll.yard yard_kit_boots       # one more thing that can stand there, into a packed place (again after every `place`)
+python pack.py turns WORK toll.yard yard yard_deep        # only the order in which things go under the snow (part of `place`)
 python pack.py data                                       # after a change in places.py alone
 python ../../preview/camp/build.py OUT            # the test page: open OUT/index.html through a small web server
 ```
@@ -56,10 +57,18 @@ What was learnt:
 - Rooms leak: `rooms.shell` seals floor and roof, and `pack.py` mends the pinholes that are left (`mend`).
 - What stands before a window must be solid: twigs and needles thinner than a point turn into black and white dots by day.
   Its flame is drawn by the page (`lit` in `places.py`), never a light of its own: that would end at the edge of the piece.
-- `K.cap` lays snow on a flat stone, `K.heaped` round the foot of a tree, `log(root=…)` lets a trunk spread where it stands.
+- Snow covers one thing after another, each as a whole (`covering` in `pack.py`): the turns lie between the steps that
+  `depth_()` in `place.js` takes, or things stand there half transparent. Change both or neither.
+- A mountain straight behind a street has to end below the top of the page, or it is the sky (`ridge` in `places.py` cuts it).
+  Black gaps in snow that lies on a roof are closed with `holes`, cracks in a room with `seams`: boxes on the page.
+- `daylight` lifts only what comes in from outside; candles keep their own strength. Nothing in a room gets brighter from a
+  window than the sky in it (`brim()` in `place.js`).
+- `--size` is a share of the full picture, not a width.
+- `K.cap` lays snow on a flat stone (steep sides, a lip, places where a piece broke off), `K.heaped` round the foot of a tree, `log(root=…)` lets a trunk spread where it stands.
   `settle` is for everything else; on narrow stones seen from close by it hovers.
 - Limewash (`wash=` in `rooms.shell`) and painted boards make a room somebody's own; five rooms of bare stone are one room.
 - A place left alone for days needs its own picture (`--deep`) out of doors; indoors `place.js` lets all lamps but a few go out.
-- Variants come in families: `day0…n` (one a day), `logs0…3` (the day's work), `out0/out1` (a pair on the road), `kit_*` (bought,
+- Variants come in families: `day0…n` (one a day), `logs0…3` (the day's work), `out0/out1` (a pair on the road), `wait` (what the
+  camp puts out for them until they are back), `kit_*` (bought,
   by its id in `stores.py` or `chest.py`). `CROPS` can be worked out from a box in the scene with `K.crop_of`.
 - Where the day's work stands on the page is chosen by itself: in the corner that hides fewer of the place's `spots`.
