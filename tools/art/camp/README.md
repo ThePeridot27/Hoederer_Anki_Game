@@ -49,3 +49,9 @@ What was learnt:
 - What stands in front of the fire has a mask of its own (`front.webp`): eight bits of distance are too coarse for flames.
 - A shadow keeps a person's shape only if lamp, person and the reader's eye are in one line.
 - Bark, logs, blankets: look at them at full size in daylight before a long render, never only at night.
+- Under a roof that isn't a room, `day` in `places.py` opens the eyes a little by day; in a room, `lamps` decides which light
+  tells the story (a lamp over a table has to win against the stove beside it). Both without rendering again.
+- A piece in `CROPS` shows only what lies inside its box. Look at it with `--crop` a little larger than the box first, measure,
+  then render: a box that ends too soon cuts the thing off without a word.
+- Rooms leak: `rooms.shell` seals floor and roof, and `pack.py` mends the pinholes that are left (`mend`).
+- Where the day's work stands on the page is chosen by itself: in the corner that hides fewer of the place's `spots`.

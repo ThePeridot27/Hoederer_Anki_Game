@@ -109,7 +109,7 @@ PLACES = {
     "way.row": {"name": "The street", "chimneys": [[-8.1, 7.2, 5.45], [-8.1, 8.4, 5.45], [-8.1, 17.8, 4.9], [-8.1, 26.0, 4.35], [8.1, 9.9, 5.4], [8.1, 18.1, 4.9], [8.1, 27.5, 4.2]], "pot": [1.75, 7.5, 1.16], "spots": [],
                 "sounds": {"fire": [1.75, 7.5], "wall": [-6, 10], "trees": [20, 80], "canvas": [0, 30]}},
     "way.office": {"name": "The office", "lamps": {"fire": .55, "tent": .55}, "daylight": 3.0, "wall": 4.95, "vigil": 1, "spots": [], "sounds": {"fire": [-1.6, 3.6], "wall": [1.6, 5], "trees": [10, 60]}},
-    "way.kitchen": {"name": "The kitchen", "lamps": {"fire": .8, "tent": .6, "wall": .4}, "daylight": 20.0, "wall": 4.75, "vigil": 1, "spots": [], "sounds": {"fire": [1.7, 4.0], "wall": [-3, 3], "trees": [-10, 60]}},
+    "way.kitchen": {"name": "The kitchen", "lamps": {"fire": .52, "tent": 1.5, "wall": .3}, "daylight": 34.0, "wall": 4.75, "vigil": 1, "spots": [], "sounds": {"fire": [1.7, 4.0], "wall": [-3, 3], "trees": [-10, 60]}},
 }
 
 GROUNDS = {
