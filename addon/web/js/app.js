@@ -177,7 +177,7 @@
   function boot(data) {
     Table.use({ esc: esc, fmt: fmt, mins: mins, btn: btn, kbd: kbd, metric: metric, chart: inkChart });
     Camp.use({ G: G, esc: esc, fmt: fmt, btn: btn, kbd: kbd, draw: draw, act: act, lead: lead, letter: storyLetter, story: storyReady, locus: setLocus, keys: setHotkeys, report: function (e) { reportError(e, "camp"); },
-      go: function (k, side) { renderCamp(true, { at: k, side: side }); }, table: function () { G.view = "table"; renderCamp(true); } });
+      refresh: refreshCamp, go: function (k, side) { renderCamp(true, { at: k, side: side }); }, table: function () { G.view = "table"; renderCamp(true); } });
     Stores.use({ G: G, esc: esc, fmt: fmt, btn: btn, kbd: kbd, draw: draw, art: Table.art, sfx: sfx, toast: toast, error: toastError, hotkeys: setHotkeys, overlay: openOverlay, close: closeOverlay,
       call: function (cmd, args) { return Bridge.call(cmd, args); }, camp: function () { renderCamp(true); }, leave: leaveCamp, take: takeStores, redraw: function () { if (G.screen === "encounter" && G.card) renderEncounter(); },
       ambience: function (kind) { ambience(kind || (G.screen !== "encounter" ? "tent" : G.mode === "studies" ? "tent" : "battle")); }, studyFront: studyFront, studyAnswer: function (c) { return studyAnswerBlock(c); }, ruby: wordRuby });
@@ -197,7 +197,7 @@
     $("#btnCustomize").addEventListener("click", guarded(function () { if (!G.storyPlaying && G.screen !== "encounter") openCustomize(); }));
     document.addEventListener("keydown", onKey, true);
     document.addEventListener("click", onClick);
-    window.addEventListener("focus", function () { if (G.pendingRefresh) refreshCard(); });
+    window.addEventListener("focus", function () { if (G.pendingRefresh) refreshCard(); refreshCamp(); });
     window.addEventListener("resize", showMore);
     $("#overlay").addEventListener("change", onSettingChange);
     $("#overlay").addEventListener("input", function (e) {
@@ -213,7 +213,7 @@
   }
 
   function applyCamp(data) {
-    G.camp = data;
+    G.camp = data; G.campAt = Date.now();
     G.settings = data.settings || {};
     G.supplies = data.supplies || 0;
     setSupplies();
@@ -241,6 +241,12 @@
       document.body.classList.toggle("kit-" + i.id, !!i.owned);
     });
     try { if (window.Sfx) Sfx.setKit(G.kit); } catch (e) { /* audio is optional */ }
+  }
+
+  // left open over night, or for a while: another day, another weather, other cards. Asked for quietly when somebody looks again
+  function refreshCamp() {
+    var now = Date.now(); if (G.screen !== "camp" || G.busy || now - (G.campAt || now) < 600000) return; G.campAt = now;
+    Bridge.call("camp").then(function (data) { if (G.screen !== "camp" || !$("#overlay").hidden || Scene.active()) return; var was = JSON.stringify([G.camp.place, G.camp.counts, G.camp.siege, G.camp.studies, G.camp.stores]); applyCamp(data); if (JSON.stringify([data.place, data.counts, data.siege, data.studies, data.stores]) !== was) renderCamp(true); }, function () { /* next time */ });
   }
 
   function reloadCamp() {

@@ -10,12 +10,12 @@
  */
 window.Camp = (function () {
   "use strict";
-  var ART = window.CAMP_ART || { places: {}, grounds: {}, stages: {} }, U = {}, here = null, shown = { study: null, away: null, things: null }, on = false, stage = null, quiet = 0, hint = 0, going = false, grow = null, spots = [], busy = 0, mouse = null;
+  var ART = window.CAMP_ART || { places: {}, grounds: {}, stages: {} }, U = {}, here = null, shown = { study: null, away: null, things: null }, on = false, stage = null, quiet = 0, hint = 0, going = false, grow = null, spots = [], busy = 0, mouse = null, unfit = {};
   function grounds() { return ART.grounds || {}; }
   function today() { return (U.G && U.G.camp && U.G.camp.place) || {}; }
   function ground() { var g = today().ground; return grounds()[g] ? g : ART.fallback; }
   /** The places of this ground that there are pictures for, from left to right. */
-  function row(g) { return ((grounds()[g || ground()] || {}).row || []).filter(function (k) { return window.Place && Place.has(k); }); }
+  function row(g) { return ((grounds()[g || ground()] || {}).row || []).filter(function (k) { return window.Place && Place.has(k) && !unfit[k]; }); }
   function home() { var g = grounds()[ground()] || {}, r = row(); return r.indexOf(g.home) >= 0 ? g.home : r[0] || null; }
   function can() { return !!(window.Place && !Place.dead && home()); }
   function calm() { var s = U.G.settings; return !!(s.reduce_motion || s.quick_mode); }
@@ -68,20 +68,21 @@ window.Camp = (function () {
   // ---------- coming, going ----------
   function begin() { // once: how the place talks back
     if (begin.done) return; begin.done = true;
-    Place.init({ report: U.report, moved: function () { move(); }, lost: function () { if (on) U.go(here, 0); } });
+    Place.init({ report: U.report, moved: function () { move(); }, lost: function () { if (on) U.go(here, 0); else if (stage && stage.again) stage.again(); } });
     window.addEventListener("pointermove", function (e) { if (!on) return; var was = mouse; mouse = [e.clientX, e.clientY]; if (was && Math.abs(was[0] - mouse[0]) + Math.abs(was[1] - mouse[1]) < 3) return; Place.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); wake(); });
+    window.addEventListener("resize", function () { if (on) setTimeout(function () { names = null; move(true); }, 60); });
     document.addEventListener("click", function (e) { var b = on && e.target.closest && e.target.closest("[data-spot]"); if (b) { e.preventDefault(); up(spots[+b.dataset.spot]); } });
   }
   /** Puts the camp on the screen. how: {at: a place, side: -1 or 1} */
   function open(o, how) {
     how = how || {}; begin(); var r = row(); if (how.at && r.indexOf(how.at) >= 0) here = how.at; if (r.indexOf(here) < 0) here = home();
-    U.draw(html(o), "place"); document.body.classList.add("on-place"); on = true; names = null; document.querySelectorAll(".cp-spot").forEach(function (b) { b._x = b._w = b._d = b._out = null; }); stage = null; U.locus(ART.places[here].name); U.keys((U.G.camp.line_kind === "jp" && here === home() ? [["T", "What he said"]] : []).concat([["←", ""], ["→", "Walk"], ["Space", "War table"]]).filter(function (k) { return k[0] === "Space" || k[0] === "T" || beside(-1) || beside(1); }));
+    U.draw(html(o), "place"); document.body.classList.add("on-place"); on = true; names = null; document.querySelectorAll(".cp-spot").forEach(function (b) { b._x = b._w = b._h = b._d = b._out = b._u = b._m = null; }); stage = null; U.locus(ART.places[here].name); U.keys((U.G.camp.line_kind === "jp" && here === home() ? [["T", "What he said"]] : []).concat([["←", ""], ["→", "Walk"], ["Space", "War table"]]).filter(function (k) { return k[0] === "Space" || k[0] === "T" || beside(-1) || beside(1); }));
     var w = world(), host = document.querySelector(".cp-view"), from = shown.study == null || shown.things == null ? null : shown, first = Object.assign({}, w); clearTimeout(grow);
     if (from && from.ground === ground()) { if (from.study < w.study - .02) first.study = from.study; if (from.away > w.away) first.away = from.away; }
     var mine = ++busy; Place.show(host, here, { side: how.side || 0, world: first }).then(function (ok) {
-      if (mine !== busy) return; going = false; if (!ok) { if (on) U.table(); return; } move(true); wake(true); sound();
+      if (mine !== busy) return; going = false; if (!ok) { unfit[here] = 1; if (on) U.table(); return; } move(true); wake(true); sound();
       if (first.study !== w.study || first.away !== w.away) grow = setTimeout(function () { rise(first, w); }, 900); // what was studied shows now: wood on the fire, the snow cleared
-    }).catch(function (e) { going = false; U.report(e); if (on) U.table(); });
+    }).catch(function (e) { going = false; U.report(e); if (mine !== busy) return; unfit[here] = 1; if (on) U.table(); }); // its picture can't be read: the table, and from there the places that can
     shown = { ground: ground(), study: w.study, away: w.away, things: w.things };
   }
   function rise(a, b) {
@@ -90,26 +91,35 @@ window.Camp = (function () {
   }
   function sound() { var a = ART.places[here], s = U.G.settings; if (window.Around && s.ambience !== false && s.sfx_volume !== 0) { Around.level(s.sfx_volume == null ? .5 : s.sfx_volume); Around.start(a.sounds, !!a.indoors); } else if (window.Around) Around.stop(); }
   /** Something else is on the screen now. */
-  function leave(keepSound) { if (!on && !stage) return; on = false; stage = null; busy++; going = false; clearTimeout(grow); clearTimeout(quiet); document.body.classList.remove("on-place", "cp-still", "cp-seen"); if (window.Place) Place.stop(); if (!keepSound && window.Around) Around.stop(); }
+  function leave(keepSound) { if (!keepSound && window.Around) Around.stop(); if (!on && !stage) return; on = false; stage = null; busy++; going = false; clearTimeout(grow); clearTimeout(quiet); document.body.classList.remove("on-place", "cp-still", "cp-seen"); if (window.Place) Place.stop(); }
   function go(dir) { var k = beside(dir); if (!k || going) return false; going = true; if (window.Around && Around.walked) Around.walked(dir, !!ART.places[k].indoors, world()); U.go(k, dir); return true; }
+  function menu() { return !!document.querySelector("#overlay:not([hidden])"); }
   /** Up to a thing, and into what it opens. */
-  function up(s) { var a = s && doing(s); if (!a || going) return; Place.lean([s.at[0], s.at[1]], 1.55); going = true; setTimeout(function () { going = false; if (!on) return; U.act(a); if (on) Place.lean(null); }, calm() ? 0 : 330); } // whoever began to study meanwhile is left alone
+  function up(s) { var a = s && doing(s); if (!a || going) return; Place.lean([s.at[0], s.at[1]], 1.55); going = true; setTimeout(function () { going = false; if (!on || menu()) { if (on) Place.lean(null); return; } U.act(a); if (on) Place.lean(null); }, calm() ? 0 : 330); } // whoever began to study meanwhile is left alone
 
   // ---------- what lies over the picture ----------
   var names = null;
+  function taken() { // where something is written already, in the page's own points
+    var h = document.querySelector(".cp-spots"), o = h && h.getBoundingClientRect(), k = o && o.width ? h.clientWidth / o.width : 1; if (!o) return [];
+    return [].slice.call(document.querySelectorAll(".cp-first,.cp-line,.cp-man .portrait,.cp-man .speech,.topbar,.cp-way span")).map(function (e) { var r = e.getBoundingClientRect(); return [(r.left - o.left) * k, (r.top - o.top) * k, (r.right - o.left) * k, (r.bottom - o.top) * k]; }).filter(function (r) { return r[2] > r[0]; });
+  }
+  function free(x0, y0, x1, y1) { return !names.taken.some(function (r) { return x0 < r[2] + 6 && r[0] - 6 < x1 && y0 < r[3] + 4 && r[1] - 4 < y1; }); }
   function move(now) { // the names stay on their things while the eye moves
-    if (!on) return; if (!names) names = { h: document.querySelector(".cp-spots"), v: [].slice.call(document.querySelectorAll(".cp-spot")), hot: !!document.querySelector(".cp-spot.hot") };
+    if (!on) return; if (!names) names = { h: document.querySelector(".cp-spots"), v: [].slice.call(document.querySelectorAll(".cp-spot")), hot: !!document.querySelector(".cp-spot.hot"), taken: taken() };
     if (!names.h || !names.v.length || !(now || names.hot || document.body.classList.contains("cp-seen"))) return; var v = names.v, h = names.h, W = h.clientWidth, H = h.clientHeight;
     for (var i = 0; i < v.length; i++) {
       var b = v[i], s = spots[+b.dataset.spot]; if (!s) continue; var p = Place.where(s.at), x = Math.round(p[0] * W * 2) / 2, y = Math.round(p[1] * H * 2) / 2; if (b._x === x && b._y === y) continue;
       b._x = x; b._y = y; b.style.transform = "translate(" + x + "px," + y + "px)"; var n = b.lastElementChild, half = (b._w = b._w || n.offsetWidth) / 2 + 14, out = x < 8 || x > W - 8 || y < 60 || y > H - 8; // the name stays in the window; what is out of sight has none
       if (b._out !== out) { b._out = out; b.classList.toggle("away", out); } var d = Math.round(Math.max(half, Math.min(W - half, x)) - x); if (b._d !== d) { b._d = d; n.style.marginLeft = d + "px"; }
+      if (out) continue; var high = b._h = b._h || n.offsetHeight, x0 = x + d - half + 14, x1 = x + d + half - 14, under = free(x0, y + 13, x1, y + 13 + high) && y + 13 + high < H, over = free(x0, y - 13 - high, x1, y - 13), up_ = s.up ? over || !under : !under && over, mute = !under && !over; // over or under its thing, wherever nothing is written; else only the light on it
+      if (b._u !== up_) { b._u = up_; b.classList.toggle("up", up_); } if (b._m !== mute) { b._m = mute; b.classList.toggle("mute", mute); }
     }
   }
   /** Names show while one looks around; left alone, everything but the camp goes away. */
   function wake(arrived) {
+    if (!arrived && U.refresh) U.refresh();
     var b = document.body.classList; if (window.Around) Around.nudge(); b.remove("cp-still"); if (!b.contains("cp-seen")) { b.add("cp-seen"); move(true); } clearTimeout(hint); clearTimeout(quiet);
-    hint = setTimeout(function () { b.remove("cp-seen"); }, arrived ? 4200 : 2600); quiet = setTimeout(function () { if (on && !document.querySelector("#overlay:not([hidden])")) b.add("cp-still"); }, 24000);
+    hint = setTimeout(function () { b.remove("cp-seen"); }, arrived ? 4200 : 2600); quiet = setTimeout(function () { if (on && !menu()) b.add("cp-still"); }, 24000);
   }
   function key(e) { // only what the places add; every other key is the camp's as before
     wake(); if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); go(e.key === "ArrowLeft" ? -1 : 1); return true; }
@@ -120,13 +130,13 @@ window.Camp = (function () {
   /** The backdrop of a scene. ground: where the episode plays; say: {bg, hour, sky, fire}. False: there is no picture for it, or no graphics. */
   function backdrop(host, g, say) {
     var s = ((ART.stages || {})[g] || {})[say.bg] || ((ART.stages || {})["*"] || {})[say.bg]; if (!s || !s.place || !window.Place || Place.dead || !Place.has(s.place)) { still(); return Promise.resolve(false); }
-    begin(); on = false; var mine = ++busy, w = world(), fresh = !stage, a = Place.art(s.place); stage = { place: s.place, w: w };
+    begin(); on = false; var mine = ++busy, w = world(), fresh = !stage, a = Place.art(s.place); stage = { place: s.place, w: w, again: function () { stage = null; backdrop(host, g, say); } };
     Object.assign(w, { at: Sky.when(say.hour || "evening"), sign: say.sky || "cloud", study: say.fire == null ? .7 : say.fire, away: 0, out: false, tier: 0 });
     return Place.show(host, s.place, { cut: true, fresh: fresh, world: w, lean: s.near ? [s.lean, s.near] : null }).then(function (ok) { if (mine !== busy) return false; var set = U.G.settings; if (ok && window.Around && set.ambience !== false && set.sfx_volume !== 0) { Around.level((set.sfx_volume == null ? .5 : set.sfx_volume) * .7); Around.start(a.sounds, !!a.indoors, true); } return ok; }).catch(function (e) { U.report(e); return false; });
   }
   function mood(w) { if (stage) { Object.assign(stage.w, w); Place.set(w); } } // also when the place itself is still on its way
   function still() { if (stage) { stage = null; busy++; if (window.Place) Place.stop(); if (window.Around) Around.stop(); } }
 
-  return { use: function (u) { U = u; }, can: can, open: open, leave: leave, go: go, key: key, html: html, wake: wake, sound: sound, backdrop: backdrop, mood: mood, unstage: still, forget: function () { shown = { study: null, away: null, things: null }; here = null; }, home: function () { here = home(); return here; },
+  return { use: function (u) { U = u; }, can: can, open: open, leave: leave, go: go, key: key, html: html, wake: wake, sound: sound, backdrop: backdrop, mood: mood, unstage: still, forget: function () { shown = { study: null, away: null, things: null }; here = null; unfit = {}; }, home: function () { here = home(); return here; },
     get on() { return on; }, get here() { return here; }, _spots: function () { return spots; }, _world: world, _row: row };
 })();

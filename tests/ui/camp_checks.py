@@ -46,10 +46,12 @@ def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(args=GPU)
 
-        def page(query="", width=1280, height=720, b=None, wait=True):
+        def page(query="", width=1280, height=720, b=None, wait=True, init=""):
             pg = (b or browser).new_page(viewport={"width": width, "height": height})
             pg.on("pageerror", lambda e: errors.append(str(e)))
             pg.add_init_script(CLOCK)
+            if init:
+                pg.add_init_script(init)
             pg.goto(base + query)
             pg.evaluate("Game._state.storySnooze = true")
             if wait:
@@ -71,6 +73,50 @@ def main() -> int:
         pg.wait_for_timeout(300)
         check("Enter starts at once, as it did from the table", pg.evaluate("Game._state.screen") == "encounter")
         check("nothing of the camp goes on under a card", pg.evaluate("!Camp.on && !document.querySelector('.pl-view') && !document.body.classList.contains('on-place')"))
+        pg.close()
+
+        # ---- nothing goes on under a card, however early or from wherever one starts
+        COUNT = """(() => { const p = WebGL2RenderingContext.prototype; window.__n = 0; for (const k of ['drawArrays', 'drawArraysInstanced']) { const f = p[k]; p[k] = function (...a) { window.__n++; return f.apply(this, a); }; } })();"""
+        RATE = "new Promise((ok) => { const a = window.__n; setTimeout(() => ok(window.__n - a), 700); })"
+        pg = page("state=siege", wait=False, init=COUNT)
+        pg.wait_for_function("window.Game && Game._state.screen === 'camp'")
+        pg.keyboard.press("Enter")
+        pg.wait_for_timeout(3500)
+        check("Enter before the camp is there: nothing of it draws under the card", pg.evaluate("Game._state.screen") == "encounter" and pg.evaluate(RATE) == 0, pg.evaluate(RATE))
+        pg.close()
+        pg = page("state=siege", init=COUNT)
+        pg.evaluate("Game._state.settings.sfx_volume = .4; Game._state.settings.ambience = true; Place._look.hold(false); Camp.sound()")  # the preview is silent otherwise
+        pg.wait_for_timeout(300)
+        heard = pg.evaluate("Around.on")
+        pg.keyboard.press(" ")
+        pg.wait_for_timeout(300)
+        still = pg.evaluate("Around.on")
+        pg.keyboard.press("Enter")
+        pg.wait_for_timeout(600)
+        check("the camp is heard at the war table and not under a card", heard and still and not pg.evaluate("Around.on") and pg.evaluate(RATE) == 0, [heard, still, pg.evaluate("Around.on")])
+        pg.close()
+        pg = page("state=siege", init=COUNT)
+        pg.evaluate("Place._look.hold(false)")
+        pg.keyboard.press("c")
+        pg.wait_for_timeout(500)
+        pg.evaluate("Place._look.gl.getExtension('WEBGL_lose_context').loseContext()")
+        pg.wait_for_timeout(1200)
+        check("a graphics card lost elsewhere starts nothing", pg.evaluate(RATE) == 0)
+        pg.keyboard.press("c")
+        there(pg, home)
+        pg.evaluate("Place._look.gl.getExtension('WEBGL_lose_context').loseContext()")
+        pg.wait_for_function(f"Place._look.P && Place._look.P.made && Place._look.canvas.isConnected && {READY}", timeout=60000)
+        check("a graphics card lost in the camp: the camp comes back by itself", pg.evaluate("document.querySelectorAll('.cp-view canvas.pl-view').length") == 1)
+        pg.close()
+        pg = page("state=siege")
+        pg.evaluate("(() => { const c = Bridge.call; Bridge.call = (a, b) => a === 'camp' ? (window.__asked = (window.__asked || 0) + 1, c(a, b).then((d) => Object.assign(d, { place: Object.assign({}, d.place, { sign: 'snowshoes', things: 99 }) }))) : c(a, b); })()")
+        pg.mouse.move(500, 300)
+        pg.mouse.move(560, 340)
+        at_once = pg.evaluate("window.__asked || 0")
+        pg.evaluate("Game._state.campAt -= 3600000")
+        pg.mouse.move(400, 300)
+        pg.wait_for_timeout(500)
+        check("left open for an hour, the camp asks what day it is, once", at_once == 0 and pg.evaluate("window.__asked") == 1 and pg.evaluate("Place.world.things") == 99, [at_once, pg.evaluate("window.__asked")])
         pg.close()
 
         # ---- walking
@@ -128,12 +174,11 @@ def main() -> int:
                     pg.wait_for_timeout(100)
                     pg.wait_for_function(READY, timeout=60000)
                     pg.wait_for_timeout(200)
-                pg.evaluate("Place._look.eye.x = Place._look.eye.tx = Place._look.eye.y = Place._look.eye.ty = 0; Place._look.step(.05, 3); Camp.wake(true)")
-                bad = pg.evaluate("""() => { const box = (e) => e.getBoundingClientRect(), W = innerWidth, H = innerHeight, out = [], names = [...document.querySelectorAll('.cp-spot:not(.away)')].map((s) => [s.textContent, box(s.querySelector('.cp-name'))]);
+                bad = pg.evaluate("""() => { const all = []; for (const ex of [0, -1, 1]) { const E = Place._look.eye; E.x = E.tx = ex; E.y = E.ty = 0; Place._look.step(.05, 3); Camp.wake(true); all.push(...(() => { const box = (e) => e.getBoundingClientRect(), W = innerWidth, H = innerHeight, out = [], names = [...document.querySelectorAll('.cp-spot:not(.away):not(.mute)')].map((s) => [s.textContent, box(s.querySelector('.cp-name'))]);
                   const others = ['.cp-man .speech', '.cp-man .portrait', '.cp-first', '.cp-work .cp-line', '.topbar', '.hotkeys span', '.cp-way span'].flatMap((q) => [...document.querySelectorAll(q)].map((e) => [q, box(e)]));
                   const hit = (a, b) => a.left < b.right - 2 && b.left < a.right - 2 && a.top < b.bottom - 2 && b.top < a.bottom - 2;
                   names.forEach(([n, b], i) => { if (b.left < 0 || b.right > W || b.top < 0 || b.bottom > H) out.push(n + ' is cut off'); others.forEach(([q, o]) => { if (o.width && hit(b, o)) out.push(n + ' lies on ' + q); }); names.slice(i + 1).forEach(([m, c]) => { if (hit(b, c)) out.push(n + ' lies on ' + m); }); });
-                  const w = box(document.querySelector('.cp-work')); if (w.bottom > H || w.right > W || w.left < 0) out.push('today is cut off'); return out; }""")
+                  const w = box(document.querySelector('.cp-work')); if (w.bottom > H || w.right > W || w.left < 0) out.push('today is cut off'); return out.map((x) => x + ' (looking ' + ex + ')'); })()); } return all; }""")
                 check(f"every name can be read in {k} at {w} x {h}", not bad, "; ".join(bad))
             pg.close()
         pg = page("state=siege")

@@ -215,9 +215,9 @@
   var AMBER = [1, .55, .20], TALLOW = [1, .60, .27], RED = [1, .385, .095], EMBER = [1, .33, .075];
   function moment() { return world.at || new Date(); }
   function burning() { // what is lit: by the hour, the work done, and how long nobody came
-    var d = L.dark, dusk = smooth(5, -4, L.sun.alt), gone = smooth(.25, .9, world.away), s = world.study, late = L.sun.alt < 0 ? smooth(23.6, 24.4, hour()) + smooth(5.2, 4.2, hour()) * (hour() < 12 ? 1 : 0) : 0;
+    var d = L.dark, dusk = smooth(5, -4, L.sun.alt), gone = smooth(.25, .9, world.away), s = world.study, hh = hour() < 12 ? hour() + 24 : hour(), late = L.sun.alt < 0 ? smooth(23.2, 24.4, hh) * smooth(29.2, 28.2, hh) : 0, awake = Sky.hash(Math.floor((moment() - 43200000) / 86400000) + 17) > .55; // some nights whoever keeps the stores can't sleep either
     if (P && P.art.indoors) dusk = Math.max(dusk, .75); var b = P && P.art.lamps || {}, vigil = P && P.art.vigil; // in a room some light burns by day; by the sick somebody sits up
-    var o = { fire: mix(mix(.16, 1, Math.pow(clamp(s, 0, 1), .75)), .05, gone), tent: dusk * (1 - gone) * (1 - (vigil ? .35 : .92) * clamp(late, 0, 1)), post: dusk * mix(.75, 1, gone) * (s > .3 || gone > .5 ? 1 : .0), wall: dusk * (1 - gone) * (s > .6 ? 1 : .35), torch: dusk * mix(1, .0, gone), window: dusk * mix(1, .12, gone) * (1 - .6 * clamp(late, 0, 1)), dusk: smooth(5, -4, L.sun.alt), d: d, late: late };
+    var o = { fire: mix(mix(.16, 1, Math.pow(clamp(s, 0, 1), .75)), .05, gone), tent: dusk * (1 - gone) * (1 - (vigil ? .35 : awake ? .5 : .92) * clamp(late, 0, 1)), post: dusk * mix(.75, 1, gone) * (s > .3 || gone > .5 ? 1 : .0), wall: dusk * (1 - gone) * (s > .6 ? 1 : .35), torch: dusk * mix(1, .0, gone), window: dusk * mix(1, .12, gone) * (1 - .6 * clamp(late, 0, 1)), dusk: smooth(5, -4, L.sun.alt), d: d, late: late };
     if (P && P.embers) o.post = mix(o.post, mix(.55, 1, s) * (1 - .9 * gone), P.art.indoors || dusk > .2 ? 1 : .7); // a brazier glows as long as somebody feeds it
     if (world.out && P && (P.art.patches || {}).out1) o.post = 0; // they took their lantern along
     Object.keys(b).forEach(function (k) { if (o[k] != null) o[k] *= b[k]; }); return o;
@@ -327,7 +327,7 @@
   var dark_ = null; function blankDark() { return dark_ || (dark_ = tex(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]))); }
 
   // ---------- the loop ----------
-  var raf = 0, last = 0, touched = 0, drawn = 0, scale_ = 1, ft = [], measured = 0, tried = null, slow = false, hold = false, fps = 0, held = 0, last_ = null;
+  var raf = 0, last = 0, touched = 0, drawn = 0, scale_ = 1, ft = [], measured = 0, tried = null, slow = false, hold = false, fps = 0, held = 0, last_ = null, playing = false, way = null; // playing: between show() and stop(); nothing draws outside of it, whatever is still loading
   function size() { var host = canvas.parentNode, w0 = (host && host.clientWidth) || innerWidth, h0 = (host && host.clientHeight) || innerHeight, r = Math.min(window.devicePixelRatio || 1, Math.sqrt(2.1e6 / (w0 * h0))) * scale_, w = Math.max(320, Math.round(w0 * r)), h = Math.max(180, Math.round(h0 * r)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
   function meter(ms) { // a slow machine gets a coarser picture instead of a stutter
     fps = fps ? fps * .95 + .05 * ms : ms; ft.push(ms); if (ft.length < 50) return; var mid = ft.sort(function (a, b) { return a - b; })[25]; ft = []; measured++; if (measured < 2 || measured === Infinity) return;
@@ -336,10 +336,11 @@
   function frame(t) {
     raf = 0; if (hold || !P || !gl) return; raf = requestAnimationFrame(frame); if (window.Stage && Stage.resting && !Stage.resting()) { last = t; return; }
     var ms = last ? t - last : 16; last = t; if (document.visibilityState !== "visible") return; if (ms < 400) meter(ms); // left alone, it takes it easier
-    var rest = t - touched > 20000 && !last_ && t - drawn < 30; now += Math.min(.05, ms / 1000); if (rest) { held += ms / 1000; return; } var dt = Math.min(.07, ms / 1000 + held); held = 0; drawn = t; size(); var want = wanted(P); if (want !== P.want) { P.want = want; P.wantAt = t; } if (P.made !== want && !P.busy && t - P.wantAt > 140) compose(P, veil > .9).catch(broken); if (P.made) step(dt);
+    var rest = t - touched > 20000 && !last_ && t - drawn < 30; now += Math.min(.05, ms / 1000); if (rest) { held += ms / 1000; return; } var dt = Math.min(.07, ms / 1000 + held); held = 0; drawn = t; size(); var want = wanted(P); if (want !== P.want) { P.want = want; P.wantAt = t; } if (P.made !== want && !P.busy && t - P.wantAt > 140 && !(P.bad === want && t - P.badAt < 30000)) { var pl = P; compose(pl, veil > .9).catch(function (e) { pl.bad = want; pl.badAt = t; broken(e); }); } if (P.made) step(dt);
   }
   window.addEventListener("resize", function () { if (dead && plain) plain.lay(); });
-  function start() { if (!raf && !hold && P && gl) { last = 0; raf = requestAnimationFrame(frame); } }
+  function start() { if (!raf && !hold && playing && P && gl) { last = 0; raf = requestAnimationFrame(frame); } }
+  function stop() { playing = false; asked++; if (raf) cancelAnimationFrame(raf); raf = 0; if (plain) plain.stop(); if (last_) { last_.remove(); last_ = null; } }
   function broken(e) { if (A.report && e) A.report(e); if (gl && gl.isContextLost && gl.isContextLost()) return; }
 
   // ---------- what the game calls ----------
@@ -348,14 +349,15 @@
     canvas = document.createElement("canvas"); canvas.className = "pl-view"; canvas.setAttribute("aria-hidden", "true"); host.insertBefore(canvas, host.firstChild);
     try { gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "default" }); if (gl) build(); } catch (e) { gl = null; if (A.report) A.report(e); }
     if (!gl) { dead = true; canvas.remove(); canvas = null; return false; }
-    var mine = canvas; canvas.addEventListener("webglcontextlost", function (e) { if (canvas !== mine) return; e.preventDefault(); lost(host); }); return true;
+    var mine = canvas; canvas.addEventListener("webglcontextlost", function (e) { if (canvas !== mine) return; e.preventDefault(); lost(); }); return true;
   }
   var losses = 0;
-  function lost(host) { var key = P && P.key; gl = null; P = null; canvas.remove(); canvas = null; strips && (strips.t = {}); starBuf = null; dark_ = null; vaos = {}; if (++losses > 2) { dead = true; if (A.lost) A.lost(); return; } if (key) show(host, key); }
+  /** The graphics card let go: what is on the screen is loaded again where it stands now; anything else when it is next shown. */
+  function lost() { var host = canvas.parentNode, live = playing && way && host && host.isConnected; gl = null; P = null; canvas.remove(); canvas = null; strips && (strips.t = {}); starBuf = null; dark_ = null; vaos = {}; if (++losses > 2) { dead = true; if (A.lost) A.lost(); return; } if (live) show(host, way.key, { lean: way.lean, cut: true }).catch(broken); }
   var asked = 0;
   /** Shows a place. o.side: -1 or 1, which way one walks there; o.world, o.lean ([x, y], z): how it is when it comes up; o.fresh: out of the dark, not over from the last one. */
   function show(host, key, o) {
-    o = o || {}; if (dead || !begin(host)) return plainly(host, key, o); touched = performance.now(); var mine = ++asked, old = P, put = function () { if (o.world) set(o.world); if (o.lean) jump(o.lean[0], o.lean[1]); else jump(null); };
+    o = o || {}; playing = true; way = { key: key, lean: o.lean || null }; if (dead || !begin(host)) return plainly(host, key, o); touched = performance.now(); var mine = ++asked, old = P, put = function () { if (o.world) set(o.world); if (o.lean) jump(o.lean[0], o.lean[1]); else jump(null); };
     if (old && old.key === key) { if (o.cut || o.lean || o.world) { if (!o.fresh && veil > .5) leave(0, true); put(); }  if (o.fresh) veil = 0; veilTo = 1; if (old.made) { size(); steady(old); step(0); } start(); return Promise.resolve(true); }
     return load(key).then(function (pl) {
       if (mine !== asked || !gl) return false; lens(pl);
@@ -398,7 +400,7 @@
   function where(q) { return [(q[0] - win[0]) / win[2], (q[1] - win[1]) / win[3]]; }
 
   window.Place = {
-    init: function (app) { A = app || {}; }, show: show, set: set, look: look, lean: lean, jump: jump, flare: function () { flared = 1; }, where: where, at: at, start: start, stop: function () { if (raf) cancelAnimationFrame(raf); raf = 0; if (plain) plain.stop(); }, veil: function (v) { veilTo = v; }, has: function (key) { return !!(key && ART.places[key] && ART.places[key].sets && ART.places[key].sets.n); }, art: function (key) { return ART.places[key]; },
+    init: function (app) { A = app || {}; }, show: show, set: set, look: look, lean: lean, jump: jump, flare: function () { flared = 1; }, where: where, at: at, start: start, stop: stop, veil: function (v) { veilTo = v; }, has: function (key) { return !!(key && ART.places[key] && ART.places[key].sets && ART.places[key].sets.n); }, art: function (key) { return ART.places[key]; },
     get world() { return world; }, get light() { return L; }, get burn() { return burn; }, get weather() { return W_; }, get gust() { return gust; }, get key() { return P && P.key; }, get dead() { return broke || (dead && !window.Still); }, get plain() { return dead && !broke; }, get fire() { return P ? P.fireNow || 0 : 0; },
     meter: function () { return { ms: fps, scale: scale_, slow: slow, w: canvas ? canvas.width : 0, h: canvas ? canvas.height : 0 }; },
     _look: { get gl() { return gl; }, get P() { return P; }, get canvas() { return canvas; }, eye: eye, hold: function (h) { hold = h; if (!h) start(); }, step: function (dt, n) { size(); for (var i = 0; i < (n || 1); i++) { now += dt; step(dt); } if (gl) gl.finish(); }, time: function (t) { now = t; }, compose: function () { return P ? compose(P) : null; }, someone: function (v) { if (P) { P.someone = v; P.fixed = true; } }, set veil(v) { veil = v; }, isReady: isReady }

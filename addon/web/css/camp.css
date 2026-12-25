@@ -54,7 +54,7 @@ button.cp-line:hover { color: #fff3df; } button.cp-line:hover .kbd { color: var(
 .cp-name .kbd { font-family: var(--font-ui); vertical-align: 2px; height: 20px; min-width: 20px; margin-left: 3px; text-shadow: none; background: rgba(8,6,6,.5); }
 .cp-name em { display: block; font-family: var(--font-ui); font-style: normal; font-size: 14px; font-weight: 500; letter-spacing: .04em; color: #c4b59c; }
 .cp-seen .cp-dot { opacity: .85; } .cp-seen .cp-name { opacity: .92; } .cp-spot.hot .cp-dot { opacity: .85; } .cp-spot.hot .cp-name em { color: var(--ember-2); }
-.cp-spot.away { visibility: hidden; }
+.cp-spot.away { visibility: hidden; } .cp-spot.mute .cp-name { visibility: hidden; } .cp-spot.mute:hover .cp-name { visibility: visible; }
 .cp-spot.up .cp-name { top: auto; bottom: 13px; }
 .cp-spot:hover .cp-dot { opacity: 1; transform: scale(1.5); } .cp-spot:hover .cp-name { opacity: 1; }
 .reduce .pl-last { transition: opacity .2s; }

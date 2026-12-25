@@ -147,13 +147,13 @@
   // ---------- effects ----------
   /** The backdrop: a place of the camp at the scene's own hour and weather where there is a picture of it (camp.js), else the painted silhouette. */
   function setBg(name, hour, sky, fire) {
-    var el = layer(), art = ((window.CAMP_ART || {}).stages || {}), stage = (art[S.ground] || {})[name] || (art["*"] || {})[name], mine = S.bg = { name: name };
+    var el = layer(), art = ((window.CAMP_ART || {}).stages || {}), stage = (art[S.ground] || {})[name] || (art["*"] || {})[name], mine = S.bg = { name: name }, there = stage && ((window.CAMP_ART || {}).places || {})[stage.place], outdoors = there ? !there.indoors : /^(snow|gate|town|row)$/.test((stage && stage.flat) || name);
     if (hour) S.hour = hour; if (sky) S.sky = sky;
     el.classList.remove("fx-cold", "fx-dim");
     if (window.Camp && name !== "black") Camp.backdrop($(".sc-bg", el), S.ground, { bg: name, hour: S.hour, sky: S.sky, fire: fire }).then(function (ok) { if (S && S.bg === mine) { el.classList.toggle("staged", !!ok); el.setAttribute("data-bg", (stage && stage.flat) || name); } });
     else { el.classList.remove("staged"); if (window.Camp) Camp.unstage(); }
     el.setAttribute("data-bg", el.classList.contains("staged") ? el.getAttribute("data-bg") : (stage && stage.flat) || name);
-    if (window.Embers) Embers.setMode(name === "snow" || name === "gate" || name === "town" || name === "row" ? (S.snow ? "snow" : "embers") : "embers");
+    if (window.Embers) Embers.setMode(outdoors ? (S.snow ? "snow" : "embers") : "embers");
   }
   function effect(name) {
     var el = layer(), reduce = S.settings.reduce_motion || S.settings.quick_mode;
