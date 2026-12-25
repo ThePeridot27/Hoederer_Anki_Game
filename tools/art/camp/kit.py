@@ -400,7 +400,7 @@ STONE_TONES = ("#55524c", "#7d776c", "#665c4e")
 JOINT = "#48433b"
 
 
-def wall(p, q, h, z0=0.0, step=.02, course=(.17, .30), wide=(.24, .62), joint=.011, sd=1, rough=.016, holes=(), thick=0.0, damp=.8, soot=(), group=None, lean=0.0, tones=STONE_TONES, top=None, dust=.55):
+def wall(p, q, h, z0=0.0, step=.02, course=(.17, .30), wide=(.24, .62), joint=.011, sd=1, rough=.016, holes=(), thick=0.0, damp=.8, soot=(), group=None, lean=0.0, tones=STONE_TONES, top=None, dust=.55, relief=1.0):
     """A wall face of laid stone from p to q (seen from the side where q lies to the right of p). holes: (u0, u1, v0, v1[, arch])."""
     p, q = np.array(p, float), np.array(q, float)
     d = q - p
@@ -409,7 +409,7 @@ def wall(p, q, h, z0=0.0, step=.02, course=(.17, .30), wide=(.24, .62), joint=.0
     n = np.array((d[1], -d[0]))  # towards the reader when p is on the left
     U, Vv, H, tone, seam = _stones(w, h, step, course, wide, joint, sd, rough)
     edge = np.minimum(np.minimum(U, w - U), h - Vv)
-    H = H * smooth(0, .05, edge)
+    H = H * smooth(0, .05, edge) * relief
     keep = np.ones((U.shape[0] - 1, U.shape[1] - 1), bool)
     uc, vc = (U[:-1, :-1] + U[1:, 1:]) / 2, (Vv[:-1, :-1] + Vv[1:, 1:]) / 2
     for o in holes:
@@ -1306,6 +1306,7 @@ def lantern(at, scale=1.0, lit="lantern", tilt=(0, 0, 0), hook=0.0):
 
 
 FLAMES = []  # where the page has to draw a flame: group, place, size
+OPENINGS = []  # windows and doors of a room: where daylight gets in
 
 
 def sledge(at, rot=0.0, L=1.9, W=.62, load=None):

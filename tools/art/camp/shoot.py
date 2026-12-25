@@ -52,23 +52,28 @@ def light(P):
     bg = w.node_tree.nodes["Background"]
     bg.inputs[0].default_value, bg.inputs[1].default_value = (1, 1, 1, 1), 1.0
     vl = S.view_layers[0]
-    for g in ORDER:
+    order = getattr(P, "ORDER", ORDER)
+    for g in order:
         vl.lightgroups.add(name=g)
     w.lightgroup = "sky"
     f = P.FACING
-    sun("glowE", towards(122, 16, f), 110, 2.2)
-    sun("glowW", towards(238, 16, f), 110, 2.2)
-    sun("sunE", towards(128, 15, f), 1.2, 3.2)
-    sun("sunN", towards(182, 24, f), 1.2, 3.2)
-    sun("sunW", towards(240, 14, f), 1.2, 3.2)
-    sun("moon", towards(148, 40, f), 1.6, 3.2)
-    for i, at in enumerate(K.LIGHTS["fire"]):
+    for name, (bearing, alt), angle, power in (("glowE", (122, 16), 110, 2.2), ("glowW", (238, 16), 110, 2.2), ("sunE", (128, 15), 1.2, 3.2), ("sunN", (182, 24), 1.2, 3.2), ("sunW", (240, 14), 1.2, 3.2), ("moon", (148, 40), 1.6, 3.2)):
+        if name in order:
+            sun(name, towards(*getattr(P, "SUNS", {}).get(name, (bearing, alt)), f), angle, power)
+    for o in K.OPENINGS:  # a room: daylight is looked for where it can come in
+        l = bpy.data.lights.new("portal", "AREA")
+        l.shape, l.size, l.size_y = "RECTANGLE", o["w"], o["h"]
+        l.cycles.is_portal = True
+        q = bpy.data.objects.new("portal", l)
+        q.location, q.rotation_euler = o["at"], Vector(o["into"]).to_track_quat("-Z", "Z").to_euler()
+        K.SCENE.collection.objects.link(q)
+    for i, at in enumerate(K.LIGHTS.get("fire", ())):
         point("fire%d" % (i + 1), at, 200 if i < 2 else 170, .13 if i < 2 else .17)
     n = {}
     for fl in K.FLAMES:
         n[fl["group"]] = n.get(fl["group"], 0) + 1
     for fl in K.FLAMES:
-        point(fl["group"], fl["at"], {"candle": 40, "torch": 120}[fl["kind"]] * (1.6 if fl["group"] == "tent" else 1), {"candle": .022, "torch": .07}[fl["kind"]])
+        point(fl["group"], fl["at"], {"candle": 40, "torch": 120, "coals": 60}[fl["kind"]] * (1.6 if fl["group"] == "tent" else 1), {"candle": .022, "torch": .07, "coals": .11}[fl["kind"]])
     for o in K.GROUPS.get("window", []):  # light that falls out of a window
         me = o.data
         c = sum((Vector(v.co) for v in me.vertices), Vector()) / len(me.vertices)
@@ -113,6 +118,7 @@ def main():
     t = time.time()
     S = K.fresh()
     K.FLAMES.clear()
+    K.OPENINGS.clear()
     K.LIGHTS = {}
     P = importlib.import_module(A.place)
     P.build(A.deep, A.variant) if A.variant else P.build(A.deep)
@@ -153,7 +159,9 @@ def main():
         x, y = x * math.cos(yaw) - y * math.sin(yaw), x * math.sin(yaw) + y * math.cos(yaw)
         return [round(.5 + f * x / y / W, 5), round((1 - P.CAM["horizon"]) - f * z / y / H, 5), round(y, 3)]
     meta = {"size": P.SIZE, "fov": P.CAM["fov"], "horizon": P.CAM["horizon"], "facing": P.FACING, "eye": P.CAM["at"], "groups": {g: i + 1 for i, g in enumerate(sorted(K.GROUPS))},
-            "flames": [dict(fl, page=page(fl["at"])) for fl in K.FLAMES], "fire": {"at": P.FIRE, "page": page((*P.FIRE, 0))}, "order": ORDER, "inside": getattr(K, "INSIDE", None)}
+            "flames": [dict(fl, page=page(fl["at"])) for fl in K.FLAMES], "order": getattr(P, "ORDER", ORDER), "indoors": bool(getattr(P, "INDOORS", False)), "inside": getattr(K, "INSIDE", None)}
+    if getattr(P, "FIRE", None):
+        meta["fire"] = {"at": P.FIRE, "page": page((P.FIRE + (0,))[:3]), "size": getattr(P, "FLAME", 1.0)}
     if A.crop:  # as it was cut: whole points of the picture
         rx, ry = S.render.resolution_x, S.render.resolution_y
         x0, y0, x1, y1 = [float(v) for v in A.crop.split(",")]

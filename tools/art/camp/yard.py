@@ -214,7 +214,7 @@ def rampart():
     return at
 
 
-def stores():
+def stores(shelves=True):
     """Canvas over a ridge pole, a lamp inside. The long side is towards the reader."""
     A, B = np.array((-6.55, 9.85)), np.array((-3.15, 8.15))
     d = (B - A) / np.hypot(*(B - A))
@@ -288,10 +288,14 @@ def stores():
     wd = wood("board", "#22170e", "#493320", "#775839", along=2)
     for u, o in ((L - .75, .55), (L - .75, -.95)): barrel(at(u, o, 0), .80, .27)
     for k in range(3): plank(at(L - .95 + k * .19, .92, .83), at(L - .95 + k * .19, -1.18, .83), .18, .035, mat=wd)
-    for z in (.95, 1.45):
+    if not shelves:  # on the march everything stays in its crates
+        for u, o, z, s_ in ((.7, -.95, 0, (.62, .46, .42)), (1.35, -1.0, 0, (.58, .44, .42)), (.95, -.95, .43, (.60, .44, .38)), (2.0, -.95, 0, (.60, .44, .42))):
+            q = at(u, o, z)
+            crate(tuple(q), s_, .5)
+    for z in (.95, 1.45) if shelves else ():
         plank(at(.35, -.95, z), at(2.4, -.95, z), .30, .03, mat=wd)
-    for u in (.38, 1.4, 2.38): beam(at(u, -.95, 0), at(u, -.95, 1.65), .05, .05, wd)
-    for u, z, r_ in ((.6, .97, .08), (.85, .97, .06), (1.1, .97, .09), (1.7, .97, .07), (2.0, .97, .09), (.7, 1.47, .07), (1.2, 1.47, .08), (1.9, 1.47, .06), (2.2, 1.47, .08)):
+    for u in (.38, 1.4, 2.38) if shelves else (): beam(at(u, -.95, 0), at(u, -.95, 1.65), .05, .05, wd)
+    for u, z, r_ in () if not shelves else ((.6, .97, .08), (.85, .97, .06), (1.1, .97, .09), (1.7, .97, .07), (2.0, .97, .09), (.7, 1.47, .07), (1.2, 1.47, .08), (1.9, 1.47, .06), (2.2, 1.47, .08)):
         lathe([(0, 0), (r_ * .8, 0), (r_, r_ * .5), (r_ * .9, r_ * 1.8), (r_ * .5, r_ * 2.2), (r_ * .55, r_ * 2.5), (0, r_ * 2.5)], plain("crock", "#6b5a48", .45, vary=.4), at(u, -.95, z), n=26)
     for u, o in ((1.3, -.70), (1.75, -.62), (2.3, -.55)): sack(at(u, o, 0), rot=u * 3)
     # someone stands between the lamp and the canvas, in one line with the reader's eye, so that the shadow keeps a person's shape
@@ -537,9 +541,8 @@ def bucket(at, s=1.0):
     return turn(it, at, scale=s)
 
 
-def foreground(deep=False):
-    K.seed(21)
-    # the sledge on the right, loaded and lashed
+def loaded():
+    """The sledge on the right, loaded and lashed."""
     def load():
         sack((-.45, .02, .30), (.24, .19, .20), .4)
         sack((-.02, -.06, .30), (.25, .19, .22), 1.7)
@@ -547,7 +550,9 @@ def foreground(deep=False):
         sack((-.24, .02, .56), (.22, .18, .16), 2.4, tie=False)
         for x in (-.42, .02, .40): rope((x, -.30, .28), (x + .03, .30, .28), .009, -.38)
     sledge((4.35, 5.35, .0), rot=2.05, load=load)
-    # chopping block, axe, split wood
+
+
+def block_and_axe(deep=False):
     cx, cy = -2.75, 5.35
     log((cx, cy, -.05), (cx + .01, cy, .42), .23)
     turn(axe(), (cx - .02, cy - .02, .42), (0, 0, -18))
@@ -555,6 +560,12 @@ def foreground(deep=False):
         a, r = K.R.uniform(0, 6.283), K.R.uniform(.35, .95)
         px, py, t = cx + r * math.cos(a) * 1.2, cy + r * math.sin(a) * .7, K.R.uniform(0, 3.14)
         split_log((px - .2 * math.cos(t), py - .2 * math.sin(t), .03), (px + .2 * math.cos(t), py + .2 * math.sin(t), .05), .075)
+
+
+def foreground(deep=False):
+    K.seed(21)
+    loaded()
+    block_and_axe(deep)
     # the woodpile, dry under the walk
     for row in range(9):
         for k in range(17 - row // 3):
@@ -649,7 +660,7 @@ def infirmary():
     icicles(at(-.4, h - .19, over), at(L + .4, h - .19, over), 60, (.05, .36), 14)
 
 
-def beyond():
+def beyond(near=True):
     """What is outside: the hill falling away, firs, the ridge across the valley with its rows of fires."""
     n, m = 1100, 520
     X, Y = np.meshgrid(np.linspace(-1150, 1150, n), np.linspace(260, 1500, m))
@@ -681,6 +692,8 @@ def beyond():
     col = np.repeat((c0 * (1 - white[:, None]) + K.SNOW * white[:, None])[:, None], 13, 1)
     mesh("wood", V.reshape(-1, 3), (F[None] + np.arange(N)[:, None, None] * 13).reshape(-1, 3), K.painted("far", grain=.01, bump=0), col.reshape(-1, 3), group="far")
     K.RIDGE = (X, Y, Z)
+    if not near:
+        return
     K.seed(31)
     kinds = [(3, 13.0, .34), (4, 15.0, .28), (6, 11.0, .40)]
     for x, y, z in ((-16, 27, -3.5), (-10.0, 25, -3), (-13, 21.5, -2), (-6.4, 23, -2.2), (-8.0, 29, -3), (8.8, 24, -5.0), (11.9, 21.5, -3.4), (14.6, 24, -3.2), (17.8, 21, -2.0), (13.2, 29, -4.0), (3.4, 38, -12), (20.5, 26, -2.5), (-19, 23, -2), (10.4, 33, -6), (17.0, 31, -3)):
@@ -711,6 +724,13 @@ def build(deep=False, variant=""):
     well()
     foreground(deep)
     near = [o for o in K.SCENE.objects if o.type == "MESH" and o not in big and o.name.split(".")[0] not in ("ground", "wall", "roof", "cap", "cheek", "reveal", "split")]
+    settle(big, -12.6, 13.0, 4.4, 20.5, .032, .26 if not deep else .50, .24, ground=g.field, steep=1.5, sd=3, thin=.75, pass_by=.28 if deep else 0)
+    snow_on(near, g, deep)
+    beyond()
+
+
+def snow_on(near, g, deep, box=(-7.2, 9.4, 4.2, 14.8)):
+    """What lies on the small things, but for what the fire warms and where people sit."""
     fx, fy = FIRE
 
     def warm(X, Y, Z):  # nothing lies on what the fire warms, or where someone sits
@@ -720,10 +740,8 @@ def build(deep=False, variant=""):
         crate_ = smooth(.42, .60, np.hypot(X - fx - 1.72, Y - fy + .35))
         seat = np.hypot(X - a[0] - u * (b - a)[0], Y - a[1] - u * (b - a)[1])
         return smooth(.9, 2.3, d) * (.35 + .65 * smooth(1.8, 3.2, d)) * smooth(.42, .62, seat) * crate_
-    settle(big, -12.6, 13.0, 4.4, 20.5, .032, .26 if not deep else .50, .24, ground=g.field, steep=1.5, sd=3, thin=.75, pass_by=.28 if deep else 0)
     skip = {"canvas", "canvasback", "canvasend"}
     cloths = [o for k_ in skip for o in K.GROUPS.get(k_, [])]
-    settle([o for o in near if o not in cloths], -7.2, 9.4, 4.2, 14.8, .0125, .060 if not deep else .20, .055 if not deep else .12, ground=g.field, sd=5, bare=None if deep else warm, **({"steep": .70, "thin": .10, "calm": 5.0} if deep else {}))
+    settle([o for o in near if o not in cloths], *box, .0125, .060 if not deep else .20, .055 if not deep else .12, ground=g.field, sd=5, bare=None if deep else warm, **({"steep": .70, "thin": .10, "calm": 5.0} if deep else {}))
     if deep:
         settle(cloths, -8.6, -1.6, 6.0, 11.8, .015, .17, .30, ground=g.field, sd=7, steep=1.5, thin=.45, group="canvassnow")
-    beyond()
