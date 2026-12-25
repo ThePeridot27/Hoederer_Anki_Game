@@ -171,7 +171,7 @@
   function wanted(pl) { return [depth_(pl), patches(pl).join("+")].join("|"); }
   /** Lays the state of the place together: snow, what burns, what lies about. Its pictures leave the graphics card again. */
   function compose(pl, seen) {
-    var state = wanted(pl); if (pl.made === state || pl.busy) return pl.busy || Promise.resolve(); var k = +state.split("|")[0], ps = patches(pl), need = [], art = pl.art, whole = !pl.made || pl.k !== k, dir = BASE + pl.key.replace(".", "/") + "/";
+    var state = wanted(pl); if (pl.made === state || pl.busy) return pl.busy || Promise.resolve(); var k = +state.split("|")[0], ps = patches(pl), need = [], art = pl.art, gone = (pl.had || []).some(function (n) { return /^kit_/.test(n) && ps.indexOf(n) < 0; }), whole = !pl.made || pl.k !== k || gone, dir = BASE + pl.key.replace(".", "/") + "/";
     if (whole && k < 1 && !pl.set.n) need.push(fetchSet(pl.key, "n").then(function (s) { pl.set.n = s; })); if (whole && k > 0 && !pl.set.d) need.push(fetchSet(pl.key, "d").then(function (s) { pl.set.d = s; })); if (whole && k > 0 && k < 1 && !pl.order) need.push(image(dir + "order.webp").then(function (i) { pl.order = i; }));
     ps.forEach(function (n) { if (!pl.patch[n]) need.push(Promise.all([image(dir + "p_" + n + "_l.webp"), image(dir + "p_" + n + "_c.webp")].concat(/^logs/.test(n) ? [image(dir + "p_" + n + "_f.webp")] : [])).then(function (i) { pl.patch[n] = i; })); });
     pl.busy = Promise.all(need).then(function () {
@@ -198,7 +198,7 @@
       DYN.forEach(function (g, j) { g.forEach(function (n, i) { if (has(n)) layer(T[j ? "_b" : "_a"], 1 << i, n); }); });
       layer(T._c, 15, "c"); layer(T._x, 1, "z"); layer(T._x, 2, "a"); layer(T._x, 8, "g");
       gl.colorMask(true, true, true, true); if (whole) cloth(pl, u, W, H, k); if (order) gl.deleteTexture(order); ps.forEach(function (n) { var p = art.patches[n]; if (p.t) { gl.deleteTexture(p.t); p.t = null; } });
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.BLEND); ps.forEach(function (n) { if (pl.patch[n][2]) { if (pl.front) gl.deleteTexture(pl.front); pl.front = tex(0, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, pl.patch[n][2]); pl.frontAt = art.patches[n].at; } }); pl.made = state; pl.k = k; pl.lit = 0; pl.busy = null; if (k <= 0) pl.set.d = null; if (k >= 1) pl.set.n = null;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.BLEND); ps.forEach(function (n) { if (pl.patch[n][2]) { if (pl.front) gl.deleteTexture(pl.front); pl.front = tex(0, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, pl.patch[n][2]); pl.frontAt = art.patches[n].at; } }); pl.made = state; pl.had = ps; pl.k = k; pl.lit = 0; pl.busy = null; if (k <= 0) pl.set.d = null; if (k >= 1) pl.set.n = null;
       if (gl.getError()) throw new Error("the graphics card refused the camp's pictures");
     });
     pl.busy.catch(function () { pl.busy = null; }); return pl.busy;

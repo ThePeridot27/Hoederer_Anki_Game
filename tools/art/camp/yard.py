@@ -487,8 +487,8 @@ def bought(what):
         tube([(-1.30, 7.02, .035), (-1.06, 7.20, .19), (-.84, 7.38, .33), (-.62, 7.54, .43), (-.46, 7.66, .475)], .022, wood("haft", "#4a3018", "#85602f", "#b48c50", along=0), 12)
     elif what == "whetstone":  # on the block, a wet mark round it
         stone = plain("whet", "#565c60", .55, vary=.35, scale=60, bump=.25, dist=.001)
-        beam((-2.72, 5.21, .545), (-2.53, 5.17, .545), .066, .050, stone, rough=.001)
-        lathe([(0, 0), (.030, 0), (.034, .004), (.034, .040), (.030, .042), (.028, .006), (0, .006)], iron("tin", "#5b5a56", "#6b5138", .45), (-2.91, 5.20, .512), n=26)
+        beam((-2.735, 5.175, .462), (-2.555, 5.215, .466), .062, .046, stone, rough=.001)
+        lathe([(0, 0), (.030, 0), (.034, .004), (.034, .040), (.030, .042), (.028, .006), (0, .006)], iron("tin", "#5b5a56", "#6b5138", .45), (-2.835, 5.215, .438), n=26)
 
 
 def seats(deep=False, variant=""):
@@ -729,7 +729,7 @@ def build_shadow():
     return stores()
 
 
-CROPS = {"logs": (.560, .625, .700, .880), "day": (.680, .640, .860, .835), "kit_boots": (.305, .745, .394, .875), "kit_baskets": (.395, .700, .490, .865), "kit_whetstone": (.140, .855, .285, .975)}  # which part of the picture a variant changes
+CROPS = {"logs": (.560, .625, .700, .880), "day": (.680, .640, .860, .835), "kit_boots": (.305, .745, .394, .875), "kit_baskets": (.395, .700, .490, .865), "kit_whetstone": (.120, .775, .225, .870)}  # which part of the picture a variant changes
 
 
 def build(deep=False, variant=""):

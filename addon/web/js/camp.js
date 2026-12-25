@@ -93,7 +93,7 @@ window.Camp = (function () {
   function leave(keepSound) { if (!on && !stage) return; on = false; stage = null; busy++; going = false; clearTimeout(grow); clearTimeout(quiet); document.body.classList.remove("on-place", "cp-still", "cp-seen"); if (window.Place) Place.stop(); if (!keepSound && window.Around) Around.stop(); }
   function go(dir) { var k = beside(dir); if (!k || going) return false; going = true; if (window.Around && Around.walked) Around.walked(dir, !!ART.places[k].indoors, world()); U.go(k, dir); return true; }
   /** Up to a thing, and into what it opens. */
-  function up(s) { var a = s && doing(s); if (!a || going) return; Place.lean([s.at[0], s.at[1]], 1.55); going = true; setTimeout(function () { going = false; U.act(a); if (on) Place.lean(null); }, calm() ? 0 : 330); }
+  function up(s) { var a = s && doing(s); if (!a || going) return; Place.lean([s.at[0], s.at[1]], 1.55); going = true; setTimeout(function () { going = false; if (!on) return; U.act(a); if (on) Place.lean(null); }, calm() ? 0 : 330); } // whoever began to study meanwhile is left alone
 
   // ---------- what lies over the picture ----------
   var names = null;

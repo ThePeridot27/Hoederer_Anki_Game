@@ -149,10 +149,10 @@ def today(variant):
         for u in (-.2, .2): tube([(x + u, y - .22, z), (x + u, y - .18, z + .15), (x + u, y + .02, z + .22), (x + u, y + .24, z + .14), (x + u, y + .28, z)], .009, rope_, 6)
     elif variant == "day3":  # boughs cut for the beds, and the axe that cut them
         for k_, (u, w, a, h_) in enumerate(((-.40, .06, 82, .10), (-.36, -.10, 76, .13), (-.30, .16, 90, .18), (-.38, .02, 79, .24), (-.26, -.06, 86, .30), (-.34, .10, 74, .35))):
-            for o in K.plant((71 + k_ % 3, 1.5, .30), (x + u * .8, y + w * .8, z + h_ * .8), size=.50):
+            for o in K.plant((71 + k_ % 3, 1.5, .30), (x + u * .8 - .08, y + w * .8, z + h_ * .8), size=.50):
                 o.rotation_euler = (math.radians(K.R.uniform(-12, 12)), math.radians(a), math.radians(K.R.uniform(-14, 14)))
-        log((x + .62, y - .16, z - .02), (x + .63, y - .15, z + .24), .105, cut=True)
-        K.turn(yard.axe(), (x + .60, y - .17, z + .27), (0, 0, -24))
+        log((x + .27, y - .46, z - .02), (x + .28, y - .45, z + .22), .100, cut=True)
+        K.turn(yard.axe(), (x + .25, y - .47, z + .25), (0, 0, -24))
 
 
 def build(deep=False, variant=""):
