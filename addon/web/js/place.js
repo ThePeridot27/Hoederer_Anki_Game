@@ -336,7 +336,7 @@
   function frame(t) {
     raf = 0; if (hold || !P || !gl) return; raf = requestAnimationFrame(frame); if (window.Stage && Stage.resting && !Stage.resting()) { last = t; return; }
     var ms = last ? t - last : 16; last = t; if (document.visibilityState !== "visible") return; if (ms < 400) meter(ms); // left alone, it takes it easier
-    var rest = t - touched > 20000 && !last_ && t - drawn < 30; now += Math.min(.05, ms / 1000); if (rest) { held += ms / 1000; return; } var dt = Math.min(.07, ms / 1000 + held); held = 0; drawn = t; size(); var want = wanted(P); if (want !== P.want) { P.want = want; P.wantAt = t; } if (P.made !== want && !P.busy && t - P.wantAt > 140 && !(P.bad === want && t - P.badAt < 30000)) { var pl = P; compose(pl, veil > .9).catch(function (e) { pl.bad = want; pl.badAt = t; broken(e); }); } if (P.made) step(dt);
+    var idle = t - touched, rest = idle > 20000 && !last_ && t - drawn < (idle > 240000 ? 62 : 30); // after 20 seconds 30 pictures a second, after four minutes 15 now += Math.min(.05, ms / 1000); if (rest) { held += ms / 1000; return; } var dt = Math.min(.07, ms / 1000 + held); held = 0; drawn = t; size(); var want = wanted(P); if (want !== P.want) { P.want = want; P.wantAt = t; } if (P.made !== want && !P.busy && t - P.wantAt > 140 && !(P.bad === want && t - P.badAt < 30000)) { var pl = P; compose(pl, veil > .9).catch(function (e) { pl.bad = want; pl.badAt = t; broken(e); }); } if (P.made) step(dt);
   }
   window.addEventListener("resize", function () { if (dead && plain) plain.lay(); });
   function start() { if (!raf && !hold && playing && P && gl) { last = 0; raf = requestAnimationFrame(frame); } }
