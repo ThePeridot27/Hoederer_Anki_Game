@@ -15,6 +15,7 @@ PLACES      ground.place ->
   wall       a room: how far away its last wall is; weather begins behind it.  vigil: somebody sits up here all night
   chimneys, pot, far    smoke, steam, small fires a long way off (rows on a hillside: page x from, to, height on it, how many)
   spots      what can be gone up to: name, where on the page, what it does (and its key, printed beside it); up: its name stands over it
+  lit        a small flame that belongs to a piece: it burns while the piece stands there
   out        which lamp a pair on the road has taken along
   sounds     where each sound comes from, in metres from the eye: x right, y away
   shadow     whose shadow can fall on the canvas (a clip made by figure.py)
@@ -55,6 +56,7 @@ PLACES = {
     "toll.sick": {
         "name": "The infirmary",
         "lamps": {"wall": .7, "tent": .40, "post": .8}, "daylight": 90.0, "wall": 5.2, "vigil": 1, "seams": [[0, .0, 1, .16], [.50, .86, 1, 1]],
+        "lit": {"kit_lamp": {"at": [.58, 3.895, .981], "group": "tent", "kind": "candle", "size": .034}},
         "far": [[.405, .46, .42, 3], [.40, .465, .62, 1]],
         "spots": [
             {"id": "shelf", "name": "The medic's shelf", "at": [.64, .455], "do": "studies", "key": "2"},

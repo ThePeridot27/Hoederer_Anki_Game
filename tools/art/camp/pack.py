@@ -39,7 +39,7 @@ def steer(cat):
     """What the page has to know that isn't in a picture: names, spots, sounds, which place is next to which, which backdrop is where."""
     for key, e in cat.get("places", {}).items():
         p = PLACES.get(key, {})
-        for k in ("name", "chimneys", "pot", "spots", "sounds", "lamps", "daylight", "day", "wall", "vigil", "stove", "out"):
+        for k in ("name", "chimneys", "pot", "spots", "sounds", "lamps", "daylight", "day", "wall", "vigil", "stove", "out", "lit"):
             e.pop(k, None)
             if p.get(k):
                 e[k] = p[k]
@@ -399,7 +399,8 @@ def piece(name, crop, alb, L, z, metres, alpha, glow, j, out, e):
     sheet = np.zeros((rows * H, 5 * W), np.float32)
     for i, t in enumerate(tiles):
         sheet[(i // 5) * H:(i // 5 + 1) * H, (i % 5) * W:(i % 5 + 1) * W] = t
-    s = webp(f"{out}/p_{name}_l.webp", sheet, 82) + webp(f"{out}/p_{name}_c.webp", srgb(alb), 88)
+    # in a room a piece can stand before a window: there distance has to be exact, or everything gets a black rim
+    s = webp(f"{out}/p_{name}_l.webp", sheet, 101 if j.get("indoors") and z.max() - z.min() > .3 else 82) + webp(f"{out}/p_{name}_c.webp", srgb(alb), 88)
     if name.startswith("logs") and j.get("fire"):  # and what of it stands in front of the flames
         s += webp(f"{out}/p_{name}_f.webp", cv2.GaussianBlur((metres < j["fire"]["page"][2] - .16).astype(np.float32), (0, 0), 1.1), 88)
     e.setdefault("patches", {})[name] = {"at": [round(v, 6) for v in crop], "w": W, "h": H, "rows": rows}

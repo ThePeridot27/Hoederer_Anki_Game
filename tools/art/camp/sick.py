@@ -48,11 +48,11 @@ def desk():
     for i in range(4): lathe([(0, 0), (.030, 0), (.034, .02), (.034, .05), (.030, .07), (0, .07)], plain("bandage", "#a89c86", .95, vary=.2, scale=60, bump=.5), to(.30 + .045 * i - .02 * (i > 1), .12 - .05 * (i % 2), 1.16 + (.0)), n=26, tilt=(0, 0, 0))
 
 
-def oil(x, y, z, group="tent", s=1.0):
+def oil(x, y, z, group="tent", s=1.0, lit=True):
     B = plain("brass", "#8a6a34", .32, 1.0, vary=.3, scale=14, bump=.15)
     lathe([(0, 0), (.058 * s, 0), (.060 * s, .008 * s), (.030 * s, .020 * s), (.026 * s, .036 * s), (.052 * s, .056 * s), (.058 * s, .084 * s), (.046 * s, .108 * s), (.024 * s, .118 * s), (.026 * s, .132 * s), (0, .134 * s)], B, (x, y, z), n=40)
     tube([(x + .024 * s, y, z + .122 * s), (x + .044 * s, y - .006, z + .122 * s)], .003, B, 6)
-    K.FLAMES.append({"group": group, "at": (x, y, z + .165 * s), "size": .040 * s, "kind": "candle"})
+    if lit: K.FLAMES.append({"group": group, "at": (x, y, z + .165 * s), "size": .040 * s, "kind": "candle"})
 
 
 def skull(at):
@@ -105,7 +105,8 @@ def bought(what, desk_=(1.18, 3.98, .766)):
     elif what == "satchel": satchel((-1.98, Y1 - .06, 1.60))
     elif what == "pins": notes((x - .23, Y1 - .012, 1.03))
     elif what == "slips": slips((x + .27, y - .20, t))
-    elif what == "lamp": oil(x - .60, y - .085, t + .073, s=.86)  # on the two books nobody has asked for
+    elif what == "lamp": oil(x - .60, y - .085, t + .073, s=.86, lit=False)  # its flame is drawn by the page (lit, in places.py): a light of its own would end at the edge of the piece
+        # on the two books nobody has asked for
 
 
 def notes(at, wall=True):
