@@ -729,7 +729,7 @@ def build_shadow():
     return stores()
 
 
-CROPS = {"logs": (.560, .625, .700, .880), "day": (.680, .640, .860, .835), "kit_boots": (.305, .745, .394, .875), "kit_baskets": (.395, .700, .490, .865), "kit_whetstone": (.120, .775, .225, .870)}  # which part of the picture a variant changes
+CROPS = {"logs": (.560, .625, .700, .880), "day": (.680, .640, .860, .835), "kit_boots": (.305, .745, .394, .875), "kit_baskets": (.395, .700, .490, .865), "kit_whetstone": (.120, .775, .262, .870)}  # which part of the picture a variant changes
 
 
 def build(deep=False, variant=""):

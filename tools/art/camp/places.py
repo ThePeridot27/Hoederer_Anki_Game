@@ -70,7 +70,7 @@ PLACES = {
     },
     # only behind scenes: nobody lives there
     "toll.ledger": {"name": "The ledger room", "lamps": {"tent": .5, "post": .6, "wall": .5}, "daylight": 30.0, "wall": 5.0, "vigil": 1, "spots": [], "sounds": {"fire": [8, 8], "wall": [-3, 2], "trees": [-20, 30]}},
-    "toll.passage": {"name": "The passage", "lamps": {"tent": .5, "post": .7, "wall": .8}, "daylight": 24.0, "wall": 9.6, "spots": [], "sounds": {"fire": [-8, 6], "wall": [2, 5], "trees": [20, 30]}},
+    "toll.passage": {"name": "The passage", "lamps": {"tent": .6, "post": .8, "wall": .9}, "daylight": 60.0, "wall": 9.6, "spots": [], "sounds": {"fire": [-8, 6], "wall": [2, 5], "trees": [20, 30]}},
     "march.halt": {
         "name": "The halt",
         "pot": [1.75, 7.5, 1.16],

@@ -120,6 +120,33 @@ def layers(P, order):
     return alb, out
 
 
+def small(mask, most, grow=2):
+    """Only the specks of a mask: few points, and not a long crack either."""
+    n, lab, st, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), connectivity=8)
+    keep = np.array([False] + [w * h <= most * 2.5 and s_ <= most and max(w, h) <= 5 * min(w, h) for _, _, w, h, s_ in st[1:]])
+    return cv2.dilate(keep[lab].astype(np.uint8), np.ones((2 * grow + 1,) * 2, np.uint8)) > 0
+
+
+def mend(P, L):
+    """A room is never quite tight: here and there a point of daylight gets in between two boards. Outside nobody would see it, on a dark beam it is a white dot."""
+    W = P["Combined"].shape[1]
+    most = 70 * (W / 2240) ** 2
+    c = P["Combined"].copy()
+    hole = small(c[..., 3] < .5, most)
+    c[..., 3][hole] = 1.0
+    P["Combined"] = c
+    P["Depth.Z"] = np.where(hole, cv2.erode(np.minimum(P["Depth.Z"], 4000).astype(np.float32), np.ones((15, 15), np.uint8)), P["Depth.Z"])
+    count = 0
+    for g in L:
+        if g.startswith(("sky", "glow", "sun", "moon")):
+            v = L[g].astype(np.float32)
+            calm = cv2.morphologyEx(v, cv2.MORPH_OPEN, np.ones((13, 13), np.uint8))
+            dots = small(v > 4 * calm + .02 * np.percentile(v, 99.5), most * 3) | hole
+            L[g] = np.where(dots, calm, v)
+            count += int(dots.sum())
+    print("mended", int(hole.sum()), "points of sky,", count, "of daylight")
+
+
 def distance(P):
     a = P["Combined"][..., 3]
     z = P["Depth.Z"]
@@ -202,6 +229,8 @@ def place(A):
         P = load(f"{d}/{n}.exr", A.over if tag == "n" else A.over_deep)
         jj = json.load(open(f"{d}/{n}.json"))
         alb, L = layers(P, j["order"])
+        if j.get("indoors"):
+            mend(P, L)
         H, W = alb.shape[:2]
         if tag == "n":
             before = lum(alb)
