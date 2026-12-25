@@ -57,6 +57,7 @@ button { font: inherit; color: inherit; }
 @keyframes breathe { 50% { opacity: .65; } }
 
 /* ---------- top bar ---------- */
+body .topbar { background-repeat: no-repeat !important; } /* or its first row shows again under a see-through edge */
 .topbar { display: flex; align-items: center; justify-content: space-between; padding: 14px 28px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, rgba(16,13,13,.92), rgba(16,13,13,.6)); }
 .brand { display: flex; align-items: center; gap: 12px; }
 .sigil { width: 34px; height: 34px; color: var(--ember); filter: drop-shadow(0 0 8px rgba(229,100,46,.45)); }

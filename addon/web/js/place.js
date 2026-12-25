@@ -9,7 +9,7 @@
  *   compose()  when what stands or lies there changes: snow, tracks, logs on the fire, things on a crate
  *   steady()   when the light changes slowly: sky, sun, moon, windows (about once a second at most)
  *   frame()    every frame: flames, canvas, snow, smoke, the eye
- * Without WebGL2, still() works the same picture out once a minute on the processor.
+ * Without WebGL2, still.js works the same picture out once a minute on the processor.
  *
  * Place.show(key, world) shows one; Place.set(world) changes the hour, the weather, how much was studied, days away.
  */
@@ -229,9 +229,12 @@
   /** A point of the place, as the eye has it: x right, y away, z up. */
   function from(pl, at) { var x = at[0] - pl.art.eye[0], y = at[1] - pl.art.eye[1]; return [x * pl.cy - y * pl.sy, x * pl.sy + y * pl.cy, (at[2] || 0) - pl.art.eye[2]]; }
   function side(pl, az, alt) { var r = turn_(pl, az) * Math.PI / 180; return .5 + pl.fx * Math.tan(clamp(r, -1.35, 1.35)); }
+  function slowly(pl) { // what sky, sun, moon and windows give, each in its colour
+    relight(pl);
+    var az = L.sun.az, e = smooth(182, 128, az), w = smooth(182, 240, az), n = 1 - Math.max(e, w), g = L.evening ? 1 : 0, wi = window_(); return { sky: L.sky, glowE: scale(L.glow, 1 - g), glowW: scale(L.glow, g), sunE: scale(L.sunl, e), sunN: scale(L.sunl, n), sunW: scale(L.sunl, w), moon: L.moonl, wall: scale(TALLOW, burn.wall * L.flame * 1.1), window: scale(AMBER, wi * L.flame * .62) };
+  }
   function steady(pl) { // sky, sun, moon and windows into one picture
-    var T = pl.tex, u; relight(pl); gl.bindFramebuffer(gl.FRAMEBUFFER, T.still.f); gl.viewport(0, 0, pl.w, pl.h); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(vaos.add); u = use("add");
-    var az = L.sun.az, e = smooth(182, 128, az), w = smooth(182, 240, az), n = 1 - Math.max(e, w), g = L.evening ? 1 : 0, hi = pl.art.sets.n.hi, wi = window_(), c = { sky: L.sky, glowE: scale(L.glow, 1 - g), glowW: scale(L.glow, g), sunE: scale(L.sunl, e), sunN: scale(L.sunl, n), sunW: scale(L.sunl, w), moon: L.moonl, wall: scale(TALLOW, burn.wall * L.flame * 1.1), window: scale(AMBER, wi * L.flame * .62) };
+    var T = pl.tex, u, c = slowly(pl), hi = pl.art.sets.n.hi; gl.bindFramebuffer(gl.FRAMEBUFFER, T.still.f); gl.viewport(0, 0, pl.w, pl.h); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(vaos.add); u = use("add");
     SLOW.forEach(function (k) { if (!T[k]) return; var q = c[k]; if (q[0] + q[1] + q[2] < 1e-4) return; bind(u.uS, 0, T[k].t); gl.uniform3f(u.uC, q[0] * hi[k], q[1] * hi[k], q[2] * hi[k]); gl.drawArrays(gl.TRIANGLES, 0, 6); });
     gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); pl.lit = now; pl.key = pl.key;
   }
@@ -245,10 +248,10 @@
     var c = a.flames.filter(function (q) { return q.kind === "coals"; })[0]; pl.embers = !!c && c.group === "post"; pl.fire = a.fire || (c ? { at: c.at, page: c.page, coals: true } : { at: [0, 9, 0], page: [-9, -9, 9], coals: true });
     pl.flames = a.flames.map(function (q) { return { at: from(pl, q.at), group: q.group, kind: q.kind, size: q.size }; }); }
   function windowOf(pl) { // which part of the picture shows: a little less than all of it, so that there is room to look around
-    var asp = canvas.width / canvas.height, pa = pl.art.size[0] / pl.art.size[1], h = Math.min(.955, .955 * pa / asp), w = h * asp / pa; if (w > .98) { h *= .98 / w; w = .98; } h /= eye.z; w /= eye.z;
+    var asp = frameOf ? frameOf : canvas.width / canvas.height, pa = pl.art.size[0] / pl.art.size[1], h = Math.min(.955, .955 * pa / asp), w = h * asp / pa; if (w > .98) { h *= .98 / w; w = .98; } h /= eye.z; w /= eye.z;
     var x = eye.cx - w / 2 + (1 - w) * .5 * eye.x * (eye.z > 1.01 ? .25 : .92), y = eye.cy - h / 2 + (1 - h) * .5 * eye.y * (eye.z > 1.01 ? .25 : 1); return [clamp(x, 0, 1 - w), clamp(y, 0, 1 - h), w, h];
   }
-  var win = [0, 0, 1, 1], move = [0, 0, .11];
+  var frameOf = 0, win = [0, 0, 1, 1], move = [0, 0, .11];
   function share(u, pl) { gl.uniform4f(u.uWin, win[0], win[1], win[2], win[3]); gl.uniform3f(u.uLens, pl.fx, pl.fy, pl.hz); gl.uniform3f(u.uMove, move[0], move[1], move[2]); gl.uniform1f(u.uT, now % 3600); }
   function hide(u, pl) { bind(u.uAux, 2, pl.tex._x.t); gl.uniform2f(u.uFar, pl.art.near, pl.art.octaves); gl.uniform2f(u.uRes, canvas.width, canvas.height); }
   function step(dt) {
@@ -335,6 +338,7 @@
     var ms = last ? t - last : 16; last = t; if (document.visibilityState !== "visible") return; if (ms < 400) meter(ms); // left alone, it takes it easier
     var rest = t - touched > 20000 && !last_ && t - drawn < 30; now += Math.min(.05, ms / 1000); if (rest) { held += ms / 1000; return; } var dt = Math.min(.07, ms / 1000 + held); held = 0; drawn = t; size(); var want = wanted(P); if (want !== P.want) { P.want = want; P.wantAt = t; } if (P.made !== want && !P.busy && t - P.wantAt > 140) compose(P, veil > .9).catch(broken); if (P.made) step(dt);
   }
+  window.addEventListener("resize", function () { if (dead && plain) plain.lay(); });
   function start() { if (!raf && !hold && P && gl) { last = 0; raf = requestAnimationFrame(frame); } }
   function broken(e) { if (A.report && e) A.report(e); if (gl && gl.isContextLost && gl.isContextLost()) return; }
 
@@ -351,13 +355,28 @@
   var asked = 0;
   /** Shows a place. o.side: -1 or 1, which way one walks there; o.world, o.lean ([x, y], z): how it is when it comes up; o.fresh: out of the dark, not over from the last one. */
   function show(host, key, o) {
-    o = o || {}; if (!begin(host)) return Promise.resolve(false); touched = performance.now(); var mine = ++asked, old = P, put = function () { if (o.world) set(o.world); if (o.lean) jump(o.lean[0], o.lean[1]); else jump(null); };
+    o = o || {}; if (dead || !begin(host)) return plainly(host, key, o); touched = performance.now(); var mine = ++asked, old = P, put = function () { if (o.world) set(o.world); if (o.lean) jump(o.lean[0], o.lean[1]); else jump(null); };
     if (old && old.key === key) { if (o.cut || o.lean || o.world) { if (!o.fresh && veil > .5) leave(0, true); put(); }  if (o.fresh) veil = 0; veilTo = 1; if (old.made) { size(); steady(old); step(0); } start(); return Promise.resolve(true); }
     return load(key).then(function (pl) {
       if (mine !== asked || !gl) return false; lens(pl);
       return waitFor(isReady, mine).then(function () { if (mine !== asked || !gl) return false; if (old && P === old && old.made && !o.fresh) { leave(o.side || 0); veil = 1; } else veil = 0; if (P) drop(P, true); P = pl; put(); size(); relight(pl); return Promise.all([compose(pl), shade(pl)]); }).then(function (r) { if (r === false || mine !== asked) return false; veilTo = 1; now = now || 1; step(0); arrive(); start(); return true; });
     });
   }
+  /** No graphics card to speak of: the same picture from the processor (still.js). */
+  var plain = null;
+  function plainly(host, key, o) {
+    if (!window.Still || broke) return Promise.resolve(false); var mine = ++asked; if (o.world) Object.keys(o.world).forEach(function (k) { world[k] = o.world[k]; }); if (o.lean) jump(o.lean[0], o.lean[1]); else jump(null);
+    plain = plain || Still({ flames: function () { return { im: strips, art: ART.flames }; }, moved: function () { if (A.moved) A.moved(); }, window: function (pl, h) { frameOf = h ? h.clientWidth / Math.max(1, h.clientHeight) : 16 / 9; eye.x = eye.y = 0; return win = windowOf(pl); },
+      now: function () { var a = scale(L.sky, 260), q = Math.max(a[0], a[1], a[2], 1); return { burn: burn, snow: W_.snow, wet: W_.wet, gust: W_.wind, flake: a.map(function (v) { return clamp(v / q * 190 + 40, 60, 240); }) }; },
+      light: function (pl) {
+        var c = slowly(pl), F = pl.fire.coals ? 0 : burn.fire, inside = pl.art.indoors, fl = inside ? Math.max(L.flame, .52) : L.flame, ex = L.exposure * mix(1, .86, L.cover * L.day) * mix(1, 1.55, L.dark * (1 - smooth(0, .5, F))) * (1 - world.dim * .55), day = inside ? mix(1, pl.art.daylight || 1, L.day) : 1, g = Math.pow(F, 1.15) * fl * ex, by = {};
+        Object.keys(c).forEach(function (k) { by[k] = scale(c[k], ex * (k === "wall" || k === "window" ? 1 : day)); }); by.fire1 = scale(RED, g * .34); by.fire2 = scale(RED, g * .46); by.fire3 = scale(RED, g * .46 * smooth(.15, .7, F)); by.tent = scale(TALLOW, 1.75 * burn.tent * fl * ex); by.post = scale(pl.embers ? EMBER : TALLOW, .9 * burn.post * fl * ex); by.torch = scale(RED, .72 * burn.torch * fl * ex); pl.fireNow = pl.fire.coals ? burn.post * .32 : Math.pow(F, 1.15); gust = W_.wind;
+        return { by: by, zen: scale(L.zenith, ex), hor: scale(L.horizon, ex), fog: .0022 + W_.mist * .056 + W_.snow * .006, fogC: scale(mix3(L.horizon, scale(L.sky, 1.35), .45), ex * mix(1, .92, W_.mist)), room: inside ? pl.art.wall || 7 : 2.5 };
+      } });
+    if (P && P.key === key && plain.canvas) { if (plain.canvas.parentNode !== host) { var n = plain.canvas.nextSibling; if (n) host.insertBefore(n, host.firstChild); host.insertBefore(plain.canvas, n); } plain._draw(); plain.start(); return Promise.resolve(true); }
+    return load(key).then(function (pl) { if (mine !== asked) return false; lens(pl); P = pl; plain.show(host, pl, depth_(pl) === 1 ? "d" : "n"); return true; }).catch(function (e) { broke = true; broken(e); return false; });
+  }
+  var broke = false;
   /** The place one leaves stays as a picture until the next one is there, and then goes over into it. */
   function leave(side, soon) {
     if (!P || !P.made || !canvas.parentNode) return; if (last_) last_.remove(); last_ = document.createElement("canvas"); last_.className = "pl-last"; last_.width = Math.min(1280, canvas.width); last_.height = Math.round(last_.width * canvas.height / canvas.width); last_.dataset.side = side; draw(P); last_.getContext("2d").drawImage(canvas, 0, 0, last_.width, last_.height); canvas.parentNode.insertBefore(last_, canvas.nextSibling); if (soon) requestAnimationFrame(arrive);
@@ -370,17 +389,17 @@
     if (s) all.push(image(dir + "s_" + Object.keys(s)[0] + ".webp").then(function (i) { if (gl && P === pl) pl.shadow = grey(i); }));
     return Promise.all(all).catch(broken);
   }
-  function set(w) { Object.keys(w).forEach(function (k) { world[k] = w[k]; }); if (P && gl) { relight(P); P.lit = 0; } }
+  function set(w) { Object.keys(w).forEach(function (k) { world[k] = w[k]; }); if (P && gl) { relight(P); P.lit = 0; } else if (P && plain) { relight(P); plain.again(); } }
   function look(x, y) { touched = performance.now(); eye.tx = clamp(x, -1, 1); eye.ty = clamp(y, -1, 1); }
   function jump(at, z) { lean(at, z); eye.z = eye.tz; eye.cx = eye.tcx; eye.cy = eye.tcy; }
-  function lean(at, z) { touched = performance.now(); if (!at) { eye.tz = 1; eye.tcx = eye.tcy = .5; } else { eye.tz = z || 2; eye.tcx = at[0]; eye.tcy = at[1]; } }
+  function lean(at, z) { touched = performance.now(); if (!at) { eye.tz = 1; eye.tcx = eye.tcy = .5; } else { eye.tz = z || 2; eye.tcx = at[0]; eye.tcy = at[1]; } if (dead && plain && P) { eye.z = eye.tz; eye.cx = eye.tcx; eye.cy = eye.tcy; plain.lay(); } }
   function at(x, y) { return [win[0] + x * win[2], win[1] + y * win[3]]; }
   /** Where a point of the picture is in the window now, 0..1. */
   function where(q) { return [(q[0] - win[0]) / win[2], (q[1] - win[1]) / win[3]]; }
 
   window.Place = {
-    init: function (app) { A = app || {}; }, show: show, set: set, look: look, lean: lean, jump: jump, flare: function () { flared = 1; }, where: where, at: at, start: start, stop: function () { if (raf) cancelAnimationFrame(raf); raf = 0; }, veil: function (v) { veilTo = v; }, has: function (key) { return !!(key && ART.places[key] && ART.places[key].sets && ART.places[key].sets.n); }, art: function (key) { return ART.places[key]; },
-    get world() { return world; }, get light() { return L; }, get burn() { return burn; }, get weather() { return W_; }, get gust() { return gust; }, get key() { return P && P.key; }, get dead() { return dead; }, get fire() { return P ? P.fireNow || 0 : 0; },
+    init: function (app) { A = app || {}; }, show: show, set: set, look: look, lean: lean, jump: jump, flare: function () { flared = 1; }, where: where, at: at, start: start, stop: function () { if (raf) cancelAnimationFrame(raf); raf = 0; if (plain) plain.stop(); }, veil: function (v) { veilTo = v; }, has: function (key) { return !!(key && ART.places[key] && ART.places[key].sets && ART.places[key].sets.n); }, art: function (key) { return ART.places[key]; },
+    get world() { return world; }, get light() { return L; }, get burn() { return burn; }, get weather() { return W_; }, get gust() { return gust; }, get key() { return P && P.key; }, get dead() { return broke || (dead && !window.Still); }, get plain() { return dead && !broke; }, get fire() { return P ? P.fireNow || 0 : 0; },
     meter: function () { return { ms: fps, scale: scale_, slow: slow, w: canvas ? canvas.width : 0, h: canvas ? canvas.height : 0 }; },
     _look: { get gl() { return gl; }, get P() { return P; }, get canvas() { return canvas; }, eye: eye, hold: function (h) { hold = h; if (!h) start(); }, step: function (dt, n) { size(); for (var i = 0; i < (n || 1); i++) { now += dt; step(dt); } if (gl) gl.finish(); }, time: function (t) { now = t; }, compose: function () { return P ? compose(P) : null; }, someone: function (v) { if (P) { P.someone = v; P.fixed = true; } }, set veil(v) { veil = v; }, isReady: isReady }
   };

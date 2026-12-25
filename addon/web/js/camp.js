@@ -67,18 +67,18 @@ window.Camp = (function () {
   // ---------- coming, going ----------
   function begin() { // once: how the place talks back
     if (begin.done) return; begin.done = true;
-    Place.init({ report: U.report, moved: move, lost: function () { if (on) U.table(); } });
+    Place.init({ report: U.report, moved: move, lost: function () { if (on) U.go(here, 0); } });
     window.addEventListener("pointermove", function (e) { if (!on) return; var was = mouse; mouse = [e.clientX, e.clientY]; if (was && Math.abs(was[0] - mouse[0]) + Math.abs(was[1] - mouse[1]) < 3) return; Place.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); wake(); });
     document.addEventListener("click", function (e) { var b = on && e.target.closest && e.target.closest("[data-spot]"); if (b) { e.preventDefault(); up(spots[+b.dataset.spot]); } });
   }
   /** Puts the camp on the screen. how: {at: a place, side: -1 or 1} */
   function open(o, how) {
     how = how || {}; begin(); var r = row(); if (how.at && r.indexOf(how.at) >= 0) here = how.at; if (r.indexOf(here) < 0) here = home();
-    U.draw(html(o), "place"); document.body.classList.add("on-place"); on = true; stage = null; U.locus(ART.places[here].name); U.keys([["←", ""], ["→", "Walk"], ["Space", "War table"]].filter(function (k) { return k[0] === "Space" || beside(-1) || beside(1); }));
+    U.draw(html(o), "place"); document.body.classList.add("on-place"); on = true; document.querySelectorAll(".cp-spot").forEach(function (b) { b._x = b._w = b._d = b._out = null; }); stage = null; U.locus(ART.places[here].name); U.keys([["←", ""], ["→", "Walk"], ["Space", "War table"]].filter(function (k) { return k[0] === "Space" || beside(-1) || beside(1); }));
     var w = world(), host = document.querySelector(".cp-view"), from = shown.study == null || shown.things == null ? null : shown, first = Object.assign({}, w); clearTimeout(grow);
     if (from && from.ground === ground()) { if (from.study < w.study - .02) first.study = from.study; if (from.away > w.away) first.away = from.away; }
     var mine = ++busy; Place.show(host, here, { side: how.side || 0, world: first }).then(function (ok) {
-      if (mine !== busy) return; going = false; if (!ok) { if (on) U.table(); return; } place(); move(); wake(true); sound();
+      if (mine !== busy) return; going = false; if (!ok) { if (on) U.table(); return; } move(); wake(true); sound();
       if (first.study !== w.study || first.away !== w.away) grow = setTimeout(function () { rise(first, w); }, 900); // what was studied shows now: wood on the fire, the snow cleared
     }).catch(function (e) { going = false; U.report(e); if (on) U.table(); });
     shown = { ground: ground(), study: w.study, away: w.away, things: w.things };
@@ -95,10 +95,13 @@ window.Camp = (function () {
   function up(s) { var a = s && doing(s); if (!a || going) return; Place.lean([s.at[0], s.at[1]], 1.55); going = true; setTimeout(function () { going = false; U.act(a); if (on) Place.lean(null); }, calm() ? 0 : 330); }
 
   // ---------- what lies over the picture ----------
-  function place() { document.querySelectorAll(".cp-spot").forEach(function (b, i) { b._at = spots[i] && spots[i].at; }); }
   function move() { // the names stay on their things while the eye moves
     if (!on) return; var v = document.querySelectorAll(".cp-spot"), h = document.querySelector(".cp-spots"); if (!h || !v.length) return; var W = h.clientWidth, H = h.clientHeight;
-    for (var i = 0; i < v.length; i++) { var s = spots[+v[i].dataset.spot]; if (!s) continue; var p = Place.where(s.at), x = Math.round(p[0] * W * 2) / 2, y = Math.round(p[1] * H * 2) / 2; if (v[i]._x !== x || v[i]._y !== y) { v[i]._x = x; v[i]._y = y; v[i].style.transform = "translate(" + x + "px," + y + "px)"; } }
+    for (var i = 0; i < v.length; i++) {
+      var b = v[i], s = spots[+b.dataset.spot]; if (!s) continue; var p = Place.where(s.at), x = Math.round(p[0] * W * 2) / 2, y = Math.round(p[1] * H * 2) / 2; if (b._x === x && b._y === y) continue;
+      b._x = x; b._y = y; b.style.transform = "translate(" + x + "px," + y + "px)"; var n = b.lastElementChild, half = (b._w = b._w || n.offsetWidth) / 2 + 14, out = x < 8 || x > W - 8 || y < 60 || y > H - 8; // the name stays in the window; what is out of sight has none
+      if (b._out !== out) { b._out = out; b.classList.toggle("away", out); } var d = Math.round(Math.max(half, Math.min(W - half, x)) - x); if (b._d !== d) { b._d = d; n.style.marginLeft = d + "px"; }
+    }
   }
   /** Names show while one looks around; left alone, everything but the camp goes away. */
   function wake(arrived) {

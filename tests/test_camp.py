@@ -73,7 +73,8 @@ def test_every_place_is_whole():
             assert set(s["hi"]) == set(e["lights"])
         for n in e.get("patches", {}):
             assert os.path.exists(os.path.join(d, f"p_{n}_l.webp")) and os.path.exists(os.path.join(d, f"p_{n}_c.webp")), (key, n)
-        assert e["name"] and e["spots"] and e["sounds"]["fire"]
+        assert e["name"] and e["sounds"]["fire"]
+        assert e.get("spots") or not any(key in g["row"] for g in a["grounds"].values()), key  # where one can go, there is something to do
         assert bool(e.get("wall")) == bool(e.get("indoors"))
     for g, v in a["grounds"].items():  # home is there, or nothing of it is yet
         have = [k for k in v["row"] if k in a["places"]]

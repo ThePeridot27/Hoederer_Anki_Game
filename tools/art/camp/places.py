@@ -67,6 +67,9 @@ PLACES = {
         ],
         "sounds": {"fire": [3.0, 5.5], "voices": [6, -6], "hall": [8, -8], "torches": [4, 4], "wall": [-4, 4], "trees": [-10, 40], "canvas": [4.4, 6.6], "well": [6, -8], "flag": [-6, -3], "far": [-20, 90]},
     },
+    # only behind scenes: nobody lives there
+    "toll.ledger": {"name": "The ledger room", "lamps": {"tent": .5, "post": .6, "wall": .5}, "daylight": 30.0, "wall": 5.0, "vigil": 1, "spots": [], "sounds": {"fire": [8, 8], "wall": [-3, 2], "trees": [-20, 30]}},
+    "toll.passage": {"name": "The passage", "lamps": {"tent": .5, "post": .7, "wall": .8}, "daylight": 24.0, "wall": 9.6, "spots": [], "sounds": {"fire": [-8, 6], "wall": [2, 5], "trees": [20, 30]}},
     "march.halt": {
         "name": "The halt",
         "pot": [1.75, 7.5, 1.16],
@@ -78,6 +81,26 @@ PLACES = {
         ],
         "sounds": dict(YARD_SOUNDS, hall=[-7, 12], well=[4, 8], wall=[8, 20], trees=[4, 26], far=[-30, 140]),
         "shadow": "counting",
+    },
+    "march.sledge": {
+        "name": "Under the canvas",
+        "lamps": {"wall": .55, "post": .9},
+        "spots": [
+            {"id": "table", "name": "The war table", "at": [.655, .655], "do": "table", "key": "Space"},
+            {"id": "shelf", "name": "The medic's chest", "at": [.335, .57], "do": "studies", "key": "2"},
+            {"id": "desk", "name": "Plan today", "at": [.145, .70], "do": "plan", "key": "P"},
+            {"id": "book", "name": "Your word-book", "at": [.545, .60], "do": "ledgers", "key": "L", "sub": "the ledgers", "up": 1},
+        ],
+        "sounds": {"fire": [6.9, 2.75], "canvas": [0, 4.6], "voices": [7.5, 6], "hall": [9, 8], "well": [12, 7], "wall": [-6, 12], "trees": [-3, 24], "far": [-40, 120], "watch": [[8, 14], [2, 17]], "chop": [10, 7], "drip": [2, 4]},
+    },
+    "march.trail": {
+        "name": "The edge of the trees",
+        "spots": [
+            {"id": "water", "name": "The stream", "at": [.735, .80], "do": "mind", "key": "R", "sub": "Reflection"},
+            {"id": "way", "name": "The way on", "at": [.535, .60], "do": "map", "key": "M", "sub": "the map"},
+            {"id": "back", "name": "The valley behind", "at": [.265, .50], "do": "journal", "sub": "the journal"},
+        ],
+        "sounds": {"fire": [-7.2, 2.55], "voices": [-8, 1], "hall": [-10, -2], "canvas": [-9, 3], "well": [2.5, 6], "wall": [-8, 14], "trees": [6, 14], "far": [-60, 160], "watch": [[-6, 6], [1, 9]], "chop": [-12, 2]},
     },
 }
 
@@ -95,12 +118,13 @@ STAGES = {
         "wall": {"place": "toll.wall", "flat": "wall"},
         "yard": {"place": "toll.yard", "flat": "gate"},
         "gate": {"place": "toll.yard", "lean": [.44, .50], "near": 1.5, "flat": "gate"},
-        "ledger": {"flat": "ledger"},
-        "door": {"flat": "door"},
+        "ledger": {"place": "toll.ledger", "flat": "ledger"},
+        "storeroom": {"place": "toll.passage", "lean": [.42, .56], "near": 1.25, "flat": "door"},
+        "door": {"place": "toll.passage", "lean": [.52, .46], "near": 1.45, "flat": "door"},
     },
     "*": {
         "camp": {"place": "march.halt", "flat": "snow"},
-        "snow": {"place": "march.trail", "flat": "snow"},
+        "snow": {"place": "march.trail", "lean": [.38, .47], "near": 1.22, "flat": "snow"},
         "wartable": {"place": "march.sledge", "flat": "wartable"},
         "kitchen": {"flat": "wartable"},
         "office": {"flat": "ledger"},

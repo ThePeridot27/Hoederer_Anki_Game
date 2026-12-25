@@ -106,6 +106,7 @@ class GameWindow(QDialog):
                 base + "js/reflection_art.js",
                 base + "js/camp_art.js",
                 base + "js/sky.js",
+                base + "js/still.js",
                 base + "js/place.js",
                 base + "js/around.js",
                 base + "js/camp.js",
