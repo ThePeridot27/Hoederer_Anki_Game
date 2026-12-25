@@ -40,8 +40,8 @@ def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--no-sandbox"])
 
-        def page(query: str, width=1280, height=680):
-            pg = browser.new_page(viewport={"width": width, "height": height})
+        def page(query: str, width=1280, height=680, b=None):
+            pg = (b or browser).new_page(viewport={"width": width, "height": height})
             pg.on("pageerror", lambda e: errors.append(str(e)))
             pg.goto(base + "?map=early&" + query)
             pg.wait_for_timeout(350)
@@ -210,8 +210,10 @@ def main() -> int:
         press(pg, "ArrowRight", "Enter", wait=700)
         check("Enter breaks the next seal", st(pg, "G.supplies") == 184, st(pg, "G.supplies"))
 
-        # the screen must not go dark between two cards: that read as the whole window flashing
-        pg = page("state=siege&first=studies&chest=some", 1280, 720)
+        # the screen must not go dark between two cards: that read as the whole window flashing. In a browser of its own:
+        # beside all the pages left open above, too few pictures are recorded to say anything
+        alone = p.chromium.launch(args=["--no-sandbox"])
+        pg = page("state=siege&first=studies&chest=some", 1280, 720, alone)
         cdp, frames, marks = pg.context.new_cdp_session(pg), [], []
 
         def on_frame(e):
@@ -232,7 +234,8 @@ def main() -> int:
             seen = [v for (t, _), v in zip(frames, light) if m - 0.05 <= t < m + 0.55]
             if len(seen) > 2:
                 dips.append(round(min(seen) / min(seen[0], seen[-1]), 2))
-        check("no blink between cards", dips and min(dips) > 0.85, dips)
+        check("no blink between cards", len(dips) == len(marks) and min(dips) > 0.85, [len(frames), dips])
+        alone.close()
 
         # plan today, settings
         pg = page("state=siege&first=studies")
