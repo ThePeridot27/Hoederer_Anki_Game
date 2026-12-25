@@ -25,7 +25,11 @@ def shell(x0, x1, y0, y1, h, sd=1, left=(), right=(), back=(), step=.02, soot=((
         for i in range(n):
             x = x0 + (i + .5) * (x1 - x0) / n
             plank((x, y0, -.018 + K.R.uniform(-.004, .004)), (x, y1, -.018 + K.R.uniform(-.004, .004)), (x1 - x0) / n - .008, .035, mat=BOARD())
-    # nothing outside may shine in but through the openings
+    # nothing outside may shine in but through the openings: neither between the boards nor under the walls
+    dark = plain("inside", "#0a0807", vary=.1, bump=0)
+    mesh("under", [(x0 - .7, y0 - 3, -.075), (x1 + .7, y0 - 3, -.075), (x1 + .7, y1 + .35, -.075), (x0 - .7, y1 + .35, -.075)], [(0, 1, 2, 3)], dark, soft=False)
+    for a, b in (((x0 - .06, y0 - 1), (x0 - .06, y1 + .06)), ((x0 - .06, y1 + .06), (x1 + .06, y1 + .06)), ((x1 + .06, y1 + .06), (x1 + .06, y0 - 1))):
+        mesh("under", [(*a, -.08), (*b, -.08), (*b, .012), (*a, .012)], [(0, 1, 2, 3)], dark, soft=False)
     mesh("lid", [(x0 - .6, y0 - 3, h + 3.4), (x1 + .6, y0 - 3, h + 3.4), (x1 + .6, y1 + .6, h + 3.4), (x0 - .6, y1 + .6, h + 3.4)], [(0, 1, 2, 3)], plain("inside", "#0a0807", vary=.1, bump=0))
     for a, b in (((x0 - .55, y0 - 3), (x0 - .55, y1 + .55)), ((x1 + .55, y1 + .55), (x1 + .55, y0 - 3)), ((x1 + .6, y0 - 3), (x0 - .6, y0 - 3))):
         mesh("outer", [(*a, h - .4), (*b, h - .4), (*b, h + 3.4), (*a, h + 3.4)], [(0, 1, 2, 3)], plain("inside", "#0a0807", vary=.1, bump=0))

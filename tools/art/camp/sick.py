@@ -66,6 +66,125 @@ def skull(at):
         tube([(x + s * (.024 + .030 * math.sin(t * .9)), y + .018 + .028 * math.sin(t), z + .088 + .026 * math.cos(t) - .010) for t in np.linspace(-.4, 4.1, 12)], .0105, plain("horn", "#5a4a38", .7, vary=.5, scale=60, bump=.6), 10, taper=.25)
 
 
+# what comes from Dagmar's stall and belongs to the shelf: each at its own spot, so that they never lie on one another
+CROPS = {"kit_ribbon": (.604, .690, .641, .805), "kit_bell": (.686, .655, .718, .738), "kit_glass": (.571, .630, .601, .716), "kit_wax": (.654, .698, .685, .738), "kit_kettle": (.729, .640, .782, .752),
+         "kit_herbs": (.452, .210, .502, .400), "kit_board": (.459, .415, .519, .610), "kit_almanac": (.748, .400, .798, .580), "kit_index": (.592, .790, .690, .968), "kit_satchel": (.168, .455, .240, .700)}
+
+
+def bought(what, desk_=(1.18, 3.98, .766)):
+    if what == "all":  # to look at
+        for k in CROPS: bought(k[4:], desk_)
+        return
+    K.seed(35)
+    x, y, t = desk_
+    B = plain("brass", "#8a6a34", .32, 1.0, vary=.3, scale=14, bump=.15)
+    if what == "ribbon": ribbon((x - .20, y - .10, t + .034), y - .325)
+    elif what == "bell":
+        with K.made() as it:
+            lathe([(.052, 0), (.050, .004), (.041, .016), (.034, .040), (.024, .060), (.008, .068), (.006, .072), (.0, .072)], B, n=40)
+            lathe([(.010, .072), (.012, .078), (.008, .092), (.012, .112), (.010, .126), (0, .130)], R.OAK(), n=20)
+        K.turn(it, (x + .35, y - .17, t), (0, 0, 0), 1.0)
+    elif what == "glass": sandglass((x - .385, y + .17, t))
+    elif what == "wax":
+        W = plain("wax", "#7d1a14", .35, vary=.2, scale=20, bump=.1)
+        tube([(x + .10, y - .23, t + .010), (x + .20, y - .20, t + .010)], .0075, W, 10)
+        lathe([(0, 0), (.015, .001), (.017, .004), (.013, .006), (0, .005)], W, (x + .15, y - .275, t + .004), n=22, wob=.12)
+        lathe([(0, 0), (.011, 0), (.011, .010), (.007, .016), (.010, .034), (.008, .048), (0, .050)], R.OAK(), (x + .215, y - .265, t), n=18)
+    elif what == "kettle":
+        from yard import kettle
+        kettle((x + .715, y - .13, t), .62)
+    elif what == "herbs":
+        for u, v, c, sd in ((-.06, 3.45, "#5c5a34", 41), (.10, 3.47, "#4b5236", 42)): R.herbs((u, v, H - .30), 15, .30, sd, c)
+    elif what == "board": slate((.075, Y1 - .035, 1.37))
+    elif what == "almanac": almanac((2.17, Y1 - .025, 1.47))
+    elif what == "index": drawers((x + .02, y - .12, 0))
+    elif what == "satchel": satchel((-1.98, Y1 - .06, 1.60))
+
+
+def ribbon(at, edge):
+    """Red, in the book where one stopped, and out over the edge of the desk."""
+    x, y, z = at
+    s = np.linspace(0, 1, 60)
+    Y = np.where(s < .45, y - (y - edge) * s / .45, edge - .012 - .004 * np.sin((s - .45) * 14))
+    Z = np.where(s < .45, z - .026 * (s / .45) ** 2 + .006, z - .020 - (s - .45) * .30)
+    X = x + .018 * np.sin(s * 6)
+    P = np.stack([np.stack([X + o, Y, Z + .001 * abs(o) * 60], -1) for o in (-.011, -.004, .004, .011)])
+    K.sheet(P, K.cloth("ribbon", "#9a1c14", "#5c100c", through=0), group="ribbon", thick=.0015)
+
+
+def sandglass(at):
+    x, y, z = at
+    m = R.OAK()
+    for zz in (0, .150): lathe([(0, 0), (.040, 0), (.043, .004), (.043, .010), (.038, .014), (0, .014)], m, (x, y, z + zz), n=36)
+    for a in (.4, 2.5, 4.6): tube([(x + .034 * math.cos(a), y + .034 * math.sin(a), z + .012), (x + .034 * math.cos(a), y + .034 * math.sin(a), z + .152)], .0032, m, 8)
+    bulb = [(.0245 * math.sin(math.pi * (.10 + .86 * q)) ** .7 + .0022, .014 + .068 * q) for q in np.linspace(0, 1, 14)]
+    G = plain("sandglass", "#8b9a9a", .08, vary=.05, bump=0)
+    G.node_tree.nodes["Principled BSDF"].inputs["Transmission Weight"].default_value = .92
+    lathe(bulb, G, (x, y, z), n=34)
+    lathe([(r, .164 - h) for r, h in reversed(bulb)], G, (x, y, z), n=34)
+    S = plain("sand", "#b08a4c", .95, vary=.2, scale=120, bump=.3)
+    lathe([(0, .016), (.017, .016), (.020, .026), (.012, .038), (0, .046)], S, (x, y, z), n=26)
+    lathe([(0, .096), (.004, .098), (.013, .110), (.019, .122), (0, .120)], S, (x, y, z), n=26)
+
+
+def slate(at):
+    """What was lost today, written up once more: strokes, no words."""
+    x, y, z = at
+    n, m = 190, 240
+    U, V = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, m))
+    k = np.zeros_like(U)
+    r = np.random.default_rng(4)
+    for i in range(7):
+        v, e = .74 - i * .24, r.uniform(.1, .72)
+        on = (np.abs(V - v - .015 * np.sin(U * 30 + i)) < .045 * (.5 + .5 * np.abs(np.sin(U * 41 + i * 2)))) * (U > -.80) * (U < e) * (K.fbm(U * 14 + i, V * 3, 2, 6) > -.18)
+        k = np.maximum(k, on * .8)
+        if i in (1, 2, 4): k = np.maximum(k, .8 * (np.abs(V - v) < .010) * (U > -.86) * (U < e + .05))
+    base = np.array(K.hexc("#1d2224")) * (1 + .3 * K.fbm(U * 2, V * 2, 5, 7)[..., None]) + .035 * K.smooth(.0, .6, K.fbm(U * 1.2, V * 1.6, 3, 8))[..., None]
+    col = base * (1 - k[..., None]) + np.array(K.hexc("#c9c6ba")) * k[..., None]
+    w, h = .36, .46
+    K.mesh("sheet", np.stack([x + U * w / 2, y + 0 * U, z + V * h / 2], -1).reshape(-1, 3), K.grid_faces(n, m), K.painted("slateboard", .85, grain=60, bump=.12), np.clip(col, 0, 1).reshape(-1, 3))
+    for a, b in (((-1, -1), (1, -1)), ((-1, 1), (1, 1)), ((-1, -1), (-1, 1)), ((1, -1), (1, 1))): beam((x + a[0] * w / 2, y, z + a[1] * h / 2), (x + b[0] * w / 2, y, z + b[1] * h / 2), .032, .030, R.OAK())
+    K.rope((x - .12, y, z + h / 2 + .01), (x, y - .01, z + h / 2 + .10), .003, 0); K.rope((x + .12, y, z + h / 2 + .01), (x, y - .01, z + h / 2 + .10), .003, 0)
+
+
+def almanac(at):
+    x, y, z = at
+    p = R.paper((0, 0, 0), .19, .27, 0, 12, .006, lambda U, V: .75 * (np.maximum(np.abs(np.sin(U * 11)), 0) < .10) * (V < .55) * (np.abs(U) < .85) + .75 * (np.abs(np.sin(V * 10)) < .08) * (V < .55) * (np.abs(U) < .85) + .6 * (np.hypot(U * .7, V - .78) < .13), "#bfae86", 120)
+    K.turn(p, (x, y - .01, z), (90, 0, 2))
+    plank((x - .10, y - .014, z + .135), (x + .10, y - .014, z + .138), .022, .012, up=(0, 1, 0), mat=R.OAK())
+    K.rope((x - .07, y - .01, z + .14), (x, y - .01, z + .21), .002, 0); K.rope((x + .07, y - .01, z + .14), (x, y - .01, z + .21), .002, 0)
+
+
+def drawers(at):
+    """Two drawers, one language in each."""
+    x, y, z = at
+    m = wood_("cabinet")
+    w, d, h = .46, .32, .34
+    K.mesh("cabinet", R._box(x, y, z + h / 2, w, d, h), R.BOXF, m, soft=False)
+    plank((x - w / 2 - .015, y, z + h + .010), (x + w / 2 + .015, y, z + h + .010), d + .03, .022, mat=m)
+    for k in (0, 1):
+        zz = z + .095 + k * .155
+        K.mesh("drawer", R._box(x, y - d / 2 - .006, zz, w - .05, .016, .130), R.BOXF, R.BOARD(), soft=False)
+        lathe([(0, 0), (.014, 0), (.011, .014), (.016, .024), (0, .030)], plain("brass", "#8a6a34", .32, 1.0, vary=.3, scale=14, bump=.15), (x, y - d / 2 - .014, zz - .012), n=18, tilt=(90, 0, 0))
+        K.mesh("label", R._box(x, y - d / 2 - .0150, zz + .034, .085, .002, .030), R.BOXF, plain("label", "#c2b48e", .9, vary=.1), soft=False)
+
+
+def satchel(at):
+    x, y, z = at
+    L = plain("satchel", "#5a3019", .55, vary=.45, scale=9, bump=.35, dist=.004)
+    tube([(x, y + .03, z + .10), (x, y - .06, z + .09)], .010, iron(), 8)
+    for s in (-1, 1): tube([(x, y - .03, z + .10), (x + s * .07, y - .03, z - .02), (x + s * .135, y - .035, z - .22)], .010, L, 8)
+    lump((x, y - .05, z - .36), (.165, .055, .150), L, .035, sub=5, flat=.4)
+    n, m = 30, 24
+    T, S = np.meshgrid(np.linspace(-1, 1, n), np.linspace(0, 1, m))
+    K.sheet(np.stack([x + T * (.168 - .02 * S ** 3), y - .055 - .058 * np.sin(np.clip(S * 2.2, 0, 1.5)) - .004 * np.cos(T * 3), z - .235 - .170 * S ** 1.2 - .012 * T ** 2 * S], -1), L, group="flap", thick=.005)
+    for s in (-1, 1): plank((x + s * .075, y - .124, z - .34), (x + s * .075, y - .122, z - .45), .020, .005, up=(1, 0, 0), mat=plain("strap", "#2a1c12", .6)); lathe([(.012, 0), (.012, .004), (.008, .004), (.008, 0)], plain("brass", "#8a6a34", .32, 1.0, vary=.3, scale=14, bump=.15), (x + s * .075, y - .128, z - .42), n=16, tilt=(90, 0, 0))
+
+
+def wood_(name):
+    return K.wood(name, "#1f130c", "#4a2d1a", "#7c5532", along=0, rough=.55)
+
+
 def bed():
     R.cot((-1.42, 2.42, 0), 1.98, .80, .44, -90)
     # by its head: a crate on end with a candle, a cup, and a book full of somebody's own hand
@@ -108,6 +227,7 @@ def build(deep=False, variant=""):
     room()
     desk()
     bed()
+    if variant.startswith("kit_"): bought(variant[4:])
     from yard import beyond
     beyond()
     for o in K.GROUPS.get("far", []):  # let down, so that the window has some sky

@@ -113,7 +113,9 @@ def run():
         js("document.querySelector('.sc-title') && document.querySelector('.sc-title').textContent", "scene_title")
         js("window.__d1 = null; __drive('1').then(function (n) { window.__d1 = n; });")
         until("window.__d1 !== null && !!document.querySelector('[data-action=\\'siege-begin\\']')", 30000)
-        js("document.querySelector('.t-big b') && document.querySelector('.t-big b').textContent", "camp_number")
+        until("Camp.on && Place.key === Camp.here", 30000)
+        js("document.querySelector('.cp-first p b').textContent", "camp_number")
+        js("[Camp.here, !!Place.plain, !!document.querySelector('.cp-view .pl-view'), !!document.querySelector('.cp-man .speech')].join()", "camp_place")
         def check_prologue():
             prog = win.state.data["story"]
             results["seen"] = sorted(prog["seen"]); results["met"] = sorted(prog["met"]); results["story_vars"] = sorted(prog["vars"])
@@ -273,7 +275,8 @@ def run():
         # Reflection (D98): the water, a place and a card's lamp, drawn by Anki's own Chromium from the real collection
         def wide(): win.resize(1280, 800); win.cmd_settings_set("studies_deck", "Psychology")
         py(wide); js("Game._reload()"); wait(700)
-        js("document.querySelector('.t-bowl .t-name i').textContent", "mind_bowl")
+        js("Game._state.view", "home_view")
+        js("(document.querySelector('.t-bowl .t-name i') || [].slice.call(document.querySelectorAll('.cp-spot em')).filter(function (e) { return / lit$/.test(e.textContent); })[0]).textContent", "mind_bowl")
         # without a graphics card a frame takes a second: the clock is stopped and stepped, and only the last picture is drawn
         js("""window.LK = Reflection._look; LK.hold(true); window.fast = function (sec) { var g = LK.gl; if (!g) return; var n = Math.max(2, Math.round(sec / .05)); g.drawArrays = g.drawElements = function () {}; LK.step(.05, n - 1); delete g.drawArrays; delete g.drawElements; LK.step(.05, 1); };
               window.till = function (cond) { window.__til = 0; (function go() { if (cond()) { window.__til = 1; return; } fast(.4); setTimeout(go, 60); })(); }; 1""")

@@ -21,7 +21,7 @@ cat "$OUT/results.json"
 python3 - "$OUT/results.json" <<'PY'
 import json, sys
 r = json.load(open(sys.argv[1]))
-checks = {"camp rendered": bool(r.get("camp_number")), "kept one": r.get("kept") == 1, "lost one": r.get("lost") == 1,
+checks = {"camp rendered": bool(r.get("camp_number")), "the game opens in the camp, by the fire": str(r.get("camp_place")).startswith("toll.yard,") and str(r.get("camp_place")).endswith("true,true"), "kept one": r.get("kept") == 1, "lost one": r.get("lost") == 1,
           "lost card tagged": r.get("tagged_lost") == 1, "backup made": r.get("backups", 0) >= 1,
           "undo removed tag": r.get("tagged_after_undo") == 0, "no error toast": r.get("error_toast_seen") is False,
           "studies session paid": (lambda st: st.get("answered", 0) >= 4 and st.get("bonus") == 10 and st.get("today") == st.get("distinct") and st.get("checks") == "self,typed")(json.loads(r.get("studies") or "{}")),
@@ -43,7 +43,7 @@ checks = {"camp rendered": bool(r.get("camp_number")), "kept one": r.get("kept")
           "a trade at Dagmar's stall": r.get("stall_trade") == "true,1,1,2",
           "the stall and its pictures show in Anki": str(r.get("stall_screen")) == "stores,5,true",
           "the almanac reads ahead and a candle burns": r.get("almanac") == 7 and r.get("candle") == 25,
-          "the bowl counts the lit words": "lit" in str(r.get("mind_bowl")),
+          "the well counts the lit words": "lit" in str(r.get("mind_bowl")),
           "the water is drawn in Anki, one light a word": (lambda a: a[0] == "false" and int(a[1]) >= 60 and int(a[2]) >= 2 and int(a[3]) > 20 and int(a[4]) >= 1)((str(r.get("mind_water")) + ",0,0,0,0").split(",")),
           "a place opens and its doors have names": str(r.get("mind_place", "")).startswith("true,") and int(str(r.get("mind_place")).split(",")[1]) > 5,
           "R leads back to the table": r.get("mind_left") == "camp,off",

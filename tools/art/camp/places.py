@@ -48,7 +48,7 @@ PLACES = {
     },
     "toll.sick": {
         "name": "The infirmary",
-        "lamps": {"wall": .5, "tent": .62, "post": .6}, "daylight": 14.0, "wall": 5.2, "vigil": 1,
+        "lamps": {"wall": .5, "tent": .62, "post": .6}, "daylight": 40.0, "wall": 5.2, "vigil": 1,
         "far": [[.405, .46, .30, 5], [.40, .465, .50, 6], [.402, .462, .70, 5]],
         "spots": [
             {"id": "shelf", "name": "The medic's shelf", "at": [.64, .455], "do": "studies", "key": "2"},
