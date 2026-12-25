@@ -93,8 +93,8 @@ def works(deep=False, variant=""):
     i = 0
     while u < 7.2:  # merlons with a gap between
         block(u, u + .98, 1.55, 2.08, top - .02, tooth, 500 + i * 7, .009 if u < 2 else .014, "flrt", dust=.42, course=(.14, .24), wide=(.24, .52), rough=.019)
-        K.cap(u, u + .98, 1.55, 2.08, tooth, (.13 + .05 * K.R.random()) * (2.3 if deep else 1), 700 + i, lean=.18)
-        K.cap(u + .985, u + 1.715, 1.56, 2.09, top, (.09 + .03 * K.R.random()) * (3.2 if deep else 1), 720 + i, over=.004, lean=-.35 if i % 2 else .25)
+        K.cap(u, u + .98, 1.55, 2.08, tooth, (.13 + .05 * K.R.random()) * (1.9 if deep else 1), 700 + i, lean=.22, over=.022)
+        K.cap(u + .985, u + 1.715, 1.56, 2.09, top, (.09 + .03 * K.R.random()) * (3.0 if deep else 1), 720 + i, over=.008, lean=-.35 if i % 2 else .25)
         u += .98 + .74
         i += 1
     K.wall((-5, 1.55), (7.6, 1.55), top, step=.011, sd=491, dust=.42, course=(.15, .27), rough=.019)

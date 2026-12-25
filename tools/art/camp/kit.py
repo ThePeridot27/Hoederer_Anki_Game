@@ -1151,21 +1151,54 @@ def plant(kind, at, rot=0.0, size=1.0, group="trees"):
     return out
 
 
-def cap(x0, x1, y0, y1, z, h=.16, sd=1, over=.008, lean=.0, step=.012, group="snowcap", corners=5):
-    """Snow that has been lying on a flat stone: it grips the edge, hangs a little over it, and the wind has shaped its back. lean: higher towards x1 (+) or x0 (-)."""
-    n, m = int((x1 - x0) / step) + 24, int((y1 - y0) / step) + 24
-    U, V = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, m))
-    r = np.minimum((np.abs(U) ** corners + np.abs(V) ** corners) ** (1 / corners), 1)  # 0 in the middle, 1 at the edge
-    a, b = (x0 + x1) / 2, (y0 + y1) / 2
+def cap(x0, x1, y0, y1, z, h=.16, sd=1, over=.018, lean=.0, step=.012, group="snowcap", corners=5):
+    """Snow that has been lying on a flat stone: flat on top, steep at the sides, a soft shoulder and a lip that hangs a little over the edge.
+    The wind has carved one side. lean: higher towards x1 (+) or x0 (-). corners=2: on something round."""
     wx, wy = (x1 - x0) / 2, (y1 - y0) / 2
-    X, Y = a + U * wx, b + V * wy
-    if corners < 4: X, Y, U, V = a + U * wx * (q := np.sqrt(np.clip(1 - V * V / 2, 0, 1))), b + V * wy * (w := np.sqrt(np.clip(1 - U * U / 2, 0, 1))), U * q, V * w  # a square laid out as a round
-    edge = 1 - .012 * (1 + fbm(X * 4 + sd, Y * 4, 3, sd)) / max(.3, min(wx, wy))
-    X, Y = a + U * (wx * edge + over), b + V * (wy * edge + over)
-    k = np.clip((1 - r) / .46, 0, 1)
-    back = np.sqrt(np.clip(1 - (1 - k) ** 2, 0, 1))  # a round shoulder
-    Z = z - .052 + (h * (1 + .30 * fbm(X * 1.7 + sd, Y * 1.7, 3, sd + 1) + .06 * fbm(X * 9, Y * 9, 3, sd + 2) + lean * U) + .052) * back
-    return mesh("snowcap", np.stack([X, Y, Z], -1).reshape(-1, 3), grid_faces(n, m), snowy("snow"), np.tile(SNOW, (n * m, 1)), group=group)
+    a, b, w = (x0 + x1) / 2, (y0 + y1) / 2, min(wx, wy)
+    n = max(96, int(4 * (wx + wy) / step))
+    t = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    c, s = np.cos(t), np.sin(t)
+    p = 2 / max(2, corners * 2.2 if corners > 2 else 2)
+    ox, oy = np.sign(c) * np.abs(c) ** p * wx, np.sign(s) * np.abs(s) ** p * wy
+    k = np.concatenate([[0], np.cumsum(np.hypot(np.diff(ox), np.diff(oy)))])  # evenly along the edge, not by angle
+    q = np.linspace(0, k[-1] + math.hypot(ox[0] - ox[-1], oy[0] - oy[-1]), n, endpoint=False)
+    ox, oy = np.interp(q, k, ox), np.interp(q, k, oy)
+    d = np.stack([np.roll(oy, -2) - np.roll(oy, 2), np.roll(ox, 2) - np.roll(ox, -2)], -1)
+    N = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6)
+    X, Y = a + ox, b + oy
+    S = np.stack([np.clip(X, a - max(wx - w, 0) * 1.0, a + max(wx - w, 0)), np.clip(Y, b - max(wy - w, 0), b + max(wy - w, 0))], -1) - np.stack([X, Y], -1)
+    far = np.maximum(np.linalg.norm(S, axis=1), 1e-6)
+    S = S / far[:, None]  # inwards, so that the rings never cross
+    gone = smooth(.10, .42, fbm(X * 2.3 + sd * 1.7, Y * 2.3, 3, sd + 9)) * (min(.085, w * .3) if corners > 2 else 0)  # where a piece has broken off
+    hang = over * (.6 + 1.6 * fbm(X * 1.9, Y * 1.9 + sd, 3, sd + 3)) + fbm(X * 6 + sd, Y * 6, 4, sd) * .006 - gone
+    wind = np.clip(.5 - .5 * N[:, 0] * (np.sign(lean) or 1), 0, 1)  # the side it blows on lies flatter
+
+    def top(x, y):
+        u = (x - a) / wx
+        return h * (1 + (.42 if corners > 2 else .22) * fbm(x * 1.6 + sd, y * 1.6, 3, sd + 1) + .07 * fbm(x * 7, y * 7, 3, sd + 2) + 1.3 * lean * u - .12 * u * u)
+    H = np.maximum(top(X, Y), .035)
+    rz = np.minimum(H * .55, .055) * (1 + .7 * wind)
+    rx = np.minimum(rz * (.9 + 2.2 * wind), w * .55)
+    crust = [.008 * fbm(X * 5 + sd, Y * 5 + 3 * k_, 4, sd + 20 + k_) for k_ in range(5)]  # it fell in layers
+    rows = [(-.030 - gone, np.full(n, -.022)), (-.002 - gone, np.full(n, -.004)), (np.minimum(hang, -gone + .004), H * .06), (hang * .7 - gone * .3 + crust[0], H * .16), (hang + crust[1], H * .30)]
+    rows += [(hang - .003 + crust[2], np.maximum(H * .33, (H - rz) * .72)), (hang - .008 + crust[3], np.maximum(H * .36, H - rz))]
+    rows += [(hang - .008 + crust[3] * math.cos(f) - rx * (1 - math.cos(f)), H - rz * (1 - math.sin(f))) for f in np.linspace(.18, math.pi / 2, 9)]
+    rows = [(np.broadcast_to(o, (n,)), e) for o, e in rows]
+    P = [np.stack([X + np.where(o > 0, N[:, 0] * o, -S[:, 0] * o), Y + np.where(o > 0, N[:, 1] * o, -S[:, 1] * o), z + e], -1) for o, e in rows]
+    last = P[-1]
+    sx, sy = np.clip(last[:, 0], a - max(wx - w, 0), a + max(wx - w, 0)), np.clip(last[:, 1], b - max(wy - w, 0), b + max(wy - w, 0))
+    m = max(8, int(w / step))
+    for f in np.linspace(0, 1, m + 1)[1:]:
+        x, y = last[:, 0] * (1 - f) + sx * f, last[:, 1] * (1 - f) + sy * f
+        e = np.maximum(top(x, y), .035)
+        P.append(np.stack([x, y, z + e + (last[:, 2] - z - H) * (1 - f) ** 2 + .035 * h * (1 - (1 - f) ** 2)], -1))
+    G = np.stack(P)  # rings from the edge inwards
+    r = len(P)
+    i, j = np.meshgrid(np.arange(r - 1), np.arange(n), indexing="ij")
+    i, j, l = i.ravel(), j.ravel(), (j.ravel() + 1) % n
+    F = np.stack([i * n + j, i * n + l, (i + 1) * n + l, (i + 1) * n + j], -1)
+    return mesh("snowcap", G.reshape(-1, 3), F, snowy("snow"), np.tile(SNOW, (r * n, 1)), group=group)
 
 
 def bird(done=True):

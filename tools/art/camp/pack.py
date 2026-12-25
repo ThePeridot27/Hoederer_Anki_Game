@@ -227,7 +227,10 @@ def holes(alb, L, boxes):
     for x0, y0, x1, y1 in boxes:
         c = (slice(int(y0 * H), int(y1 * H)), slice(int(x0 * W), int(x1 * W)))
         a = lum(alb[c])
-        m = cv2.dilate((a < .45 * np.percentile(a, 75)).astype(np.uint8), np.ones((9, 9), np.uint8)).astype(np.float32)
+        n, lab, st, _ = cv2.connectedComponentsWithStats((a < .45 * np.percentile(a, 75)).astype(np.uint8))
+        h, w = a.shape
+        inside = [i for i in range(1, n) if st[i, 0] > 0 and st[i, 1] > 0 and st[i, 0] + st[i, 2] < w and st[i, 1] + st[i, 3] < h and st[i, 4] < .06 * w * h]  # what reaches the edge of the box is something else
+        m = cv2.dilate(np.isin(lab, inside).astype(np.uint8), np.ones((9, 9), np.uint8)).astype(np.float32)
         s = 14 * W / 2592
         w = np.maximum(cv2.GaussianBlur(1 - m, (0, 0), s), 1e-3)
         for v in [L[g] for g in L] + [alb]:
