@@ -4,6 +4,7 @@
     python pack.py pieces DIR GROUND.PLACE NAME_x ...      only these pieces, into a place that is there
     python pack.py shadow DIR GROUND.PLACE CLIP
     python pack.py flame DIR
+    python pack.py turns DIR GROUND.PLACE NAME NAME_deep   only the order in which things go under the snow
     python pack.py data            only what places.py says: names, spots, sounds, stages
 
 A place is a folder of small grey pictures, one for each light (cube roots, so that the dark has steps enough), its colours,
@@ -192,8 +193,50 @@ def covering(a, b):
     thing = (np.abs(a - b) > .10).astype(np.uint8)
     k = max(3, W // 200)
     thing = cv2.dilate(cv2.morphologyEx(thing, cv2.MORPH_CLOSE, np.ones((k, k), np.uint8)), np.ones((k, k), np.uint8)).astype(np.float32)
+    # not all at once: each thing has its own turn, the small ones sooner
+    m, lab, st, _ = cv2.connectedComponentsWithStats((thing > .5).astype(np.uint8))
+    turn = .28 + .34 * rng.random(m) + .10 * np.clip(np.log10(np.maximum(st[:, 4], 1) / (W * H)) / 3 + 1, 0, 1)
+    when = cv2.dilate(turn[lab].astype(np.float32) * (lab > 0), np.ones((2 * k + 1,) * 2, np.uint8))
     thing = np.clip(cv2.GaussianBlur(thing, (0, 0), W / 700) * 1.6, 0, 1)
-    return cv2.resize(n * (1 - thing) + .56 * thing, (W // 2, H // 2), interpolation=cv2.INTER_AREA)
+    return cv2.resize(n * (1 - thing) + when * thing, (W // 2, H // 2), interpolation=cv2.INTER_AREA)
+
+
+def turns(A):
+    """order.webp again, by itself: which thing goes under the snow when."""
+    ground, pl = A.key.split(".")
+    import pyoidn
+    alb = [np.clip(pyoidn.denoise(np.ascontiguousarray(np.clip(load(f"{A.dir}/{n}.exr")["Denoising Albedo"][..., :3], 0, 1))), 0, 1) for n in A.names]
+    webp(f"{IMG}/{ground}/{pl}/order.webp", covering(lum(alb[0]), lum(alb[1])), 90)
+
+
+def holes(alb, L, boxes):
+    """Black gaps where snow didn't quite close: filled from what lies round them. boxes: where to look, on the page."""
+    H, W = alb.shape[:2]
+    for x0, y0, x1, y1 in boxes:
+        c = (slice(int(y0 * H), int(y1 * H)), slice(int(x0 * W), int(x1 * W)))
+        a = lum(alb[c])
+        m = cv2.dilate((a < .45 * np.percentile(a, 75)).astype(np.uint8), np.ones((9, 9), np.uint8)).astype(np.float32)
+        s = 14 * W / 2592
+        w = np.maximum(cv2.GaussianBlur(1 - m, (0, 0), s), 1e-3)
+        for v in [L[g] for g in L] + [alb]:
+            p = v[c]
+            k = m if p.ndim == 2 else m[..., None]
+            v[c] = p * (1 - k) + k * cv2.GaussianBlur((p * (1 - k)).astype(np.float32), (0, 0), s) / (w if p.ndim == 2 else w[..., None])
+        print("closed gaps in the snow:", int(m.sum()), "points")
+
+
+def ridge(P, j, base, high, sd):
+    """The mountain behind was modelled so high that it was the sky. Here it ends: base and high on the page, from above."""
+    c = P["Combined"].copy()
+    H, W = c.shape[:2]
+    rng = np.random.default_rng(sd)
+    x = np.linspace(0, 1, W)
+    line = sum(a * np.interp(x, np.linspace(0, 1, n), rng.uniform(-1, 1, n)) for n, a in ((5, .55), (11, .28), (29, .13), (83, .055), (240, .022), (700, .010)))
+    y = (base + high * line) * H
+    above = np.clip(y[None] - np.arange(H)[:, None] + .5, 0, 1).astype(np.float32) * (index(P, j, ["far"]) > .5)
+    c[..., 3] *= 1 - above
+    P["Combined"] = c
+    P["Depth.Z"] = np.where(above > .5, 1e6, P["Depth.Z"]).astype(np.float32)
 
 
 def index(P, j, names):
@@ -261,6 +304,10 @@ def place(A):
         P = load(f"{d}/{n}.exr", A.over if tag == "n" else A.over_deep)
         jj = json.load(open(f"{d}/{n}.json"))
         alb, L = layers(P, j["order"])
+        if PLACES.get(key, {}).get("ridge"):
+            ridge(P, j, *PLACES[key]["ridge"])
+        if PLACES.get(key, {}).get("holes"):
+            holes(alb, L, PLACES[key]["holes"])
         if j.get("indoors"):
             mend(P, L, PLACES.get(key, {}).get("seams", ()))
         else:
@@ -446,5 +493,5 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("what"); ap.add_argument("dir", nargs="?"); ap.add_argument("key", nargs="?"); ap.add_argument("names", nargs="*"); ap.add_argument("--patch", nargs="*", default=[]); ap.add_argument("--over", nargs="*", default=[]); ap.add_argument("--over_deep", nargs="*", default=[])
     A = ap.parse_args()
-    {"place": place, "pieces": pieces, "shadow": shadow, "flame": flame, "data": lambda A: write(catalogue())}[A.what](A)
+    {"place": place, "pieces": pieces, "shadow": shadow, "flame": flame, "turns": turns, "data": lambda A: write(catalogue())}[A.what](A)
     sys.exit(0)

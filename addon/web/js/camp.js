@@ -70,7 +70,7 @@ window.Camp = (function () {
   function begin() { // once: how the place talks back
     if (begin.done) return; begin.done = true;
     Place.init({ report: U.report, moved: function () { move(); }, lost: function () { if (on) U.go(here, 0); else if (stage && stage.again) stage.again(); } });
-    window.addEventListener("pointermove", function (e) { if (!on) return; var was = mouse; mouse = [e.clientX, e.clientY]; if (was && Math.abs(was[0] - mouse[0]) + Math.abs(was[1] - mouse[1]) < 3) return; Place.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); wake(); });
+    window.addEventListener("pointermove", function (e) { if (!on) return; var was = mouse; mouse = [e.clientX, e.clientY]; if (was && Math.abs(was[0] - mouse[0]) + Math.abs(was[1] - mouse[1]) < 3) return; Place.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); wake(); if (U.refresh) U.refresh(); });
     window.addEventListener("resize", function () { if (on) setTimeout(function () { names = null; move(true); }, 60); });
     document.addEventListener("click", function (e) { var b = on && e.target.closest && e.target.closest("[data-spot]"); if (b) { e.preventDefault(); up(spots[+b.dataset.spot]); } });
   }
@@ -118,7 +118,6 @@ window.Camp = (function () {
   }
   /** Names show while one looks around; left alone, everything but the camp goes away. */
   function wake(arrived) {
-    if (!arrived && U.refresh) U.refresh();
     var b = document.body.classList; if (window.Around) Around.nudge(); b.remove("cp-still"); if (!b.contains("cp-seen")) { b.add("cp-seen"); move(true); } clearTimeout(hint); clearTimeout(quiet);
     hint = setTimeout(function () { b.remove("cp-seen"); }, arrived ? 4200 : 2600); quiet = setTimeout(function () { if (on && !menu()) b.add("cp-still"); }, 24000);
   }

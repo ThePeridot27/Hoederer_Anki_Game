@@ -76,6 +76,13 @@ def main() -> int:
         pg.close()
 
         # ---- nothing goes on under a card, however early or from wherever one starts
+        def light(pg):
+            """How bright the page is on the whole, 0 to 255."""
+            import io
+
+            from PIL import Image, ImageStat
+            return round(ImageStat.Stat(Image.open(io.BytesIO(pg.screenshot())).convert("L")).mean[0], 1)
+
         COUNT = """(() => { const p = WebGL2RenderingContext.prototype; window.__n = 0; for (const k of ['drawArrays', 'drawArraysInstanced']) { const f = p[k]; p[k] = function (...a) { window.__n++; return f.apply(this, a); }; } })();"""
         RATE = "new Promise((ok) => { const a = window.__n; setTimeout(() => ok(window.__n - a), 700); })"
         pg = page("state=siege", wait=False, init=COUNT)
@@ -95,8 +102,12 @@ def main() -> int:
         pg.wait_for_timeout(600)
         check("the camp is heard at the war table and not under a card", heard and still and not pg.evaluate("Around.on") and pg.evaluate(RATE) == 0, [heard, still, pg.evaluate("Around.on")])
         pg.close()
+        # the other checks step the camp by hand; here it has to run by itself, as it does for the player
         pg = page("state=siege", init=COUNT)
         pg.evaluate("Place._look.hold(false)")
+        pg.wait_for_timeout(2500)
+        runs, bright = pg.evaluate(RATE), light(pg)
+        check("by itself the camp draws, picture after picture, and isn't black", runs > 0 and bright > 12, [runs, bright])
         pg.keyboard.press("c")
         pg.wait_for_timeout(500)
         pg.evaluate("Place._look.gl.getExtension('WEBGL_lose_context').loseContext()")
@@ -250,6 +261,10 @@ def main() -> int:
         pg.keyboard.press("Enter")
         pg.wait_for_timeout(300)
         check("and studies", pg.evaluate("Game._state.screen") == "encounter")
+        pg.evaluate("(() => { const b = document.createElement('button'); b.dataset.action = 'to-camp'; document.body.appendChild(b); b.click(); b.remove(); })()")
+        pg.wait_for_function("Camp.on", timeout=20000)
+        pg.wait_for_timeout(1500)
+        check("and comes back to a camp that is there", pg.evaluate("!!document.querySelector('.cp-view .pl-view')") and light(pg) > 12, light(pg))
         plain.close()
         check("no script errors", not errors, errors[:3])
     server.shutdown()

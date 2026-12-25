@@ -9,6 +9,8 @@ PLACES      ground.place ->
   name       what the top of the page says
   lamps      how strong a lamp is beside the usual (tent, post, wall, torch, window)
   daylight   a room: how much brighter day is than what falls through its windows (eyes get used to it)
+  ridge      a mountain modelled too high: where it ends on the page (how far down, how uneven, which one). holes: boxes where
+             gaps in snow are closed
   seams      a room: boxes of the page where thin lines of daylight between floor, wall and roof are taken out (gaps between boards may stay)
   stove      the fire is shut in: no smoke and no sparks in the room. mouth: where its opening is, if it is seen only there
   day        under a roof but not a room: how much longer eyes are open there by day
@@ -32,6 +34,8 @@ PLACES = {
         "chimneys": [[-8.35, 10.4, 7.05]],
         "pot": [1.75, 7.5, 1.16],
         "far": [[.60, .665, .30, 7], [.585, .67, .47, 9], [.79, .97, .42, 11], [.775, .985, .66, 13]],
+        "holes": [[.77, .445, .845, .505]],
+        "lit": {"wait": {"at": [-.61, 11.95, 1.098], "group": "post", "kind": "candle", "size": .054}},
         "spots": [
             {"id": "fire", "name": "The fire", "at": [.632, .70], "do": "study"},
             {"id": "stall", "name": "Dagmar's stall", "at": [.245, .60], "do": "stores", "key": "C"},
@@ -44,8 +48,8 @@ PLACES = {
     },
     "toll.hall": {
         "name": "The hall",
-        "lamps": {"tent": .5, "post": .9}, "daylight": 105.0, "wall": 14.2,
-        "seams": [[.10, .60, .80, .70], [.70, .20, .80, .32], [.94, .05, 1, .16], [.13, .20, .22, .30]],
+        "lamps": {"tent": .5, "post": .9}, "daylight": 320, "wall": 14.2,
+        "seams": [[.10, .60, .80, .70], [.64, .22, .74, .34], [.83, .07, .94, .20], [.19, .21, .30, .32]],
         "spots": [
             {"id": "table", "name": "The war table", "at": [.665, .70], "do": "table", "key": "Space"},
             {"id": "hearth", "name": "The hearth", "at": [.835, .60], "do": "study"},
@@ -55,7 +59,7 @@ PLACES = {
     },
     "toll.sick": {
         "name": "The infirmary",
-        "lamps": {"wall": .7, "tent": .40, "post": .8}, "daylight": 90.0, "wall": 5.2, "vigil": 1, "seams": [[0, .0, 1, .16], [.50, .86, 1, 1]],
+        "lamps": {"wall": .7, "tent": .40, "post": .8}, "daylight": 300, "wall": 5.2, "vigil": 1, "seams": [[0, .0, 1, .16], [.50, .86, 1, 1]],
         "lit": {"kit_lamp": {"at": [.58, 3.895, .981], "group": "tent", "kind": "candle", "size": .034}},
         "far": [[.405, .46, .42, 3], [.40, .465, .62, 1]],
         "spots": [
@@ -76,8 +80,8 @@ PLACES = {
         "sounds": {"fire": [3.0, 5.5], "voices": [6, -6], "hall": [8, -8], "torches": [4, 4], "wall": [-4, 4], "trees": [-10, 40], "canvas": [4.4, 6.6], "well": [6, -8], "flag": [-6, -3], "far": [-20, 90]},
     },
     # only behind scenes: nobody lives there
-    "toll.ledger": {"name": "The ledger room", "lamps": {"tent": .5, "post": .6, "wall": .5}, "daylight": 30.0, "wall": 5.0, "vigil": 1, "spots": [], "sounds": {"fire": [8, 8], "wall": [-3, 2], "trees": [-20, 30]}},
-    "toll.passage": {"name": "The passage", "lamps": {"tent": .6, "post": .8, "wall": .9}, "daylight": 60.0, "wall": 9.6, "spots": [], "sounds": {"fire": [-8, 6], "wall": [2, 5], "trees": [20, 30]}},
+    "toll.ledger": {"name": "The ledger room", "lamps": {"tent": .5, "post": .6, "wall": .5}, "daylight": 230, "wall": 5.0, "vigil": 1, "spots": [], "sounds": {"fire": [8, 8], "wall": [-3, 2], "trees": [-20, 30]}},
+    "toll.passage": {"name": "The passage", "lamps": {"tent": .6, "post": .8, "wall": .9}, "daylight": 400, "wall": 9.6, "spots": [], "sounds": {"fire": [-8, 6], "wall": [2, 5], "trees": [20, 30]}},
     "march.halt": {
         "name": "The halt",
         "pot": [1.75, 7.5, 1.16],
@@ -112,12 +116,12 @@ PLACES = {
         "sounds": {"fire": [-7.2, 2.55], "voices": [-8, 1], "hall": [-10, -2], "canvas": [-9, 3], "well": [2.5, 6], "wall": [-8, 14], "trees": [6, 14], "far": [-60, 160], "watch": [[-6, 6], [1, 9]], "chop": [-12, 2]},
     },
     # on the way: only behind scenes
-    "way.town": {"name": "The gate", "chimneys": [[-7.6, 12.35, 6.0], [-7.9, 21.4, 6.7], [-8.7, 32.6, 7.2], [8.0, 27.4, 7.1], [16, 64, 7.5], [-18, 58, 7]], "spots": [],
+    "way.town": {"name": "The gate", "ridge": [.235, .16, 21], "chimneys": [[-7.6, 12.35, 6.0], [-7.9, 21.4, 6.7], [-8.7, 32.6, 7.2], [8.0, 27.4, 7.1], [16, 64, 7.5], [-18, 58, 7]], "spots": [],
                  "sounds": {"fire": [0, 40], "wall": [-8, 9], "trees": [20, 60], "canvas": [0, 30]}},
-    "way.row": {"name": "The street", "chimneys": [[-8.1, 7.2, 5.45], [-8.1, 8.4, 5.45], [-8.1, 17.8, 4.9], [-8.1, 26.0, 4.35], [8.1, 9.9, 5.4], [8.1, 18.1, 4.9], [8.1, 27.5, 4.2]], "pot": [1.75, 7.5, 1.16], "spots": [],
+    "way.row": {"name": "The street", "ridge": [.215, .15, 8], "chimneys": [[-8.1, 7.2, 5.45], [-8.1, 8.4, 5.45], [-8.1, 17.8, 4.9], [-8.1, 26.0, 4.35], [8.1, 9.9, 5.4], [8.1, 18.1, 4.9], [8.1, 27.5, 4.2]], "pot": [1.75, 7.5, 1.16], "spots": [],
                 "sounds": {"fire": [1.75, 7.5], "wall": [-6, 10], "trees": [20, 80], "canvas": [0, 30]}},
     "way.office": {"name": "The office", "lamps": {"fire": .55, "tent": .8}, "daylight": 7.0, "stove": 1, "mouth": [-1.58, 3.40, .305], "wall": 4.95, "vigil": 1, "spots": [], "sounds": {"fire": [-1.6, 3.6], "wall": [1.6, 5], "trees": [10, 60]}},
-    "way.kitchen": {"name": "The kitchen", "lamps": {"fire": .52, "tent": 1.5, "wall": .3}, "daylight": 34.0, "stove": 1, "wall": 4.75, "vigil": 1, "spots": [], "sounds": {"fire": [1.7, 4.0], "wall": [-3, 3], "trees": [-10, 60]}},
+    "way.kitchen": {"name": "The kitchen", "lamps": {"fire": .52, "tent": 1.5, "wall": .3}, "daylight": 130, "stove": 1, "wall": 4.75, "seams": [[.135, .16, .165, .92], [.82, .16, .855, .55]], "vigil": 1, "spots": [], "sounds": {"fire": [1.7, 4.0], "wall": [-3, 3], "trees": [-10, 60]}},
 }
 
 GROUNDS = {

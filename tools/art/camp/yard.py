@@ -742,7 +742,7 @@ def build_shadow():
     return stores()
 
 
-CROPS = {"logs": (.560, .625, .700, .880), "day": (.680, .640, .860, .835), "kit_boots": (.305, .745, .394, .875), "kit_baskets": (.395, .700, .490, .865), "kit_whetstone": (.120, .775, .262, .870), "kit_pot": K.crop_of(CAM, SIZE, FIRE[0] + .80, FIRE[0] + 1.12, FIRE[1] - .60, FIRE[1] - .28, .0, .27, .008), "out": K.crop_of(CAM, SIZE, 3.35, 5.2, 4.45, 6.35, .0, 1.02)}  # which part of the picture a variant changes
+CROPS = {"logs": (.560, .625, .700, .880), "day": (.680, .640, .860, .835), "kit_boots": (.305, .745, .394, .875), "kit_baskets": (.395, .700, .490, .865), "kit_whetstone": (.120, .775, .262, .870), "kit_pot": K.crop_of(CAM, SIZE, FIRE[0] + .80, FIRE[0] + 1.12, FIRE[1] - .60, FIRE[1] - .28, .0, .27, .008), "out": K.crop_of(CAM, SIZE, 3.35, 5.2, 4.45, 6.35, .0, 1.02), "wait": K.crop_of(CAM, SIZE, -.80, -.30, 11.7, 12.3, .0, 1.70)}  # which part of the picture a variant changes
 
 
 def build(deep=False, variant=""):
@@ -763,6 +763,12 @@ def build(deep=False, variant=""):
     settle(big, -12.6, 13.0, 4.4, 20.5, .032, .26 if not deep else .50, .24, ground=g.field, steep=1.5, sd=3, thin=.75, pass_by=.28 if deep else 0)
     snow_on(near, g, deep)
     if variant.startswith("kit_"): bought(variant[4:])
+    if variant == "wait":  # by the way in, as long as somebody is out: a light, so that they find the gate
+        log((-.42, 12.0, -.2), (-.40, 12.0, 1.50), .036, cut=False)
+        tube([(-.40, 11.98, 1.43), (-.50, 11.96, 1.475), (-.60, 11.95, 1.45), (-.61, 11.95, 1.41)], .009, iron(), 6)
+        K.lantern((-.61, 11.95, .955), 1.5, "none", hook=.12)
+        K.FLAMES.pop()
+        K.heaped(-.42, 12.0, .036, K.THE_GROUND.field, h=.10, wide=.22, sd=4)
     beyond()
 
 

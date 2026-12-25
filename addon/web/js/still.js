@@ -16,6 +16,7 @@ window.Still = function (T) { // T: what place.js lends
     for (var i = 0; i < d.length; i += 4) { var v = d[i] / 255, t = v * v * 1.4; d[i] = 255 * clamp(1.5 * Math.pow(t, .55), 0, 1); d[i + 1] = 255 * clamp(1.05 * Math.pow(t, .95), 0, 1); d[i + 2] = 255 * clamp(.62 * Math.pow(t, 1.8), 0, 1); d[i + 3] = 255 * clamp(t * 2.2, 0, 1); }
     x.putImageData(q, 0, 0); return { c: c, S: S, w: c.width / S.across, h: c.height / S.rows };
   }
+  function edge(n, w, h) { var x = n % w, y = Math.floor(n / w); return Math.min(1, (Math.min(x, w - 1 - x, y, h - 1 - y) + .5) / 5); } // a piece begins softly
   /** Other things standing there: laid into the picture's numbers, each at its place. pieces: [{p: where and how big, im: [its lights, its colours]}] */
   function lay_in(p, pieces) {
     var hi = p.art.sets.n.hi, order = p.art.lights.concat(["z", "a"]);
@@ -24,9 +25,9 @@ window.Still = function (T) { // T: what place.js lends
       var c = document.createElement("canvas"); c.width = w; c.height = h; var x = c.getContext("2d", { willReadFrequently: true }), read = function (im, sx, sy) { x.drawImage(im, sx, sy, q.p.w, q.p.h, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; };
       order.forEach(function (k, i) {
         var d = read(q.im[0], (i % 5) * q.p.w, Math.floor(i / 5) * q.p.h), to = k === "z" ? buf.far : k === "a" ? buf.solid : buf.lights[k];
-        for (var n = 0; n < w * h; n++) { var v = d[n * 4] / 255; to[(y0 + Math.floor(n / w)) * W + x0 + n % w] = k === "z" ? p.art.near * Math.pow(2, v * p.art.octaves) : k === "a" ? v : v * v * v * hi[k]; }
+        for (var n = 0; n < w * h; n++) { var v = d[n * 4] / 255, j0 = (y0 + Math.floor(n / w)) * W + x0 + n % w, m = edge(n, w, h); to[j0] = to[j0] * (1 - m) + m * (k === "z" ? p.art.near * Math.pow(2, v * p.art.octaves) : k === "a" ? v : v * v * v * hi[k]); }
       });
-      var d = read(q.im[1], 0, 0); for (var n = 0; n < w * h; n++) { var j = ((y0 + Math.floor(n / w)) * W + x0 + n % w) * 3; for (var e = 0; e < 3; e++) buf.col[j + e] = Math.pow(d[n * 4 + e] / 255, 2.2); }
+      var d = read(q.im[1], 0, 0); for (var n = 0; n < w * h; n++) { var j = ((y0 + Math.floor(n / w)) * W + x0 + n % w) * 3; var m = edge(n, w, h); for (var e = 0; e < 3; e++) buf.col[j + e] = buf.col[j + e] * (1 - m) + m * Math.pow(d[n * 4 + e] / 255, 2.2); }
     });
   }
   function show(host, p, set, pieces) {
@@ -44,14 +45,14 @@ window.Still = function (T) { // T: what place.js lends
     for (y = 0, i = 0; y < H; y++) {
       var up = Math.pow(clamp((hz - .30 * H - y) / hz * 1.5, 0, 1), .62), s0 = c.hor[0] + (c.zen[0] - c.hor[0]) * up, s1 = c.hor[1] + (c.zen[1] - c.hor[1]) * up, s2 = c.hor[2] + (c.zen[2] - c.hor[2]) * up;
       for (x = 0; x < W; x++, i++) {
-        var j = i * 3, a = buf.solid[i], R = buf.col[j] * r[i], G = buf.col[j + 1] * g[i], B = buf.col[j + 2] * b[i], d = buf.far[i]; if (d > c.room) { R *= c.beyond; G *= c.beyond; B *= c.beyond; var f = 1 - Math.exp(-(d - 2.5) * c.fog); if (f > 0) { R += (c.fogC[0] - R) * f; G += (c.fogC[1] - G) * f; B += (c.fogC[2] - B) * f; } }
+        var j = i * 3, a = buf.solid[i], R = buf.col[j] * r[i], G = buf.col[j + 1] * g[i], B = buf.col[j + 2] * b[i], d = buf.far[i]; if (c.brim && d <= c.room) { var o = 1 / (1 + c.brim * (.21 * R + .72 * G + .07 * B)); R *= o; G *= o; B *= o; } else if (d > c.room) { R *= c.beyond; G *= c.beyond; B *= c.beyond; var f = 1 - Math.exp(-(d - 2.5) * c.fog); if (f > 0) { R += (c.fogC[0] - R) * f; G += (c.fogC[1] - G) * f; B += (c.fogC[2] - B) * f; } }
         if (a < .99) { R = s0 + (R - s0) * a; G = s1 + (G - s1) * a; B = s2 + (B - s2) * a; } var k = i * 4; o[k] = at(R); o[k + 1] = at(G); o[k + 2] = at(B); o[k + 3] = 255;
       }
     }
     base.getContext("2d").putImageData(buf.out, 0, 0); lay();
   }
   function lay() { // the part of the picture the window shows
-    var w = T.window(pl, base.parentNode); [base, top].forEach(function (c) { c.style.width = 100 / w[2] + "%"; c.style.height = 100 / w[3] + "%"; c.style.left = -100 * w[0] / w[2] + "%"; c.style.top = -100 * w[1] / w[3] + "%"; }); T.moved();
+    if (!base || !base.parentNode || !base.parentNode.clientWidth) return; var w = T.window(pl, base.parentNode); [base, top].forEach(function (c) { c.style.width = 100 / w[2] + "%"; c.style.height = 100 / w[3] + "%"; c.style.left = -100 * w[0] / w[2] + "%"; c.style.top = -100 * w[1] / w[3] + "%"; }); T.moved();
   }
   function tick() {
     if (!pl || document.visibilityState !== "visible") return; var t = (performance.now() - t0) / 1000, c = T.now(), x; if (top.width !== W) { top.width = W; top.height = H; } x = top.getContext("2d"); x.clearRect(0, 0, W, H); x.globalCompositeOperation = "lighter";

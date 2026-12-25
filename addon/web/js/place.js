@@ -71,7 +71,7 @@
     // slow light, one kind at a time, added up
     program("add", FULL, "in vec2 v; out vec4 o; uniform sampler2D uS; uniform vec3 uC; void main() { float c = texture(uS, v).r; o = vec4(uC * c * c * c, 1.); }");
     program("scene", FULL, SHARE + FAR.replace("float far", "uniform vec2 uFar; float far") + FINISH +
-      "in vec2 v; out vec4 o; uniform sampler2D uStill, uCol, uAux, uDynA, uDynB, uN, uShadow; uniform vec3 uFire[3], uTent, uPost, uWall, uTorch, uGlow, uZen, uHor, uSide, uFogC, uLampC, uFireC; uniform vec4 uKa, uKb, uShAt, uShF, uMoon, uFireAt; uniform vec3 uFlow; uniform float uFog, uOut, uEx, uCover, uSunX, uSunD, uVeil, uGrain, uShOn, uSwayT, uMoonL, uSpark, uDim, uLying; uniform vec2 uPx, uMoonP, uSunP, uRoom, uMood; uniform vec3 uSunC;\n" +
+      "in vec2 v; out vec4 o; uniform sampler2D uStill, uCol, uAux, uDynA, uDynB, uN, uShadow; uniform vec3 uFire[3], uTent, uPost, uWall, uTorch, uGlow, uZen, uHor, uSide, uFogC, uLampC, uFireC; uniform vec4 uKa, uKb, uShAt, uShF, uMoon, uFireAt; uniform vec3 uFlow; uniform float uFog, uOut, uEx, uCover, uSunX, uSunD, uVeil, uGrain, uShOn, uSwayT, uMoonL, uSpark, uDim, uLying; uniform vec2 uPx, uMoonP, uSunP, uMood; uniform vec3 uRoom; uniform vec3 uSunC;\n" +
       "float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n" +
       "vec3 sky(vec2 q) { float up = clamp((uLens.z - .30 - q.y) / uLens.z * 1.5, 0., 1.), s = exp(-pow((q.x - uSunX) * 1.7, 2.)); vec3 c = mix(mix(uHor, uSide, s), uZen, pow(up, .62));\n" +
       " vec2 m = (q - uMoonP) * vec2(uPx.x / uPx.y, 1.); float r = length(m) / uMoon.x; if (uMoonL > 0.) { float disc = smoothstep(1.03, .97, r); vec3 n = vec3(m / uMoon.x, sqrt(max(0., 1. - r * r))); float lit = smoothstep(-.05, .12, dot(n, vec3(sin(uMoon.y), 0., -cos(uMoon.y)))); vec2 mq = m / uMoon.x; float sea = 1. - .52 * smoothstep(.40, .66, texture(uN, mq * vec2(.085, .10) + vec2(.21, .63)).r) - .16 * texture(uN, mq * .31).g + .10 * texture(uN, mq * .8 + .4).b;\n" +
@@ -90,7 +90,7 @@
       " vec3 col = texture(uCol, q).rgb; col *= col * (col * .305306011 + .682171111) + .012522878; vec3 da = texture(uDynA, q).rgb, db = texture(uDynB, q).rgb; da *= da * da * uKa.xyz; db *= db * db * uKb.xyz;\n" +
       " if (uShOn > .001) { vec2 s = (q - uShAt.xy) / (uShAt.zw - uShAt.xy); if (s.x > 0. && s.x < 1. && s.y > 0. && s.y < 1.) { vec2 c = 1. / uShF.xy; float f0 = floor(uShF.z), f1 = mod(f0 + 1., uShF.w); s = clamp(s, .004, .996);\n" +
       "   float a = texture(uShadow, (vec2(mod(f0, uShF.x), floor(f0 / uShF.x)) + s) * c).r, b = texture(uShadow, (vec2(mod(f1, uShF.x), floor(f1 / uShF.x)) + s) * c).r; db.x *= mix(1., mix(a, b, fract(uShF.z)), uShOn); } }\n" +
-      " vec3 fire = uFire[0] * da.x + uFire[1] * da.y + uFire[2] * da.z; fire *= mix(vec3(1.), vec3(1.0, 1.28, 1.9), smoothstep(.4, 5., da.x + da.y + da.z)); float dn = d; if (uRoom.x > 0.) { vec2 e = 1.7 / uPx; dn = min(dn, far(min(min(texture(uAux, q + vec2(e.x, 0.)).r, texture(uAux, q - vec2(e.x, 0.)).r), min(texture(uAux, q + vec2(0., e.y)).r, texture(uAux, q - vec2(0., e.y)).r)))); } float room = step(dn, uRoom.x); vec3 L = texture(uStill, q).rgb * uEx * mix(uOut, uRoom.y, room) + fire + uTent * db.x + uPost * db.y + uTorch * db.z;\n" +
+      " vec3 fire = uFire[0] * da.x + uFire[1] * da.y + uFire[2] * da.z; fire *= mix(vec3(1.), vec3(1.0, 1.28, 1.9), smoothstep(.4, 5., da.x + da.y + da.z)); float dn = d; if (uRoom.x > 0.) { vec2 e = 1.7 / uPx; dn = min(dn, far(min(min(texture(uAux, q + vec2(e.x, 0.)).r, texture(uAux, q - vec2(e.x, 0.)).r), min(texture(uAux, q + vec2(0., e.y)).r, texture(uAux, q - vec2(0., e.y)).r)))); } float room = step(d, uRoom.x); vec3 L = texture(uStill, q).rgb * uEx; L = room < .5 && dn <= uRoom.x ? max(L * uOut, min(L * uRoom.y, uFogC * 1.9)) : L * mix(uOut, uRoom.y, room); L /= 1. + room * uRoom.z * dot(L, vec3(.21, .72, .07)); L += fire + uTent * db.x + uPost * db.y + uTorch * db.z;\n" +
       " float glow = x.a; vec3 c = col * L * shade;\n" +
       // new snow glitters where a light catches it
       " if (uSpark > 0. && col.b > .62 && d < 14.) { vec2 g = q * vec2(uPx.x, uPx.y) * .5; float s = h1(floor(g)), tw = fract(s * 37. + uMove.x * 9. + (q0.x - uWin.x) * .0 + floor(uT * .8 + s * 9.) * .13); c += L * step(.9965, s) * smoothstep(.80, 1., tw) * uSpark * 2.6 * smoothstep(14., 5., d); }\n" +
@@ -103,7 +103,7 @@
       " vec2 gs = (q0 - uSunP) * vec2(uPx.x / uPx.y, 1.); c += uSunC * uSunD * exp(-length(gs) * 3.4) * .16 * (1. - room);\n" +
       " vec2 k = p - .5; c *= 1. - dot(k, k) * uDim; c *= uVeil * (1. - uMood.y * .55); c = mix(c, dot(c, vec3(.25, .55, .20)) * vec3(.74, .96, 1.30), uMood.x * .55); c = finish(c); float g = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uGrain * 5.588238, vec2(.06711056, .00583715)))) - .5; o = vec4(c + g * (.012 + .010 * (1. - c)), 1.); }");
     program("stars", SHARE + "in vec4 a; uniform float uK, uPxl, uWarm; out float vA; out vec3 vC; void main() { vec2 q = a.xy; gl_Position = toWindow(q); float tw = .78 + .30 * sin(uT * (2.2 + fract(a.w * 7.) * 4.) + a.w * 40.); vA = uK * tw * clamp(pow(2.512, 1.5 - a.z * .50) * .95, .05, 3.2); gl_PointSize = clamp(uPxl * (6.4 - a.z * .70), 2.6, 12.); vC = mix(mix(vec3(.70, .82, 1.), vec3(1., .84, .64), fract(a.w * 13.) * .8), vec3(1., .46, .13), uWarm); }",
-      SHARE.split("\n")[0] + "\n" + "in float vA; in vec3 vC; out vec4 o; uniform sampler2D uAux; uniform vec2 uRes; void main() { vec2 q = uWin.xy + vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uRes * uWin.zw; float s = texture(uAux, q).g; vec2 p = gl_PointCoord * 2. - 1.; float r = dot(p, p); o = vec4(vC * vA * (exp(-r * 9.) + .06 * exp(-r * 2.4) * (1. - r)) * (1. - s), 1.); }");
+      SHARE.split("\n")[0] + "\n" + "in float vA; in vec3 vC; out vec4 o; uniform sampler2D uAux; uniform vec2 uRes, uFar; uniform float uBehind; void main() { vec2 q = uWin.xy + vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uRes * uWin.zw; vec2 x = texture(uAux, q).rg; float s = uBehind > 0. ? step(uFar.x * exp2(x.r * uFar.y), uBehind) : x.g; vec2 p = gl_PointCoord * 2. - 1.; float r = dot(p, p); o = vec4(vC * vA * (exp(-r * 9.) + .06 * exp(-r * 2.4) * (1. - r)) * (1. - s), 1.); }");
     // flames from the strip; sparks; snow; smoke: each knows how far off it is and hides behind what is nearer
     var HIDE = "uniform sampler2D uAux; uniform vec2 uFar, uRes; float far(float c) { return uFar.x * exp2(c * uFar.y); }\n";
     var ATQ = "vec2 atQ() { return uWin.xy + vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uRes * uWin.zw; }\n";
@@ -164,14 +164,14 @@
     var out = [], all = pl.art.patches || {}; if (depth_(pl) === 1) return out;
     var logs = Object.keys(all).filter(function (k) { return /^logs/.test(k); }); if (logs.length) { var step = world.study >= 1 ? "logs3" : world.study >= .6 ? "logs0" : world.study >= .2 ? "logs2" : "logs1"; if (all[step]) out.push(step); }
     var things = Object.keys(all).filter(function (k) { return /^day/.test(k); }).sort(); if (things.length) out.push(things[world.things % things.length]);
-    (world.kit || []).forEach(function (k) { if (all["kit_" + k]) out.push("kit_" + k); }); if (all.out1) out.push(world.out ? "out1" : "out0"); return out;
+    (world.kit || []).forEach(function (k) { if (all["kit_" + k]) out.push("kit_" + k); }); if (all.out1) out.push(world.out ? "out1" : "out0"); if (all.wait && world.out) out.push("wait"); return out;
   }
   // how far it is snowed in: nothing, tracks filling, tracks gone, things under, all of it
-  function depth_(pl) { var a = world.away; if (!pl.art.sets.d) return 0; return a < .1 ? 0 : a < .3 ? .26 : a < .55 ? .42 : a < .9 ? .82 : 1; }
+  function depth_(pl) { var a = world.away; if (!pl.art.sets.d) return 0; return a < .1 ? 0 : a < .3 ? .37 : a < .55 ? .51 : a < .9 ? .82 : 1; }
   function wanted(pl) { return [depth_(pl), patches(pl).join("+")].join("|"); }
   /** Lays the state of the place together: snow, what burns, what lies about. Its pictures leave the graphics card again. */
   function compose(pl, seen) {
-    var state = wanted(pl); if (pl.made === state || pl.busy) return pl.busy || Promise.resolve(); var k = +state.split("|")[0], ps = patches(pl), need = [], art = pl.art, gone = (pl.had || []).some(function (n) { return /^kit_/.test(n) && ps.indexOf(n) < 0; }), whole = !pl.made || pl.k !== k || gone, dir = BASE + pl.key.replace(".", "/") + "/";
+    var state = wanted(pl); if (pl.made === state || pl.busy) return pl.busy || Promise.resolve(); var k = +state.split("|")[0], ps = patches(pl), need = [], art = pl.art, gone = (pl.had || []).some(function (n) { return /^(kit_|wait)/.test(n) && ps.indexOf(n) < 0; }), whole = !pl.made || pl.k !== k || gone, dir = BASE + pl.key.replace(".", "/") + "/";
     if (whole && k < 1 && !pl.set.n) need.push(fetchSet(pl.key, "n").then(function (s) { pl.set.n = s; })); if (whole && k > 0 && !pl.set.d) need.push(fetchSet(pl.key, "d").then(function (s) { pl.set.d = s; })); if (whole && k > 0 && k < 1 && !pl.order) need.push(image(dir + "order.webp").then(function (i) { pl.order = i; }));
     ps.forEach(function (n) { if (!pl.patch[n]) need.push(Promise.all([image(dir + "p_" + n + "_l.webp"), image(dir + "p_" + n + "_c.webp")].concat(/^logs/.test(n) ? [image(dir + "p_" + n + "_f.webp")] : [])).then(function (i) { pl.patch[n] = i; })); });
     pl.busy = Promise.all(need).then(function () {
@@ -229,12 +229,13 @@
   /** A point of the place, as the eye has it: x right, y away, z up. */
   function from(pl, at) { var x = at[0] - pl.art.eye[0], y = at[1] - pl.art.eye[1]; return [x * pl.cy - y * pl.sy, x * pl.sy + y * pl.cy, (at[2] || 0) - pl.art.eye[2]]; }
   function side(pl, az, alt) { var r = turn_(pl, az) * Math.PI / 180; return .5 + pl.fx * Math.tan(clamp(r, -1.35, 1.35)); }
-  function slowly(pl) { // what sky, sun, moon and windows give, each in its colour
-    relight(pl);
-    var az = L.sun.az, e = smooth(182, 128, az), w = smooth(182, 240, az), n = 1 - Math.max(e, w), g = L.evening ? 1 : 0, wi = window_(); return { sky: L.sky, glowE: scale(L.glow, 1 - g), glowW: scale(L.glow, g), sunE: scale(L.sunl, e), sunN: scale(L.sunl, n), sunW: scale(L.sunl, w), moon: L.moonl, wall: scale(TALLOW, burn.wall * L.flame * 1.1), window: scale(AMBER, wi * L.flame * .62) };
+  function slowly(pl, whole) { // what sky, sun, moon and windows give, each in its colour. whole: they go into one picture, and by day eyes used to a room are laid over all of it: a candle in there isn't daylight
+    relight(pl); var own = whole && pl.art.indoors ? mix(1, pl.art.daylight || 1, L.day) : 1;
+    var az = L.sun.az, e = smooth(182, 128, az), w = smooth(182, 240, az), n = 1 - Math.max(e, w), g = L.evening ? 1 : 0, wi = window_(); return { sky: L.sky, glowE: scale(L.glow, 1 - g), glowW: scale(L.glow, g), sunE: scale(L.sunl, e), sunN: scale(L.sunl, n), sunW: scale(L.sunl, w), moon: L.moonl, wall: scale(TALLOW, burn.wall * L.flame * 1.1 * (1 / own)), window: scale(AMBER, wi * L.flame * .62) };
   }
+  function brim(c) { return L.day / Math.max(1e-4, 2.4 * (.21 * c[0] + .72 * c[1] + .07 * c[2])); } // nothing in a room gets brighter from a window than what's outside it
   function steady(pl) { // sky, sun, moon and windows into one picture
-    var T = pl.tex, u, c = slowly(pl), hi = pl.art.sets.n.hi; gl.bindFramebuffer(gl.FRAMEBUFFER, T.still.f); gl.viewport(0, 0, pl.w, pl.h); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(vaos.add); u = use("add");
+    var T = pl.tex, u, c = slowly(pl, true), hi = pl.art.sets.n.hi; gl.bindFramebuffer(gl.FRAMEBUFFER, T.still.f); gl.viewport(0, 0, pl.w, pl.h); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(vaos.add); u = use("add");
     SLOW.forEach(function (k) { if (!T[k]) return; var q = c[k]; if (q[0] + q[1] + q[2] < 1e-4) return; bind(u.uS, 0, T[k].t); gl.uniform3f(u.uC, q[0] * hi[k], q[1] * hi[k], q[2] * hi[k]); gl.drawArrays(gl.TRIANGLES, 0, 6); });
     gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); pl.lit = now; pl.key = pl.key;
   }
@@ -272,7 +273,7 @@
     bind(u.uStill, 0, T.still.t); bind(u.uCol, 1, T._c.t); bind(u.uAux, 2, T._x.t); bind(u.uDynA, 3, T._a.t); bind(u.uDynB, 4, T._b.t); bind(u.uN, 5, noiseTex); bind(u.uShadow, 6, pl.shadow || blank); gl.uniform2f(u.uFar, pl.art.near, pl.art.octaves);
     var g = Math.pow(F, 1.15) * fl * ex * (1 + .30 * flared), w1 = .34 * flick(now, 1, .55 * calm), w2 = .46 * flick(now, 2, .55 * calm), w3 = .46 * flick(now, 3, .7 * calm) * smooth(.15, .7, F), hot = scale(RED, g); pl.fireNow = (w1 + w2 + w3) / 1.26 * Math.pow(F, 1.15);
     gl.uniform3fv(u.uFire, [hot[0] * w1, hot[1] * w1, hot[2] * w1, hot[0] * w2, hot[1] * w2, hot[2] * w2, hot[0] * w3, hot[1] * w3, hot[2] * w3]); gl.uniform4f(u.uKa, hi.fire1 || 0, hi.fire2 || 0, hi.fire3 || 0, 0); gl.uniform4f(u.uKb, hi.tent || 0, hi.post || 0, hi.torch || 0, 0); if (f.coals) pl.fireNow = burn.post * .32 * flick(now, 2, .4 * calm); // what a brazier sounds and shines like
-    var beyond = inside ? mix(.42, 2.1, L.day) : 1; gl.uniform1f(u.uOut, beyond); gl.uniform2f(u.uRoom, inside ? pl.art.wall || 7 : 0, mix(1, pl.art.daylight || 1, L.day)); gl.uniform2f(u.uMood, pl.cold || 0, pl.dim || 0);
+    var beyond = inside ? mix(.42, 2.1, L.day) : 1; gl.uniform1f(u.uOut, beyond); var fogC = scale(mix3(L.horizon, scale(L.sky, 1.35), .45), ex * beyond * mix(1, .92, W_.mist)); gl.uniform3f(u.uRoom, inside ? pl.art.wall || 7 : 0, mix(1, pl.art.daylight || 1, L.day), inside ? brim(fogC) : 0); gl.uniform2f(u.uMood, pl.cold || 0, pl.dim || 0);
     var b = function (n, c, k, s, d) { var q = burn[k] * fl * ex * n * flick(now, s, d * calm); return [c[0] * q, c[1] * q, c[2] * q]; }; pl.lampNow = { tent: flick(now, 11, .10 * calm), post: flick(now, 12, .16 * calm), torch: flick(now, 13, .45 * calm), wall: flick(now, 14, .16 * calm) };
     gl.uniform3fv(u.uTent, b(1.75, TALLOW, "tent", 11, .10)); gl.uniform3fv(u.uPost, pl.embers ? b(.80, EMBER, "post", 12, .30) : b(.95, TALLOW, "post", 12, .16)); gl.uniform3fv(u.uTorch, b(.72, RED, "torch", 13, .45)); gl.uniform3fv(u.uGlow, scale([1, .52, .17], window_() * fl * ex * .95 + .004));
     var q = ex * beyond; ["Zen", "Hor", "Side"].forEach(function (n) { gl.uniform3fv(u["u" + n], scale(L[{ Zen: "zenith", Hor: "horizon", Side: "side" }[n]], q)); }); var fog = [.0022 + W_.mist * .056 + W_.snow * .006, 0], fc = scale(mix3(L.horizon, scale(L.sky, 1.35), .45), q * mix(1, .92, W_.mist)); gl.uniform1f(u.uFog, fog[0]); gl.uniform3fv(u.uFogC, fc); pl.fogC = fc;
@@ -318,11 +319,11 @@
       if (starBuf) { gl.deleteBuffer(starBuf.b); gl.deleteVertexArray(starBuf.v); } var d = [], put = function (az, alt, mag, s) { var r = turn_(pl, az) * Math.PI / 180, a = (alt - 26) * Math.PI / 180; if (Math.abs(r) > 1.1 || a < -.05) return; d.push(.5 + pl.fx * Math.tan(r), pl.hz - pl.fy * Math.tan(a) / Math.cos(r), mag, s); };
       Sky.stars(moment()).forEach(function (s, i) { put(s.az, s.alt, s.mag, hash(i)); }); var turn = Sky.stars ? (moment().getTime() / 86400000 * 366.2422 / 365.2422 * 360) % 360 : 0; for (var i = 0; i < 620; i++) put((hash(i * 3.3) * 360 + turn) % 360, 24 + 40 * hash(i * 5.7 + 9), 3.6 + 1.9 * Math.pow(hash(i * 7.1), .6), hash(i + 400)); starBuf = points("stars", d); pl.starry = true;
     }
-    gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(starBuf.v); var u = use("stars"); share(u, pl); bind(u.uAux, 2, pl.tex._x.t); gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform1f(u.uWarm, 0); gl.uniform1f(u.uK, L.stars * veil * 1.6); gl.uniform1f(u.uPxl, px); gl.drawArrays(gl.POINTS, 0, starBuf.n);
+    gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(starBuf.v); var u = use("stars"); share(u, pl); bind(u.uAux, 2, pl.tex._x.t); gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform1f(u.uBehind, 0); gl.uniform1f(u.uWarm, 0); gl.uniform1f(u.uK, L.stars * veil * 1.6); gl.uniform1f(u.uPxl, px); gl.drawArrays(gl.POINTS, 0, starBuf.n);
   }
   function farFires(pl, px, ex) { // small and still; a few go out towards morning
     if (!pl.farV) { var d = []; pl.art.lights_far.forEach(function (q, i) { d.push(q[0], q[1], q[2] || 0, hash(i * 3 + 5)); }); pl.farV = points("stars", d); }
-    gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(pl.farV.v); var u = use("stars"); share(u, pl); bind(u.uAux, 2, blankDark()); gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform1f(u.uK, burn.dusk * mix(.12, 1, L.dark) * veil * (1 - .96 * clamp(W_.mist * .9 + W_.snow * .45, 0, 1))); gl.uniform1f(u.uWarm, 1); gl.uniform1f(u.uPxl, px * .95); gl.drawArrays(gl.POINTS, 0, pl.farV.n);
+    gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(pl.farV.v); var u = use("stars"); share(u, pl); bind(u.uAux, 2, pl.tex._x.t); gl.uniform1f(u.uBehind, 40); gl.uniform2f(u.uFar, pl.art.near, pl.art.octaves); gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform1f(u.uK, burn.dusk * mix(.12, 1, L.dark) * veil * (1 - .96 * clamp(W_.mist * .9 + W_.snow * .45, 0, 1))); gl.uniform1f(u.uWarm, 1); gl.uniform1f(u.uPxl, px * .95); gl.drawArrays(gl.POINTS, 0, pl.farV.n);
   }
   var dark_ = null; function blankDark() { return dark_ || (dark_ = tex(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]))); }
 
@@ -336,7 +337,8 @@
   function frame(t) {
     raf = 0; if (hold || !P || !gl) return; raf = requestAnimationFrame(frame); if (window.Stage && Stage.resting && !Stage.resting()) { last = t; return; }
     var ms = last ? t - last : 16; last = t; if (document.visibilityState !== "visible") return; if (ms < 400) meter(ms); // left alone, it takes it easier
-    var idle = t - touched, rest = idle > 20000 && !last_ && t - drawn < (idle > 240000 ? 62 : 30); // after 20 seconds 30 pictures a second, after four minutes 15 now += Math.min(.05, ms / 1000); if (rest) { held += ms / 1000; return; } var dt = Math.min(.07, ms / 1000 + held); held = 0; drawn = t; size(); var want = wanted(P); if (want !== P.want) { P.want = want; P.wantAt = t; } if (P.made !== want && !P.busy && t - P.wantAt > 140 && !(P.bad === want && t - P.badAt < 30000)) { var pl = P; compose(pl, veil > .9).catch(function (e) { pl.bad = want; pl.badAt = t; broken(e); }); } if (P.made) step(dt);
+    // after 20 seconds 30 pictures a second, after four minutes 15
+    var idle = t - touched, rest = idle > 20000 && !last_ && t - drawn < (idle > 240000 ? 62 : 30); now += Math.min(.05, ms / 1000); if (rest) { held += ms / 1000; return; } var dt = Math.min(.07, ms / 1000 + held); held = 0; drawn = t; size(); var want = wanted(P); if (want !== P.want) { P.want = want; P.wantAt = t; } if (P.made !== want && !P.busy && t - P.wantAt > 140 && !(P.bad === want && t - P.badAt < 30000)) { var pl = P; compose(pl, veil > .9).catch(function (e) { pl.bad = want; pl.badAt = t; broken(e); }); } if (P.made) step(dt);
   }
   window.addEventListener("resize", function () { if (dead && plain) plain.lay(); });
   function start() { if (!raf && !hold && playing && P && gl) { last = 0; raf = requestAnimationFrame(frame); } }
@@ -367,22 +369,23 @@
   /** No graphics card to speak of: the same picture from the processor (still.js). */
   var plain = null;
   function plainly(host, key, o) {
-    if (!window.Still || broke) return Promise.resolve(false); var mine = ++asked; if (o.world) Object.keys(o.world).forEach(function (k) { world[k] = o.world[k]; }); if (o.lean) jump(o.lean[0], o.lean[1]); else jump(null);
+    if (!window.Still || broke) return Promise.resolve(false); var mine = ++asked, mineIs = plain && plain.canvas; if (P && P.key === key && mineIs && mineIs.parentNode !== host) { var top_ = mineIs.nextSibling; if (top_) host.insertBefore(top_, host.firstChild); host.insertBefore(mineIs, host.firstChild); } // the old view is gone from the page: its picture moves into the new one before anything is measured
+    if (o.world) Object.keys(o.world).forEach(function (k) { world[k] = o.world[k]; }); if (o.lean) jump(o.lean[0], o.lean[1]); else jump(null);
     plain = plain || Still({ flames: function () { return { im: strips, art: ART.flames }; }, moved: function () { if (A.moved) A.moved(); }, window: function (pl, h) { frameOf = h ? h.clientWidth / Math.max(1, h.clientHeight) : 16 / 9; eye.x = eye.y = 0; return win = windowOf(pl); },
       now: function () { var a = scale(L.sky, 260), q = Math.max(a[0], a[1], a[2], 1); return { burn: burn, snow: W_.snow, wet: W_.wet, gust: W_.wind, flake: a.map(function (v) { return clamp(v / q * 190 + 40, 60, 240); }) }; },
       light: function (pl) {
         var c = slowly(pl), F = pl.fire.coals ? 0 : burn.fire, inside = pl.art.indoors, beyond = inside ? mix(.42, 2.1, L.day) : 1, fl = inside ? Math.max(L.flame, .52) : L.flame, ex = L.exposure * mix(1, pl.art.day || 1, L.day) * mix(1, .86, L.cover * L.day) * mix(1, 1.55, L.dark * (1 - smooth(0, .5, F))) * (1 - world.dim * .55), day = inside ? mix(1, pl.art.daylight || 1, L.day) : 1, g = Math.pow(F, 1.15) * fl * ex, by = {};
         Object.keys(c).forEach(function (k) { by[k] = scale(c[k], ex * (k === "wall" || k === "window" ? 1 : day)); }); by.fire1 = scale(RED, g * .34); by.fire2 = scale(RED, g * .46); by.fire3 = scale(RED, g * .46 * smooth(.15, .7, F)); by.tent = scale(TALLOW, 1.75 * burn.tent * fl * ex); by.post = scale(pl.embers ? EMBER : TALLOW, .9 * burn.post * fl * ex); by.torch = scale(RED, .72 * burn.torch * fl * ex); pl.fireNow = pl.fire.coals ? burn.post * .32 : Math.pow(F, 1.15); gust = W_.wind;
-        return { by: by, beyond: beyond, zen: scale(L.zenith, ex * beyond), hor: scale(L.horizon, ex * beyond), fog: .0022 + W_.mist * .056 + W_.snow * .006, fogC: scale(mix3(L.horizon, scale(L.sky, 1.35), .45), ex * beyond * mix(1, .92, W_.mist)), room: inside ? pl.art.wall || 7 : 2.5 };
+        return { by: by, beyond: beyond, zen: scale(L.zenith, ex * beyond), hor: scale(L.horizon, ex * beyond), fog: .0022 + W_.mist * .056 + W_.snow * .006, fogC: scale(mix3(L.horizon, scale(L.sky, 1.35), .45), ex * beyond * mix(1, .92, W_.mist)), room: inside ? pl.art.wall || 7 : 2.5, brim: inside ? .7 * brim(scale(mix3(L.horizon, scale(L.sky, 1.35), .45), ex * beyond)) : 0 };
       } });
-    if (P && P.key === key && plain.canvas) { if (plain.canvas.parentNode !== host) { var n = plain.canvas.nextSibling; if (n) host.insertBefore(n, host.firstChild); host.insertBefore(plain.canvas, n); } if (wanted(P) !== P.laid) return dress(P, host).then(function () { return true; }); plain._draw(); plain.start(); return Promise.resolve(true); }
+    if (P && P.key === key && plain.canvas) { if (wanted(P) !== P.laid) return dress(P, host).then(function () { return true; }); plain._draw(); plain.start(); return Promise.resolve(true); }
     return load(key).then(function (pl) { if (mine !== asked) return false; lens(pl); P = pl; return dress(pl, host).then(function () { return true; }); }).catch(function (e) { broke = true; broken(e); return false; });
   }
   /** The same picture with what stands there today: whole or snowed in, and the pieces over it. */
   function dress(pl, host) {
-    var d = depth_(pl) >= .8 && pl.art.sets.d ? "d" : "n", ps = d === "d" ? [] : patches(pl), dir = BASE + pl.key.replace(".", "/") + "/"; pl.laid = wanted(pl);
+    var d = depth_(pl) >= .8 && pl.art.sets.d ? "d" : "n", ps = d === "d" ? [] : patches(pl), dir = BASE + pl.key.replace(".", "/") + "/", mine = pl.laid = wanted(pl);
     return Promise.all([pl.set[d] ? null : fetchSet(pl.key, d).then(function (s) { pl.set[d] = s; })].concat(ps.map(function (n) { return pl.patch[n] || Promise.all([image(dir + "p_" + n + "_l.webp"), image(dir + "p_" + n + "_c.webp")]).then(function (i) { pl.patch[n] = i; }); }))).then(function () {
-      if (P !== pl || !playing) return; relight(pl); plain.show(host, pl, d, ps.map(function (n) { return { p: pl.art.patches[n], im: pl.patch[n] }; })); });
+      if (P !== pl || !playing || pl.laid !== mine) return; relight(pl); plain.show(host, pl, d, ps.map(function (n) { return { p: pl.art.patches[n], im: pl.patch[n] }; })); });
   }
   var broke = false;
   /** The place one leaves stays as a picture until the next one is there, and then goes over into it. */
