@@ -1,6 +1,6 @@
 """Turns what shoot.py, figure.py and flame.py made into what the page loads.
 
-    python pack.py place DIR GROUND.PLACE NAME [NAME_deep] [--patch NAME_x ...]
+    python pack.py place DIR GROUND.PLACE NAME [NAME_deep] [--patch NAME_x ...] [--over PIECE.exr ...]
     python pack.py shadow DIR GROUND.PLACE CLIP
     python pack.py flame DIR
 
@@ -35,12 +35,37 @@ def write(cat):
         f.write("/* Written by tools/art/camp/pack.py: the places of the camp, their lights and what can stand in them. */\nwindow.CAMP_ART = %s;\n" % json.dumps(cat, separators=(",", ":"), sort_keys=True))
 
 
-def load(path):
+class Layers(dict):
+    """The layers of a picture, small in memory: each is made bigger only while it is used."""
+    def __getitem__(self, k):
+        return super().__getitem__(k).astype(np.float32)
+
+    def get(self, k, d=None):
+        return self[k] if k in self else d
+
+
+def load(path, over=()):
+    """over: pieces of it that were taken again (shoot.py --crop), laid in with a soft edge."""
     import OpenEXR
-    P = {}
+    P = Layers()
     for p in OpenEXR.File(path).parts:
         for k, c in p.channels.items():
-            P[k.replace("ViewLayer.", "")] = c.pixels.astype(np.float32)
+            P[k.replace("ViewLayer.", "")] = c.pixels
+    for o in over:
+        Q, box = load(o), json.load(open(o[:-4] + ".json"))["crop"]
+        for k in Q:
+            a = P[k]
+            b, (H, W) = Q[k], a.shape[:2]
+            x, y = round(box[0] * W), round(box[1] * H)
+            h, w = b.shape[:2]
+            if "Index" in k or "Depth" in k:
+                a[y:y + h, x:x + w] = b
+            else:
+                m = np.minimum(np.minimum(np.arange(w) + 1, w - np.arange(w))[None], np.minimum(np.arange(h) + 1, h - np.arange(h))[:, None])
+                m = np.clip(m / 14, 0, 1).astype(np.float32)
+                m = m[..., None] if b.ndim == 3 else m
+                a[y:y + h, x:x + w] = a[y:y + h, x:x + w] * (1 - m) + b * m
+            P[k] = a
     return P
 
 
@@ -86,6 +111,19 @@ def distance(P):
     return np.clip(np.log2(np.maximum(z, NEAR) / NEAR) / OCTAVES, 0, 1).astype(np.float32)
 
 
+def covering(a, b):
+    """In which order snow covers the place (0 first, 1 last): tracks fill here and there, but a thing goes under as a whole."""
+    H, W = a.shape
+    rng = np.random.default_rng(9)
+    n = sum(g * cv2.resize(rng.random((max(2, int(k * .47)), k), np.float32), (W, H), interpolation=cv2.INTER_CUBIC) for k, g in ((6, .5), (13, .3), (31, .2)))
+    n = (n - n.min()) / (n.max() - n.min()) * .62 + .14
+    thing = (np.abs(a - b) > .10).astype(np.uint8)
+    k = max(3, W // 200)
+    thing = cv2.dilate(cv2.morphologyEx(thing, cv2.MORPH_CLOSE, np.ones((k, k), np.uint8)), np.ones((k, k), np.uint8)).astype(np.float32)
+    thing = np.clip(cv2.GaussianBlur(thing, (0, 0), W / 700) * 1.6, 0, 1)
+    return cv2.resize(n * (1 - thing) + .56 * thing, (W // 2, H // 2), interpolation=cv2.INTER_AREA)
+
+
 def index(P, j, names):
     """How much of each point belongs to these groups."""
     ids = [j["groups"][n] for n in names if n in j["groups"]]
@@ -124,8 +162,9 @@ def masks(P, j, H, W):
         t = b(cv2.dilate(trees, np.ones((max(1, int(13 * s)),) * 2, np.uint8)), 8)
         line = np.clip(1 - np.arange(H)[:, None] / (H * .36), 0, 1)
         fly = np.maximum(fly, np.clip(t, 0, 1) * line * .20 * (fly < .01))
-    glow = index(P, j, ["window"])
-    emb = index(P, j, ["embers"])
+    glow = cv2.GaussianBlur(index(P, j, ["window"]), (0, 0), 1.0 * s + .2)
+    # along outlines the numbers of two things run together and can look like a third: thin lines are nothing
+    emb = cv2.morphologyEx(index(P, j, ["embers"]), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     return cloth, fly, np.maximum(glow, emb * .5)
 
 
@@ -138,11 +177,19 @@ def place(A):
     e = cat.setdefault("places", {}).setdefault(key, {})
     e.update({k: j[k] for k in ("size", "fov", "horizon", "facing", "eye", "flames", "fire")}, near=NEAR, octaves=OCTAVES, lights=j["order"], sets={})
     total = 0
+    for f in os.listdir(out) if os.path.isdir(out) else ():
+        if f.startswith("p_"):
+            os.remove(f"{out}/{f}")
     for n, tag in zip(A.names, ("n", "d")):
-        P = load(f"{d}/{n}.exr")
+        P = load(f"{d}/{n}.exr", A.over if tag == "n" else A.over_deep)
         jj = json.load(open(f"{d}/{n}.json"))
         alb, L = layers(P, j["order"])
         H, W = alb.shape[:2]
+        if tag == "n":
+            before = lum(alb)
+        elif before.shape == (H, W):
+            webp(f"{out}/order.webp", covering(before, lum(alb)), 90)
+            e["order"] = 1
         hi = {}
         sizes = {}
         for g in j["order"]:
@@ -161,14 +208,25 @@ def place(A):
         half = lambda m: cv2.resize(m, (W // 2, H // 2), interpolation=cv2.INTER_AREA)  # noqa: E731
         sizes["cloth"] = webp(f"{out}/{tag}_m.webp", half(cloth), 85)
         sizes["fly"] = webp(f"{out}/{tag}_f.webp", half(fly), 85)
-        sizes["glow"] = webp(f"{out}/{tag}_g.webp", glow, 85)
+        sizes["glow"] = webp(f"{out}/{tag}_g.webp", glow, 101)
         e["sets"][tag] = {"hi": hi, "w": W, "h": H}
         print(tag, W, H, {k: v // 1000 for k, v in sizes.items()}, "kB; together", round(sum(sizes.values()) / 1e6, 2), "MB", flush=True)
         total += sum(sizes.values())
-    if A.patch:
-        e["patches"] = e.get("patches", {})
-        for n in A.patch:
-            total += patch(d, n, out, j, e)
+        if tag == "n" and A.patch:  # the piece as it always is, too: what lies there is changed without touching the rest
+            e["patches"] = {}
+            for n_ in A.patch:
+                pj = json.load(open(f"{d}/{n_}.json"))
+                own = pj["patch"].rstrip("0123456789") + "0"
+                if own not in e["patches"]:
+                    x0, y0, x1, y1 = (round(v * k_) for v, k_ in zip(pj["crop"], (W, H, W, H)))
+                    c = (slice(y0, y1), slice(x0, x1))
+                    total += piece(own, pj["crop"], alb[c], {g: L[g][c] for g in L}, distance(P)[c], P["Depth.Z"][c], P["Combined"][..., 3][c], glow[c], j, out, e)
+    for n in A.patch:
+        P = load(f"{d}/{n}.exr")
+        jj = json.load(open(f"{d}/{n}.json"))
+        alb, L = layers(P, j["order"])
+        H, W = alb.shape[:2]
+        total += piece(jj["patch"], jj["crop"], alb, L, distance(P), P["Depth.Z"], P["Combined"][..., 3], masks(P, jj, H, W)[2], j, out, e)
     write(cat)
     print("together", round(total / 1e6, 2), "MB")
 
@@ -203,22 +261,20 @@ def live(e, key, P, j, out):
         e["lights_far"] = far
 
 
-def patch(d, n, out, j, e):
+def piece(name, crop, alb, L, z, metres, alpha, glow, j, out, e):
     """A piece of the picture with something else standing in it: all its layers on one sheet, five across."""
-    P = load(f"{d}/{n}.exr")
-    jj = json.load(open(f"{d}/{n}.json"))
-    alb, L = layers(P, j["order"])
     H, W = alb.shape[:2]
     hi = e["sets"]["n"]["hi"]
-    cloth, fly, glow = masks(P, jj, H, W)
-    tiles = [np.cbrt(np.clip(L[g] / hi[g], 0, 1)) for g in j["order"]] + [distance(P), P["Combined"][..., 3], glow]
+    tiles = [np.cbrt(np.clip(L[g] / hi[g], 0, 1)) for g in j["order"]] + [z, alpha, glow]
     rows = (len(tiles) + 4) // 5
     sheet = np.zeros((rows * H, 5 * W), np.float32)
     for i, t in enumerate(tiles):
         sheet[(i // 5) * H:(i // 5 + 1) * H, (i % 5) * W:(i % 5 + 1) * W] = t
-    s = webp(f"{out}/p_{jj['patch']}_l.webp", sheet, 88) + webp(f"{out}/p_{jj['patch']}_c.webp", srgb(alb), 88)
-    e["patches"][jj["patch"]] = {"at": jj["crop"], "w": W, "h": H, "rows": rows}
-    print("patch", jj["patch"], W, H, s // 1000, "kB", flush=True)
+    s = webp(f"{out}/p_{name}_l.webp", sheet, 82) + webp(f"{out}/p_{name}_c.webp", srgb(alb), 88)
+    if name.startswith("logs"):  # and what of it stands in front of the flames
+        s += webp(f"{out}/p_{name}_f.webp", cv2.GaussianBlur((metres < j["fire"]["page"][2] - .16).astype(np.float32), (0, 0), 1.1), 88)
+    e["patches"][name] = {"at": [round(v, 6) for v in crop], "w": W, "h": H, "rows": rows}
+    print("piece", name, W, H, s // 1000, "kB", flush=True)
     return s
 
 
@@ -258,7 +314,7 @@ def flame(A):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("what"); ap.add_argument("dir"); ap.add_argument("key", nargs="?"); ap.add_argument("names", nargs="*"); ap.add_argument("--patch", nargs="*", default=[])
+    ap.add_argument("what"); ap.add_argument("dir"); ap.add_argument("key", nargs="?"); ap.add_argument("names", nargs="*"); ap.add_argument("--patch", nargs="*", default=[]); ap.add_argument("--over", nargs="*", default=[]); ap.add_argument("--over_deep", nargs="*", default=[])
     A = ap.parse_args()
     {"place": place, "shadow": shadow, "flame": flame}[A.what](A)
     sys.exit(0)

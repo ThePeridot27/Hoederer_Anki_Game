@@ -10,14 +10,14 @@
 * { box-sizing: border-box; min-width: 0 }
 html, body { margin: 0; height: 100%; background: #07080b; color: var(--ink); font: 15px/1.45 "Alegreya Sans", "Segoe UI", system-ui, sans-serif; overflow: hidden }
 #place { position: fixed; inset: 0; cursor: grab } #place canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
-#panel { position: fixed; left: 16px; bottom: 16px; width: 318px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; padding: 14px 16px 12px; background: rgba(12, 12, 15, .86); border: 1px solid var(--line); border-radius: 6px }
-#panel.shut > :not(header) { display: none } #panel.shut { width: auto; padding-bottom: 14px }
-header { display: flex; gap: 14px; align-items: center; justify-content: space-between } h1 { font: 600 17px/1.2 "Alegreya", Georgia, serif; margin: 0 }
-button { font: inherit; color: var(--ink); background: rgba(233, 223, 203, .07); border: 1px solid var(--line); border-radius: 4px; padding: 6px 11px; min-height: 34px; cursor: pointer } button:hover { background: rgba(233, 223, 203, .14) } button[aria-pressed=true] { background: var(--ember); border-color: var(--ember); color: #170d05 } button:focus-visible, input:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px }
-label { display: block; margin-top: 12px } label span { display: flex; justify-content: space-between; gap: 10px } label b { font-weight: 400; color: var(--dim); text-align: right } input[type=range] { width: 100%; height: 26px; margin: 0; accent-color: var(--ember) }
-.row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px } fieldset { border: 0; padding: 0; margin: 12px 0 0 } legend { padding: 0 }
-#meter { position: fixed; right: 16px; top: 16px; padding: 8px 12px; background: rgba(12, 12, 15, .80); border: 1px solid var(--line); border-radius: 6px; font-variant-numeric: tabular-nums; text-align: right } #meter b { font: 600 22px/1.1 "Alegreya", Georgia, serif; display: block } #meter small { color: var(--dim); font-size: 13px }
-#fail { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 30px } #fail[hidden] { display: none } p.tip { margin: 12px 0 0; color: var(--dim); font-size: 13.5px }
+#panel { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: 1.25fr 1fr 1fr auto; gap: 4px 26px; align-items: start; padding: 10px 20px 12px; background: rgba(10, 10, 13, .84); border-top: 1px solid var(--line) }
+#panel.shut { left: auto; right: 16px; bottom: 16px; display: block; padding: 0; background: none; border: 0 } #panel.shut > :not(#fold) { display: none } #fold { position: absolute; right: 16px; top: -44px; background: rgba(12, 12, 15, .80) } #panel.shut #fold { position: static }
+button { font: inherit; color: var(--ink); background: rgba(233, 223, 203, .07); border: 1px solid var(--line); border-radius: 4px; padding: 3px 10px; min-height: 32px; cursor: pointer } button:hover { background: rgba(233, 223, 203, .14) } button[aria-pressed=true] { background: var(--ember); border-color: var(--ember); color: #170d05 } button:focus-visible, input:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px }
+label span { display: flex; justify-content: space-between; gap: 10px } label b { font-weight: 400; color: var(--dim); text-align: right } input[type=range] { width: 100%; height: 24px; margin: 0; accent-color: var(--ember) }
+.row { display: flex; flex-wrap: wrap; gap: 6px } .wide { grid-column: 1 / 4 } .side { grid-column: 4; grid-row: 1 / 3; display: grid; gap: 6px; grid-template-columns: 1fr 1fr }
+@media (max-width: 860px) { #panel { grid-template-columns: 1fr 1fr } .wide, .side { grid-column: 1 / -1; grid-row: auto } .side { display: flex; flex-wrap: wrap } }
+#meter { position: fixed; right: 16px; top: 16px; padding: 6px 12px; background: rgba(12, 12, 15, .80); border: 1px solid var(--line); border-radius: 6px; font-variant-numeric: tabular-nums; text-align: right } #meter b { font: 600 22px/1.1 "Alegreya", Georgia, serif; display: block } #meter small { color: var(--dim); font-size: 13px }
+#fail { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 30px } #fail[hidden] { display: none } 
 </style>
 </head>
 <body>
@@ -25,13 +25,12 @@ label { display: block; margin-top: 12px } label span { display: flex; justify-c
 <div id="fail" hidden><p id="why"></p></div>
 <div id="meter" aria-live="off"><b id="fps">–</b><small id="more">loading</small></div>
 <div id="panel">
-  <header><h1>The yard</h1><button id="fold" aria-expanded="true">Hide</button></header>
+  <button id="fold" aria-expanded="true">Hide controls (H)</button>
   <label for="hour"><span>Hour <b id="hourT"></b></span><input id="hour" type="range" min="0" max="1439" step="1"></label>
-  <div class="row"><button id="nowB">Now</button><button id="run" aria-pressed="false">Let a day pass</button><button id="sound" aria-pressed="false">Sound</button></div>
-  <fieldset><legend>Weather</legend><div class="row" id="sky"></div></fieldset>
   <label for="study"><span>Studied today <b id="studyT"></b></span><input id="study" type="range" min="0" max="100" step="1" value="45"></label>
   <label for="away"><span>Days nobody came <b id="awayT"></b></span><input id="away" type="range" min="0" max="7" step="0.25" value="0"></label>
-  <p class="tip">Move the mouse to look around. Click something to lean in, Esc to step back.</p>
+  <div class="side"><button id="sound" aria-pressed="false">Sound</button><button id="full">Full screen</button><button id="nowB">Hour now</button><button id="run" aria-pressed="false">Let a day pass</button></div>
+  <div class="row wide" id="sky" role="group" aria-label="Weather"></div>
 </div>
 <script src="js/camp_art.js"></script>
 <script src="js/sky.js"></script>

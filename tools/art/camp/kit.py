@@ -739,7 +739,7 @@ def _raster(v, f, Z, x0, y0, step, top):
 
 
 
-def settle(objs, x0, x1, y0, y1, step, depth=.10, round_=.09, ground=None, steep=1.35, thin=.35, sd=3, floor=.35, bare=None, group="snowcap", wind=(0.35, 0.6)):
+def settle(objs, x0, x1, y0, y1, step, depth=.10, round_=.09, ground=None, steep=1.35, thin=.35, sd=3, floor=.35, bare=None, group="snowcap", wind=(0.35, 0.6), pass_by=0.0, calm=1.6):
     """Lets snow fall on things: a cap that is as deep as the ledge is wide, rounded at its edges, thinner on slopes.
 
     ground: heights of the ground on the same grid; what lies lower than `floor` above it is left to the ground itself."""
@@ -750,8 +750,11 @@ def settle(objs, x0, x1, y0, y1, step, depth=.10, round_=.09, ground=None, steep
     G = ground(X, Y) if callable(ground) else (np.full_like(Z, -9) if ground is None else ground)
     kc = max(1, int(round(.034 / step)))
     Z = np.where(Z > G + .02, cv2.morphologyEx(Z, cv2.MORPH_CLOSE, np.ones((2 * kc + 1, 2 * kc + 1), np.uint8)), Z)
+    if pass_by:  # rails and posts, thinner than this, hold no snow and don't keep it off what lies below them
+        ko = max(1, int(round(pass_by / step / 2)))
+        flat = cv2.morphologyEx(np.maximum(Z, G).astype(np.float32), cv2.MORPH_OPEN, np.ones((2 * ko + 1, 2 * ko + 1), np.uint8))
+        Z = np.where(Z - flat > .30, flat, Z)
     on = Z > G + .02
-    gx, gy = np.gradient(np.where(on, Z, G), step)[::-1]
     # an edge is where the next point lies much lower
     k = max(1, int(round(.03 / step)))
     low = cv2.erode(np.where(on, Z, G).astype(np.float32), np.ones((2 * k + 1, 2 * k + 1), np.uint8))
@@ -762,22 +765,24 @@ def settle(objs, x0, x1, y0, y1, step, depth=.10, round_=.09, ground=None, steep
     lip &= ~even
     solid = (on & ~lip).astype(np.uint8)
     # a joint between two boards is not an edge: small gaps inside a ledge are snowed over
-    n, isle, st, _ = cv2.connectedComponentsWithStats((on & (solid == 0)).astype(np.uint8), connectivity=4)
+    n, isle, st, _ = cv2.connectedComponentsWithStats((solid == 0).astype(np.uint8), connectivity=4)
     small = np.flatnonzero(st[:, cv2.CC_STAT_AREA] * step * step < .02)
     small = small[small > 0]
     if len(small):
         fill = np.isin(isle, small)
         over = cv2.dilate(np.where(solid > 0, Z, -9).astype(np.float32), np.ones((2 * k + 5, 2 * k + 5), np.uint8))
         fill &= over > -8
-        Z = np.where(fill, np.maximum(Z, np.minimum(over, Z + .10)), Z)
+        Z = np.where(fill, np.maximum(Z, over - .004), Z)
         solid[fill] = 1
+        on = on | fill
+    gx, gy = np.gradient(np.where(on, Z, G), step)[::-1]
     # beyond the edge the surface is carried on level, so that the outline can be cut anywhere between two points
     out, lab = cv2.distanceTransformWithLabels(1 - solid, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
     first = np.zeros(lab.max() + 1, np.int64)
     first[lab[solid > 0]] = np.flatnonzero(solid)
     Zx = np.where(solid > 0, Z, Z.ravel()[first[lab]])
     dist = blur(cv2.distanceTransform(solid, cv2.DIST_L2, 5), 1.3) * step
-    g = np.hypot(blur(gx, 1.6), blur(gy, 1.6))
+    g = np.hypot(blur(gx, calm), blur(gy, calm))
     hold = 1 - (1 - thin) * smooth(.35, steep, g)
     hold = np.where(g > steep * 1.6, 0, hold)
     r = np.clip(dist / round_, 0, 1)
@@ -788,9 +793,9 @@ def settle(objs, x0, x1, y0, y1, step, depth=.10, round_=.09, ground=None, steep
     T *= 1 + .35 * np.clip((gx * wind[0] + gy * wind[1]), -1, 1)
     if bare is not None:
         T *= bare(X, Y, Z)
-    T = blur(np.maximum(T, 0), 1.3)
-    inside = blur(solid.astype(np.float32), 1.5) * smooth(.0, .35, T / max(depth, 1e-6) / .16)
-    inside = np.clip(blur(inside, 1.0) + .10 * fbm(X * 9, Y * 9, 3, sd + 8), 0, 1)
+    T = blur(np.maximum(T, 0), max(1.3, calm * .7))
+    inside = blur(solid.astype(np.float32), max(1.5, calm * .8)) * smooth(.0, .35, T / max(depth, 1e-6) / .16)
+    inside = np.clip(blur(inside, max(1.0, calm * .8)) + .10 * fbm(X * 9, Y * 9, 3, sd + 8), 0, 1)
     top = Zx + T
     ok = (out < 4) & (inside > .15)
     cell = ok[:-1, :-1] | ok[1:, 1:] | ok[:-1, 1:] | ok[1:, :-1]
@@ -1142,7 +1147,7 @@ def plant(kind, at, rot=0.0, size=1.0, group="trees"):
 
 
 # ------------------------------------------------------------------ things that lie about a camp
-def log(p, q, r=.14, sd=None, bark="#4a3a2d", group=None, cut=True):
+def log(p, q, r=.14, sd=None, bark="#4a3a2d", group=None, cut=True, sawn="#a98a5c"):
     """A length of trunk: furrowed bark, sawn ends with their rings."""
     sd = R.randrange(9999) if sd is None else sd
     p, q = Vector(p), Vector(q)
@@ -1181,7 +1186,7 @@ def log(p, q, r=.14, sd=None, bark="#4a3a2d", group=None, cut=True):
             a, c = np.divmod(j, n)
             Ff = np.stack([a * n + c, a * n + (c + 1) % n, (a + 1) * n + (c + 1) % n, (a + 1) * n + c], -1)
             rings = .5 + .5 * np.sin(rad / r * 55 + 3 * fbm(g, h * 3, 2, sd + 8))
-            col = np.array(hexc("#a98a5c")) * (.55 + .4 * rings.reshape(-1, 1)) * (1 - .55 * (h.reshape(-1, 1) > .93))
+            col = np.array(hexc(sawn)) * (.55 + .4 * rings.reshape(-1, 1)) * (1 - .55 * (h.reshape(-1, 1) > .93))
             e = mesh("cut", Vv, Ff if end else Ff[:, ::-1], painted("sawn", grain=120, bump=.3), np.clip(col, 0, 1), group=group)
             e.matrix_world = M
             out.append(e)

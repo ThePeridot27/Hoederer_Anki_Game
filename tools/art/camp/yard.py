@@ -312,7 +312,7 @@ HEAPS = {  # what burns, by the work done today: bearing, length, thickness, how
     "logs1": ((20, .60, .040, .10), (215, .56, .038, .09)),
     "logs2": ((20, .74, .052, .22), (150, .74, .052, .20), (290, .66, .046, .22)),
     "": ((20, .74, .052, .26), (95, .70, .048, .30), (150, .78, .056, .24), (215, .68, .045, .28), (290, .76, .055, .25), (330, .60, .040, .33)),
-    "logs3": ((12, .82, .060, .36), (48, .74, .050, .42), (95, .80, .056, .40), (128, .72, .050, .44), (160, .84, .062, .35), (200, .78, .054, .40), (232, .74, .050, .43), (268, .82, .058, .37), (300, .76, .052, .42), (335, .74, .048, .45)),
+    "logs3": ((12, .86, .062, .34), (48, .78, .052, .44), (95, .84, .058, .40), (128, .76, .052, .47), (160, .88, .064, .33), (200, .82, .056, .42), (232, .78, .052, .46), (268, .86, .060, .36), (300, .80, .054, .43), (335, .78, .050, .48)),
 }
 
 
@@ -336,13 +336,13 @@ def fire(variant=""):
     with made() as it:
         for a, l_, r_, h in heap:
             t = math.radians(a)
-            log((x + .36 * math.cos(t), y + .36 * math.sin(t), -.08), (x - .10 * math.cos(t), y - .10 * math.sin(t), h), r_, bark="#1c1613", group="charlog")
+            log((x + .36 * math.cos(t), y + .36 * math.sin(t), -.08), (x - .10 * math.cos(t), y - .10 * math.sin(t), h), r_, bark="#1c1613", group="charlog", sawn="#2c221a")
         if variant != "logs1":
-            log((x - .42, y - .16, .02), (x + .40, y - .20, .03), .066, bark="#211a15", group="charlog")
-        log((x - .30, y + .20, .02), (x + .38, y + .16, .04), .060, bark="#1d1713", group="charlog")
+            log((x - .42, y - .16, .02), (x + .40, y - .20, .03), .066, bark="#211a15", group="charlog", sawn="#2c221a")
+        log((x - .30, y + .20, .02), (x + .38, y + .16, .04), .060, bark="#1d1713", group="charlog", sawn="#2c221a")
         if variant == "logs3":
-            log((x - .38, y - .30, .09), (x + .30, y - .02, .13), .062, bark="#2a211a", group="charlog")
-            log((x - .26, y + .04, .12), (x + .40, y - .28, .10), .058, bark="#241c16", group="charlog")
+            log((x - .38, y - .30, .09), (x + .30, y - .02, .13), .062, bark="#2a211a", group="charlog", sawn="#2c221a")
+            log((x - .26, y + .04, .12), (x + .40, y - .28, .10), .058, bark="#241c16", group="charlog", sawn="#2c221a")
     # three poles, a chain, the kettle
     I = iron()
     top = (x + .02, y + .05, 1.62)
@@ -375,15 +375,53 @@ def kettle(at, s=1.0):
 
 
 def boots(at, rot=0.0):
-    """A pair, put to dry."""
-    L = plain("leather", "#2f2118", .62, vary=.5, scale=9, bump=.35, dist=.006)
+    """A pair, put to dry: the foot from heel to toe in slices, the shaft soft and a little fallen in."""
+    L = plain("leather", "#33241a", .58, vary=.55, scale=11, bump=.45, dist=.006)
+    S = plain("sole", "#14100d", .9, vary=.3, scale=20)
+
+    def swept(ys, ws, zs, z0, mat, cx, n=28):
+        V = []
+        for y, w, z in zip(ys, ws, zs):
+            for i in range(n):
+                t = 2 * math.pi * i / n
+                c, d = math.cos(t), math.sin(t)
+                px = cx(y) + w * math.copysign(abs(c) ** .75, c)
+                pz = z0 + (z - z0) * (.5 + .5 * math.copysign(abs(d) ** (.62 if d > 0 else .35), d))
+                V.append((px, y, pz))
+        m = len(ys)
+        F = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(m - 1) for i in range(n)]
+        for j in (0, m - 1):  # closed at the heel and the toe
+            F += [(j * n + i, j * n + (i + 1) % n, j * n + n - 2 - i, j * n + (n - 1 - i) % n) for i in range(n // 2 - 1)]
+        o = mesh("boot", V, F, mat)
+        for q in o.data.polygons:
+            q.use_smooth = True
+        return o
     with made() as it:
-        for sx, turn_, lean in ((-.085, 8, .02), (.095, -14, -.05)):
+        for sx, turn_, lean, side in ((-.085, 8, .02, 1), (.095, -14, -.05, -1)):
+            ys = np.array((.078, .070, .045, .010, -.030, -.075, -.120, -.160, -.190, -.208, -.214))
+            ws = np.array((.012, .030, .039, .040, .037, .041, .047, .046, .036, .020, .006))
+            zs = np.array((.070, .115, .135, .135, .118, .092, .078, .070, .062, .050, .040))
+            bend = lambda y, k=side: k * .012 * (max(0, -y) / .2) ** 1.4  # noqa: E731
             with made() as one:
-                lathe([(.0, .10), (.062, .10), (.058, .16), (.056, .22), (.064, .30), (.068, .335), (.060, .335), (.050, .22), (.0, .20)], L, n=26)
-                lump((0, -.075, .052), (.056, .150, .050), L, .05, flat=.7, freq=2.0, sub=4)
-                lump((0, .035, .070), (.054, .070, .070), L, .05, flat=.6, freq=2.0, sub=4)
-                lathe([(0, 0), (.060, 0), (.064, .018), (.0, .020)], plain("sole", "#15100c", .9), (0, -.03, -.004), n=20)
+                swept(ys, ws, zs, .016, L, bend)
+                swept(ys * 1.03 - .001, ws * 1.12 + .002, np.full(11, .020), .0, S, bend)
+                K.beam((bend(.05), .078, .004), (bend(.05), .018, .004), .070, .022, S)
+                n = 30
+                V = []
+                hs = np.linspace(.085, .345, 16)
+                for h in hs:
+                    u = (h - .085) / .26
+                    r_ = .046 + .012 * u + .004 * math.sin(u * 9 + side)
+                    for i in range(n):
+                        t = 2 * math.pi * i / n
+                        w = 1 + .05 * math.sin(3 * t + 14 * u + side) * (1 - u * .4)
+                        V.append((r_ * .92 * w * math.cos(t) + .018 * side * u ** 2, .022 + r_ * 1.08 * w * math.sin(t) + .012 * u, h - .014 * math.sin(t) * u))
+                m = len(hs)
+                o = mesh("boot", V, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(m - 1) for i in range(n)], L)
+                for q in o.data.polygons:
+                    q.use_smooth = True
+                k_ = o.modifiers.new("t", "SOLIDIFY")
+                k_.thickness = .005
             turn(one, (sx, lean, 0), (0, 0, turn_))
     return turn(it, at, (0, 0, rot))
 
@@ -409,7 +447,7 @@ def today(variant):
         plank((cx + .02, cy - .11, top + .008), (cx + .12, cy - .085, top + .008), .020, .003, mat=iron())
         plank((cx + .12, cy - .085, top + .010), (cx + .20, cy - .065, top + .010), .022, .018, mat=wood("oak", "#1a110a", "#38261a", "#5f4631", along=2))
         for i in range(34):
-            a, r_ = K.R.uniform(0, 6.283), abs(K.R.normal(0, .13))
+            a, r_ = K.R.uniform(0, 6.283), abs(K.R.gauss(0, .13))
             px, py = cx - .02 + r_ * math.cos(a), cy - .02 + r_ * .6 * math.sin(a)
             tube([(px + .010 * math.cos(t) * (1 + t * .1), py + .004 * t, top + .010 + .008 * math.sin(t)) for t in np.linspace(0, 4.2, 7)], .0022, wood_, 5)
         cup((cx + .22, cy + .11, top), rot=1.2)
@@ -655,7 +693,7 @@ def build_shadow():
     return stores()
 
 
-CROPS = {"logs": (.560, .625, .700, .880), "day": (.715, .745, .885, .905)}  # which part of the picture a variant changes
+CROPS = {"logs": (.560, .625, .700, .880), "day": (.680, .640, .860, .835)}  # which part of the picture a variant changes
 
 
 def build(deep=False, variant=""):
@@ -682,10 +720,10 @@ def build(deep=False, variant=""):
         crate_ = smooth(.42, .60, np.hypot(X - fx - 1.72, Y - fy + .35))
         seat = np.hypot(X - a[0] - u * (b - a)[0], Y - a[1] - u * (b - a)[1])
         return smooth(.9, 2.3, d) * (.35 + .65 * smooth(1.8, 3.2, d)) * smooth(.42, .62, seat) * crate_
-    settle(big, -12.6, 13.0, 4.4, 20.5, .032, .26 if not deep else .50, .24, ground=g.field, steep=1.5, sd=3, thin=.75)
+    settle(big, -12.6, 13.0, 4.4, 20.5, .032, .26 if not deep else .50, .24, ground=g.field, steep=1.5, sd=3, thin=.75, pass_by=.28 if deep else 0)
     skip = {"canvas", "canvasback", "canvasend"}
     cloths = [o for k_ in skip for o in K.GROUPS.get(k_, [])]
-    settle([o for o in near if o not in cloths], -7.2, 9.4, 4.2, 14.8, .0125, .060 if not deep else .20, .055 if not deep else .12, ground=g.field, sd=5, bare=None if deep else warm)
+    settle([o for o in near if o not in cloths], -7.2, 9.4, 4.2, 14.8, .0125, .060 if not deep else .20, .055 if not deep else .12, ground=g.field, sd=5, bare=None if deep else warm, **({"steep": .70, "thin": .10, "calm": 5.0} if deep else {}))
     if deep:
         settle(cloths, -8.6, -1.6, 6.0, 11.8, .015, .17, .30, ground=g.field, sd=7, steep=1.5, thin=.45, group="canvassnow")
     beyond()
