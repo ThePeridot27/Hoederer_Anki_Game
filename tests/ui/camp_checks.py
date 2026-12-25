@@ -63,7 +63,8 @@ def main() -> int:
         # ---- arriving
         pg = page("state=siege")
         row = pg.evaluate("Camp._row()")
-        home = pg.evaluate("CAMP_ART.grounds.toll.home")
+        art = pg.evaluate("({ grounds: CAMP_ART.grounds })")
+        home = art["grounds"]["toll"]["home"]
         check("the game opens in the camp, by the fire", pg.evaluate("Camp.here") == home and pg.evaluate("document.body.classList.contains('on-place')"))
         check("he is where he sits, with his line", pg.evaluate("!!document.querySelector('.cp-man .speech').textContent.trim()"))
         pg.keyboard.press("Enter")
@@ -116,13 +117,14 @@ def main() -> int:
         pg.close()
 
         # ---- names on their things
-        for k in row:
-            for w, h in ((1280, 720), (1280, 860), (1640, 720)):
-                pg = page("state=siege", w, h)
-                pg.evaluate(f"Game._state.view = 'place'; Camp.go(0)")
+        grounds = {g: [k for k in v["row"] if k] for g, v in art["grounds"].items()}
+        for (g, keys), (w, h) in [(a, b) for a in grounds.items() for b in ((1280, 720), (1280, 860), (1640, 720))]:
+            pg = page(f"state=siege&ground={g}", w, h)
+            keys = pg.evaluate("Camp._row()")  # those that have their pictures
+            pg.evaluate("Game._state.view = 'place'")
+            for n, k in enumerate(keys):
                 while pg.evaluate("Camp.here") != k:
-                    d = 1 if row.index(k) > row.index(pg.evaluate("Camp.here")) else -1
-                    pg.evaluate(f"Camp.go({d})")
+                    pg.evaluate(f"Camp.go({1 if n > keys.index(pg.evaluate('Camp.here')) else -1})")
                     pg.wait_for_timeout(100)
                     pg.wait_for_function(READY, timeout=60000)
                     pg.wait_for_timeout(200)
@@ -133,7 +135,7 @@ def main() -> int:
                   names.forEach(([n, b], i) => { if (b.left < 0 || b.right > W || b.top < 0 || b.bottom > H) out.push(n + ' is cut off'); others.forEach(([q, o]) => { if (o.width && hit(b, o)) out.push(n + ' lies on ' + q); }); names.slice(i + 1).forEach(([m, c]) => { if (hit(b, c)) out.push(n + ' lies on ' + m); }); });
                   const w = box(document.querySelector('.cp-work')); if (w.bottom > H || w.right > W || w.left < 0) out.push('today is cut off'); return out; }""")
                 check(f"every name can be read in {k} at {w} x {h}", not bad, "; ".join(bad))
-                pg.close()
+            pg.close()
         pg = page("state=siege")
         spot = pg.evaluate("(() => { const s = [...document.querySelectorAll('.cp-spot')].find((e) => /stall/.test(e.textContent)), b = s.querySelector('.cp-dot').getBoundingClientRect(); return [b.x + 4, b.y + 4]; })()")
         pg.mouse.move(*spot)
