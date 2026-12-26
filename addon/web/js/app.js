@@ -597,7 +597,7 @@
       G.card = res.card;
       G.status = res.status || null;
       G.counts = res.counts || null;
-      G.check = null; G.kin = null; G.shielded = false;
+      G.check = null; G.kin = null; G.shielded = false; G.flashed = "";
       G.commitText = "";
       if (G.mode === "studies") G.phase = G.card.check === "typed" && (G.settings.studies_commit || "think") !== "think" ? "sprompt" : "scommit";
       if (G.mode === "studies" && res.today) G.studiesToday = res.today;
@@ -716,7 +716,7 @@
     draw('<div class="encounter">' +
       '<div class="enc-head"><span class="badge ' + b[0] + '">' + b[1] + "</span><span>" + esc(meta.join(" · ")) + "</span>" +
       (c.flag === 1 ? '<span class="flagged">● flagged</span>' : "") + '<span class="spacer"></span><span>' + esc(right) + "</span></div>" +
-      '<section class="panel plate' + (c.leech ? " elite" : "") + '" id="plate">' + plateHtml() + "</section>" +
+      '<section class="panel plate' + (c.leech ? " elite" : "") + (G.flashed ? " " + G.flashed : "") + '" id="plate">' + plateHtml() + "</section>" +
       '<div class="actions">' + actionsHtml() + "</div>" +
       '<div class="enc-foot"><span>' + (G.mode === "siege" ? "Held " + G.session.kept + " · Lost " + G.session.lost : "Held " + G.session.good + " · Lost " + G.session.again) +
       "</span><span>" + (G.history.length ? "Ctrl+Z undo · " : "") + pinHint() + "E edit · B bury · S suspend · F flag</span></div></div>", "encounter:" + G.cardKey);
@@ -733,7 +733,7 @@
     if (!p) return;
     p.classList.remove("hit", "miss", "warm", "dim");
     void p.offsetWidth;
-    p.classList.add(cls);
+    p.classList.add(cls); G.flashed = cls; // drawn again under the same card, it must not lose it
   }
 
   function hint(text) { var h = $("#hint"); if (h) h.textContent = text; }

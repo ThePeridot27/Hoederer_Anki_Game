@@ -586,7 +586,7 @@
   /** One of the seldom things (dread.js chose it). wait: seconds until it begins; seen() is called once it could be noticed. */
   function moment(id, o) { if (mode !== "beside" || !side || !MOVES[id]) return; o = o || {}; var w = side.w; X.m = { id: id, t: -(o.wait || 0), seen: o.seen, word: w.w, you: o.name || "ルーク", at: w.at, lamp: MOVES[id].lamp, names: null }; start(); }
   function still(next) { // the next card, or the end: whatever hung on the last one is over
-    if (X.m && window.Halls) Halls.quiet(.25); X.m = X.behind = null; X.melt = 0; X.fail = null; if (X.exp < 1) X.exp = 1; X.fig = next && X.arc ? { next: X.arc } : null; if (!next) X.wave = null;
+    if (X.m && window.Halls) Halls.quiet(.25); X.m = X.behind = null; X.melt = 0; X.fail = null; X.exp = 1; X.fig = next && X.arc ? { next: X.arc } : null; if (!next) X.wave = null;
   }
   function stepHall(dt) {
     var m = X.m, calm = opt.calm, to = { mist: 0, exp: 1, melt: 0, pitch: 0, away: 0, wide: 1 + (calm ? 0 : .08 * X.d), roll: calm ? 0 : X.d * X.d * .055 * Math.sin(now * .15 + 1) }, k = function (r) { return Math.min(1, dt * r); };
@@ -812,7 +812,7 @@
     /** Whether a word's door can stand beside its card now. */
     can: function (id) { return !dead && !!gl && !pending.length && !!byId[id]; }, stale: function () { loaded = null; }, get day() { return loaded ? loaded.day : null; },
     // for the tests: stop the clock, step it, look inside
-    _look: { get W() { return W; }, get P() { return P; }, get mode() { return mode; }, get place() { return place; }, get side() { return side; }, get end() { return end; }, get veil() { return veil; }, get scale() { return scale; }, get slow() { return slow; }, set slow(v) { slow = v; }, get dead() { return dead; }, get gl() { return gl; }, water: water, under: under, get kinds() { return kinds; }, get hall() { return X; }, MOVES: MOVES, get home() { return home; }, sink: sink, rise: rise, session: function () { return session; }, project: function (w) { var c = waterCam(water), q = project(c.vp, w.x, 0, w.z); return [q[0], q[1]]; },
+    _look: { get W() { return W; }, get P() { return P; }, get mode() { return mode; }, get place() { return place; }, get side() { return side; }, get end() { return end; }, get veil() { return veil; }, get scale() { return scale; }, get slow() { return slow; }, set slow(v) { slow = v; }, get dead() { return dead; }, get gl() { return gl; }, water: water, under: under, get kinds() { return kinds; }, get hall() { return X; }, lamp: function (i) { return place ? lampAt(place, i, now) : [0, 0, 0]; }, MOVES: MOVES, get home() { return home; }, sink: sink, rise: rise, session: function () { return session; }, project: function (w) { var c = waterCam(water), q = project(c.vp, w.x, 0, w.z); return [q[0], q[1]]; },
       hold: function (h) { hold = h; if (!h) start(); }, step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { now += dt; step(dt); } if (gl) gl.finish(); } }
   };
 })();
