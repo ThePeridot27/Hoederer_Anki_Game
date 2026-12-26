@@ -104,10 +104,12 @@ def run():
                 next_()
             steps.append(step)
         key = "document.dispatchEvent(new KeyboardEvent('keydown', {key: '%s', shiftKey: %s, ctrlKey: %s, bubbles: true}));"
+        wait(3000)  # what is asked while the page is still being put up goes to the empty page before it, and is lost now and then
         js("""window.__drive = function (pick, stopSel) { return new Promise(function (res) { var n = 0; (function tick() {
               if (!Scene.active() || n++ > 4000 || (stopSel && document.querySelector(stopSel))) { res(n); return; }
               var k = document.querySelector('.sc-choice') ? (pick || '1') : 'Enter';
               document.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true})); setTimeout(tick, 12); })(); }); };""")
+        js("document.hidden", "page_hidden")  # Qt sometimes takes the offscreen window for hidden: then timers run once a minute and nothing here means anything
         until("!!(window.Scene && Scene.active())", 15000)   # the prologue plays by itself on first launch
         wait(1200); grab("a_scene.png")
         js("document.querySelector('.sc-title') && document.querySelector('.sc-title').textContent", "scene_title")
@@ -276,7 +278,15 @@ def run():
         def wide(): win.resize(1280, 800); win.cmd_settings_set("studies_deck", "Psychology")
         py(wide); js("Game._reload()"); wait(700)
         js("Game._state.view", "home_view")
-        js("(document.querySelector('.t-bowl .t-name i') || [].slice.call(document.querySelectorAll('.cp-spot em')).filter(function (e) { return / lit$/.test(e.textContent); })[0]).textContent", "mind_bowl")
+        until("Camp.on && Place.key === Camp.here", 30000)
+        # the war table with the way to every place, and a place's pictures read as files, both from Anki's own address (D105, D106)
+        js("window.__file = null; fetch(Place.url(Camp.here, 'n_c')).then(function (x) { return x.blob(); }).then(function (b) { return createImageBitmap(b); }).then(function (i) { window.__file = i.width; }).catch(function (e) { window.__file = String(e); })")
+        until("window.__file !== null"); js("window.__file", "camp_file")
+        js(key % (" ", "false", "false")); until("!!document.querySelector('#screen > .table') && [].slice.call(document.querySelectorAll('.table img')).every(function (i) { return i.complete && i.naturalWidth > 0; })", 15000); wait(500); grab("b_table.png")
+        js("[document.querySelectorAll('.t-way').length === Camp.places().length, document.querySelectorAll('.t-back img').length, document.querySelectorAll('.t-small').length].join()", "table")
+        js(key % ("3", "false", "false")); until("Camp.on && Place.key === Camp.here && Camp.here === Camp._row()[0]", 30000); js("Camp.here", "travelled")
+        js("Camp.to(Camp._row().indexOf('toll.yard'))"); until("Camp.on && Place.key === 'toll.yard' && Camp.here === 'toll.yard'", 30000); wait(300)
+        js("(document.querySelector('.t-bowl p') || [].slice.call(document.querySelectorAll('.cp-spot em')).filter(function (e) { return / lit$/.test(e.textContent); })[0]).textContent", "mind_bowl")
         # without a graphics card a frame takes a second: the clock is stopped and stepped, and only the last picture is drawn
         js("""window.LK = Reflection._look; LK.hold(true); window.fast = function (sec) { var g = LK.gl; if (!g) return; var n = Math.max(2, Math.round(sec / .05)); g.drawArrays = g.drawElements = function () {}; LK.step(.05, n - 1); delete g.drawArrays; delete g.drawElements; LK.step(.05, 1); };
               window.till = function (cond) { window.__til = 0; (function go() { if (cond()) { window.__til = 1; return; } fast(.4); setTimeout(go, 60); })(); }; 1""")

@@ -1,6 +1,7 @@
 /* The war table (D82): things on a table, at a fixed 1280 x 620, scaled to the window by stage.js. */
 body.on-table .screen { padding: 0; overflow: visible; display: block; }
 body.on-table .topbar { background: linear-gradient(180deg, rgba(10,7,6,.86), rgba(10,7,6,.34) 70%, transparent); border-bottom-color: transparent; }
+body.on-table .glow { visibility: hidden; }
 body.on-table .topbar, body.on-table .hotkeys, body.on-table .veil { z-index: 2; } body.on-table .topbar { position: relative; }
 body.on-table .embers { z-index: 2; opacity: .8; }
 body.on-table .hotkeys { position: absolute; left: 0; right: 0; bottom: 0; justify-content: flex-start; padding-left: 22px; text-shadow: 0 1px 3px #000, 0 0 10px #000; color: #b3a48f; pointer-events: none; }
@@ -53,7 +54,7 @@ body.on-table .hotkeys { position: absolute; left: 0; right: 0; bottom: 0; justi
 .t-slip h3 { font-size: 22px; line-height: 1.1; white-space: nowrap; } .t-slip .btn { white-space: nowrap; padding: 8px 12px; font-size: 15.5px; }
 .t-cap { position: absolute; font-size: 15.5px; line-height: 1.22; text-align: center; }
 .t-cap .kbd, .t-tag .kbd, .t-open .kbd { height: 19px; min-width: 19px; font-size: 11px; padding: 0 4px; font-family: var(--font-ui); vertical-align: 1px; }
-.t-letter .t-cap { left: 14px; right: 14px; bottom: 4px; height: 50px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; column-gap: 4px; font-style: italic; }
+.t-letter .t-cap { left: 9px; right: 9px; bottom: 5px; height: 51px; font-size: 15px; line-height: 1.1; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; column-gap: 4px; font-style: italic; }
 .t-letter.open .t-cap { font-style: normal; font-size: 16px; line-height: 1.2; display: block; } .t-letter.open .t-cap b { display: block; font-family: "IM Fell English", var(--font-story); font-weight: 400; font-size: 20px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .t-letter.due .t-in { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 6px 18px; }
 .t-letter.due h3 { font-size: 23px; line-height: 1.05; } .t-letter.due .btn { margin-top: 6px; padding: 6px 12px; font-size: 15px; }

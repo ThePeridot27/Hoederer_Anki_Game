@@ -344,7 +344,7 @@ mark.term { background: rgba(169,196,138,.16); color: var(--good); border-radius
 .sc-bg .sc-glow, .sc-bg .sc-lamp { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s ease; }
 .sc-ridge, .sc-pines, .sc-town, .sc-row { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 42%; opacity: 0; transition: opacity 1.2s ease; }
 .sc-ridge { color: #07090d; } .sc-pines { color: #0b0f12; height: 58%; }
-#bg-ridge .fires circle { animation: flicker 2.4s ease-in-out infinite; }
+.in-scene #bg-ridge .fires circle { animation: flicker 2.4s steps(6) infinite; } /* a symbol moves on even where nobody shows it: only in scenes */
 @keyframes flicker { 50% { opacity: .45; } }
 [data-bg=infirmary] .sc-bg { background: radial-gradient(70% 60% at 22% 38%, rgba(214,140,70,.30), transparent 60%), linear-gradient(180deg, #1a1311, #0b0808); }
 [data-bg=infirmary] .sc-lamp { opacity: 1; background: radial-gradient(14% 18% at 22% 34%, rgba(255,196,120,.35), transparent 70%); animation: lamp 5s ease-in-out infinite; }
@@ -359,7 +359,7 @@ mark.term { background: rgba(169,196,138,.16); color: var(--good); border-radius
 [data-bg=snow] .sc-pines { opacity: 1; color: #1b2229; }
 .sc-town { color: #15120f; height: 74%; } .sc-row { color: #0a0b0f; height: 66%; }
 #bg-town .smoke { filter: blur(7px); stroke-width: 24px; opacity: .3; } /* drawn through <use>: a rule must name the symbol, not the svg that shows it */
-#bg-town .fires, #bg-row .fires { animation: flicker 5s ease-in-out infinite; }
+.in-scene #bg-town .fires, .in-scene #bg-row .fires { animation: flicker 5s steps(8) infinite; }
 [data-bg=town] .sc-bg { background: radial-gradient(60% 50% at 62% 40%, rgba(214,170,110,.20), transparent 70%), linear-gradient(180deg, #3a3a3d 0%, #66615c 46%, #8a8177 72%, #9a9086 100%); }
 [data-bg=town] .sc-town { opacity: 1; }
 [data-bg=row] .sc-bg { background: radial-gradient(46% 36% at 46% 92%, rgba(236,130,56,.34), transparent 72%), linear-gradient(180deg, #10141d 0%, #1b2230 52%, #1a1716 100%); }

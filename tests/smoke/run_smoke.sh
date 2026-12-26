@@ -21,7 +21,7 @@ cat "$OUT/results.json"
 python3 - "$OUT/results.json" <<'PY'
 import json, sys
 r = json.load(open(sys.argv[1]))
-checks = {"camp rendered": bool(r.get("camp_number")), "the game opens in the camp, by the fire": str(r.get("camp_place")).startswith("toll.yard,") and str(r.get("camp_place")).endswith("true,true"), "kept one": r.get("kept") == 1, "lost one": r.get("lost") == 1,
+checks = {"camp rendered": bool(r.get("camp_number")), "the game opens in the camp, by the fire": str(r.get("camp_place")).startswith("toll.yard,") and str(r.get("camp_place")).endswith("true,true"), "the war table, whole, with every place on it": str(r.get("table")).startswith("true,"), "a place's pictures are read as files": isinstance(r.get("camp_file"), int) and r.get("camp_file") > 1000, "a number goes there": r.get("travelled") == "toll.hall", "kept one": r.get("kept") == 1, "lost one": r.get("lost") == 1,
           "lost card tagged": r.get("tagged_lost") == 1, "backup made": r.get("backups", 0) >= 1,
           "undo removed tag": r.get("tagged_after_undo") == 0, "no error toast": r.get("error_toast_seen") is False,
           "studies session paid": (lambda st: st.get("answered", 0) >= 4 and st.get("bonus") == 10 and st.get("today") == st.get("distinct") and st.get("checks") == "self,typed")(json.loads(r.get("studies") or "{}")),
