@@ -1,4 +1,7 @@
-"""Renders the war table's artwork: the table itself and the things that lie on it, each as its own picture.
+"""The older papers. The war table itself is tools/art/camp/wartable.py since D105; of these pictures only slip, bill, spread
+and table are still used (the map's plaque, the stall, the ledgers brought close).
+
+Renders the war table's artwork: the table itself and the things that lie on it, each as its own picture.
 
     python tools/art/table.py OUT_DIR [--only table,sheet,...] [--samples 96] [--scale 1.25]
 

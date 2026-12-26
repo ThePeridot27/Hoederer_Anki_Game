@@ -13,6 +13,7 @@ and where), `camp.js` (walking, names, what opens what) and `still.js` (the same
 | `places.py` | **The steering**: names, spots, sounds, lamps, which places a ground has, which backdrop is where. Data only |
 | `shoot.py` | Lights a place and takes its picture: one layer for each light |
 | `figure.py` | Somebody between a lamp and the canvas: only the shadow is kept |
+| `wartable.py` | The war table from above, by day and by night, and every thing that can lie on it (its header says how) |
 | `flame.py` | Fire, simulated as a fluid, as a strip of 64 pictures |
 | `pack.py` | Turns all that into small grey pictures and `js/camp_art.js` |
 
@@ -26,6 +27,7 @@ python pack.py place WORK toll.yard yard yard_deep --patch yard_logs1 yard_logs2
 python pack.py shadow WORK/shadow toll.yard counting
 python pack.py pieces WORK toll.yard yard_kit_boots       # one more thing that can stand there, into a packed place (again after every `place`)
 python pack.py turns WORK toll.yard yard yard_deep        # only the order in which things go under the snow (part of `place`)
+python pack.py sketch [toll.yard]                         # the ink drawing for the war table, from what is packed (part of `place`)
 python pack.py data                                       # after a change in places.py alone
 python ../../preview/camp/build.py OUT            # the test page: open OUT/index.html through a small web server
 ```
@@ -36,7 +38,8 @@ python ../../preview/camp/build.py OUT            # the test page: open OUT/inde
    `ORDER` (only the lights it has), `INDOORS`, `SUNS` (for windows), `CROPS` (what can change).
 2. `shoot.py NAME WORK --look --size .34 --samples 14`: a minute. Judge it, change it, again. Then the full picture.
 3. An entry in `places.py`: `PLACES`, and `GROUNDS` if one can walk there or `STAGES` if it stands behind scenes.
-4. `pack.py place WORK GROUND.NAME NAME`. That's all: the page, the linter and the tests read the rest from the data.
+4. Its `spots`: a ground has every `do` exactly once (D105). What could be something later goes under `free`.
+5. `pack.py place WORK GROUND.NAME NAME`. That's all: the page, the linter and the tests read the rest from the data.
 
 What was learnt:
 
@@ -71,4 +74,4 @@ What was learnt:
 - Variants come in families: `day0…n` (one a day), `logs0…3` (the day's work), `out0/out1` (a pair on the road), `wait` (what the
   camp puts out for them until they are back), `kit_*` (bought,
   by its id in `stores.py` or `chest.py`). `CROPS` can be worked out from a box in the scene with `K.crop_of`.
-- Where the day's work stands on the page is chosen by itself: in the corner that hides fewer of the place's `spots`.
+- Dots of light that shine through a roof far away: `cracks` in `places.py`, a box on the page and how far off it is.

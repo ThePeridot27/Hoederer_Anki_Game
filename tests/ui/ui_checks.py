@@ -123,13 +123,16 @@ def main() -> int:
         # the camp
         inside = """(sel) => { var e = document.querySelector(sel); if (!e) return "no " + sel; var r = e.getBoundingClientRect();
             return r.width > 0 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 ? "" : sel + " " + [r.left, r.top, r.right, r.bottom].map(Math.round); }"""
-        spills = """() => { var out = []; document.querySelectorAll(".t-order .t-in > *, .t-slip .t-in > *, .t-letter .t-cap, .t-letter .t-in > *, .t-page > *, .t-note .t-in > *, .t-report .t-in > *").forEach(function (e) {
+        spills = """() => { var out = []; document.querySelectorAll(".t-order .t-in > *, .t-slip .t-in > *, .t-letter .t-cap, .t-letter .t-in > *, .t-map .t-cap, .t-ways > *, .t-way > *, .t-note .t-in > *, .t-report .t-in > *").forEach(function (e) {
             var paper = e.closest(".t-thing").getBoundingClientRect(), r = e.getBoundingClientRect();
-            if (r.width && (r.left < paper.left - 6 || r.right > paper.right + 6 || r.top < paper.top - 6 || r.bottom > paper.bottom + 6)) out.push(e.className || e.tagName); }); return out.join(); }"""
+            if (r.width && (r.left < paper.left - 6 || r.right > paper.right + 6 || r.top < paper.top - 6 || r.bottom > paper.bottom + 6)) out.push(e.className || e.tagName); });
+            var box = (e) => e.getBoundingClientRect(), hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1, words = [...document.querySelectorAll(".t-small h3, .t-small p, .t-way b, .t-way i")].map((e) => { var g = document.createRange(); g.selectNodeContents(e); return [e.textContent, box(g), e.tagName]; });
+            words.forEach(([n, a, t], i) => words.slice(i + 1).forEach(([m, b, u]) => { if (t === u && hit(a, b)) out.push(n + " lies on " + m); })); // the names of the small things and of the places
+            return out.join(); }"""
         for w, h in ((1280, 720), (1444, 720), (1280, 800), (1164, 655), (1024, 576)):  # the last two: interface size 110% and 125%
             for q in ("state=siege&first=studies&chest=full", "state=campaign&chest=some", "state=siege&hasty=12", "state=unstarted&studies=0", "state=capped&map=locked"):
                 pg = page(q, w, h)
-                bad = [b for b in (pg.evaluate(inside, x) for x in (".t-order .btn, .t-order .t-done", ".t-letter", ".t-map", ".t-slip", ".t-book", ".t-man .speech") + ((".t-chest",) if "chest" in q else ())) if b]
+                bad = [b for b in (pg.evaluate(inside, x) for x in (".t-order .btn, .t-order .t-done", ".t-letter", ".t-map", ".t-slip", ".t-book", ".t-ways", ".t-man .speech") + ((".t-chest",) if "chest" in q else ())) if b]
                 check(f"{w}x{h} {q}: the whole table is in view", not bad, bad)
                 check(f"{w}x{h} {q}: every text stays on its paper", not pg.evaluate(spills), pg.evaluate(spills))
                 check(f"{w}x{h} {q}: nothing to scroll", pg.evaluate("(function () { var d = document.scrollingElement, a = document.querySelector('#app'), s = document.querySelector('#screen'); [d, a, s].forEach(function (e) { e.scrollTop = 200; }); return d.scrollTop + a.scrollTop + s.scrollTop === 0; })()"))

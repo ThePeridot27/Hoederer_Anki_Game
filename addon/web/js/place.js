@@ -426,20 +426,21 @@
   function sparing() { return !!(A.sparing && A.sparing()); }
   function size() { var host = canvas.parentNode, w0 = (host && host.clientWidth) || innerWidth, h0 = (host && host.clientHeight) || innerHeight, r = Math.min(window.devicePixelRatio || 1, Math.sqrt(1.7e6 / (w0 * h0))) * Math.min(scale_, sparing() ? .75 : 1), w = Math.max(320, Math.round(w0 * r)), h = Math.max(180, Math.round(h0 * r)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
   // how long the graphics card works on one picture, if it says so (a sample now and then); else, while the eye moves, how late pictures come
-  var clock = null, asking = null, timing = false, nth = 0, costs = [], cost = 0, turns = 0;
+  var quick = false, asked_ = false, clock = null, asking = null, timing = false, nth = 0, costs = [], cost = 0, turns = 0;
   function gauge(on) {
     if (!clock) return; if (!on) { if (timing) { gl.endQuery(clock.TIME_ELAPSED_EXT); timing = false; } return; }
-    if (asking && gl.getQueryParameter(asking, gl.QUERY_RESULT_AVAILABLE)) { var ms = gl.getQueryParameter(asking, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(asking); asking = null; if (ms > 0 && ms < 400) costs.push(ms); if (costs.length >= 7) weigh(costs.sort(function (a, b) { return a - b; })[3]); }
-    if (!asking && !over && ++nth % (turns ? 150 : 10) === 0) { asking = gl.createQuery(); gl.beginQuery(clock.TIME_ELAPSED_EXT, asking); timing = true; }
+    if (asking && gl.getQueryParameter(asking, gl.QUERY_RESULT_AVAILABLE)) { var ms = gl.getQueryParameter(asking, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(asking); asking = null; if (ms > 0 && ms < 400) costs.push(asked_ ? ms : ms * .45); if (costs.length >= 7) weigh(costs.sort(function (a, b) { return a - b; })[3]); }
+    if (!asking && !over && ++nth % (turns ? 150 : 10) === 0) { asking = gl.createQuery(); asked_ = quick; // at rest a card clocks itself down: slower there means nothing
+      gl.beginQuery(clock.TIME_ELAPSED_EXT, asking); timing = true; }
   }
-  function weigh(ms) { // a picture may cost the graphics card eight thousandths of a second; one that costs more gets coarser, once or twice and for good
-    cost = ms; costs = []; turns++; if (ms > 10.5 && scale_ > .56) { scale_ = Math.max(.56, scale_ * Math.max(.72, Math.sqrt(8 / ms))); slow = ms > 26; keep_(); turns = 0; } else if (ms < 3.4 && scale_ < 1 && turns === 1) { scale_ = Math.min(1, scale_ * 1.15); keep_(); }
+  function weigh(ms) { // while the eye moves a picture may cost the graphics card eight thousandths of a second; one that costs more gets coarser, and finer again if there turns out to be room
+    if (hold) { costs = []; return; } cost = ms; costs = []; turns++; if (ms > 10.5 && scale_ > .64) { scale_ = Math.max(.64, scale_ * Math.max(.76, Math.sqrt(8 / ms))); slow = ms > 26; keep_(); turns = 0; } else if (ms < 4.8 && scale_ < 1) { scale_ = Math.min(1, scale_ * 1.12); keep_(); }
   }
-  function keep_() { try { localStorage.setItem("spared.place", String(Math.round(scale_ * 100) / 100)); } catch (e) { /* then it is found out anew */ } }
-  try { scale_ = Math.min(1, Math.max(.56, Number(localStorage.getItem("spared.place")) || 1)); } catch (e) { /* no memory here */ }
+  function keep_() { try { localStorage.setItem("spared.places", String(Math.round(scale_ * 100) / 100)); } catch (e) { /* then it is found out anew */ } }
+  try { scale_ = Math.min(1, Math.max(.64, Number(localStorage.getItem("spared.places")) || 1)); } catch (e) { /* no memory here */ }
   function meter(ms, quick) {
     fps = fps ? fps * .9 + .1 * ms : ms; if (clock || !quick || measured === Infinity) return; ft.push(ms); if (ft.length < 40) return; var mid = ft.sort(function (a, b) { return a - b; })[20]; ft = []; measured++; if (measured < 2) return;
-    if (tried && mid > tried.mid * .93) { scale_ = tried.scale; tried = null; slow = mid > 40; measured = Infinity; keep_(); return; } tried = null; if (mid > 21 && scale_ > .56) { tried = { mid: mid, scale: scale_ }; scale_ = Math.max(.56, scale_ * .84); keep_(); } else if (mid > 40) slow = true;
+    if (tried && mid > tried.mid * .93) { scale_ = tried.scale; tried = null; slow = mid > 40; measured = Infinity; keep_(); return; } tried = null; if (mid > 21 && scale_ > .64) { tried = { mid: mid, scale: scale_ }; scale_ = Math.max(.64, scale_ * .84); keep_(); } else if (mid > 40) slow = true;
   }
   /** How many milliseconds a picture may stand: as few pictures as nobody misses. */
   function pace(t) {
@@ -449,7 +450,7 @@
   function again(wait) { if (raf || timer) return; if (wait > 20) timer = setTimeout(function () { timer = 0; raf = requestAnimationFrame(frame); }, wait - 10); else raf = requestAnimationFrame(frame); }
   function frame(t) {
     raf = 0; if (hold || !P || !gl || !playing) return; if (window.Stage && Stage.resting && !Stage.resting()) { last = t; return again(0); } if (document.visibilityState !== "visible") { last = 0; return again(400); }
-    var gap = pace(t), since = t - drawn; if (since < gap - 5) return again(gap - since); var ms = last ? t - last : 16, dt = Math.min(.2, ms / 1000); last = drawn = t; now += dt; if (ms < 400) meter(ms, gap === 16);
+    var gap = pace(t), since = t - drawn; if (since < gap - 5) return again(gap - since); var ms = last ? t - last : 16, dt = Math.min(.2, ms / 1000); last = drawn = t; now += dt; quick = gap === 16; if (ms < 400) meter(ms, quick);
     if (frozen) return again(16); size(); var want = wanted(P); if (want !== P.want) { P.want = want; P.wantAt = t; }
     if (P.made && P.made !== want && !P.busy && !coming && t - P.wantAt > 140 && !(P.bad === want && t - P.badAt < 30000)) { var pl = P; compose(pl).catch(function (e) { pl.bad = want; pl.badAt = t; broken(e); }); }
     step(dt); again(gap);

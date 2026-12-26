@@ -224,7 +224,7 @@ def main() -> int:
             names = pg.evaluate("[...document.querySelectorAll('.t-way')].map((e) => [e.dataset.place, e.querySelector('b').textContent, e.querySelector('i').textContent, e.querySelector('img').naturalWidth])")
             pg.wait_for_function("[...document.querySelectorAll('.table img')].every((i) => i.complete && i.naturalWidth)")
             keys = pg.evaluate("Camp._row()")
-            check(f"every place of {g} lies on the table with its key", [n[0] for n in names] == keys and all(n[1].endswith(str(i + 3)) for i, n in enumerate(names)), names)
+            check(f"every place of {g} lies on the table with its key", [n[0] for n in names] == keys and all(str(i + 3) in n[1].split() for i, n in enumerate(names)) and sum("Space" in n[1] for n in names) == 1, names)
             does = [w for n in names for w in n[2].split(", ") if w]
             check("and each thing is to be found in one place only", len(does) == len(set(does)) and len(does) >= 7, does)
             pg.click(f".t-way[data-place='{keys[-1]}']")
