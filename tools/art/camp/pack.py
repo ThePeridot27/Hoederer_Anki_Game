@@ -162,6 +162,25 @@ def mend(P, L, seams=(), wall=None):
     print("mended", int(hole.sum()), "points of sky,", count, "of daylight")
 
 
+def cracks(P, alb, L, boxes):
+    """Outdoors: a hairline between two boards through which the far side shows. boxes: where on the page, and beyond how many metres it is the far side."""
+    H, W = alb.shape[:2]
+    m = np.zeros((H, W), bool)
+    for x0, y0, x1, y1, far in boxes:
+        c = (slice(int(y0 * H), int(y1 * H)), slice(int(x0 * W), int(x1 * W)))
+        d = np.where(P["Combined"][c][..., 3] < .5, 1e6, P["Depth.Z"][c])
+        near = cv2.morphologyEx(np.minimum(d, 4000).astype(np.float32), cv2.MORPH_OPEN, np.ones((9, 9), np.uint8))  # a crack is thin: closed from above and below
+        m[c] = (d > far) & (near < far)
+    k = cv2.dilate(m.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(np.float32)
+    P["Depth.Z"] = np.where(k > 0, cv2.erode(np.minimum(P["Depth.Z"], 4000).astype(np.float32), np.ones((9, 9), np.uint8)), P["Depth.Z"])
+    c = P["Combined"].copy(); c[..., 3][k > 0] = 1.0; P["Combined"] = c
+    w = np.maximum(cv2.GaussianBlur(1 - k, (0, 0), 4), 1e-3)
+    for v in [L[g] for g in L] + [alb]:
+        q = k if v.ndim == 2 else k[..., None]
+        v[:] = v * (1 - q) + q * cv2.GaussianBlur((v * (1 - q)).astype(np.float32), (0, 0), 4) / (w if v.ndim == 2 else w[..., None])
+    print("closed cracks:", int(m.sum()), "points")
+
+
 def close(P, alb, L):
     """Where the made ground ends before the painted mountains begin, a flat strip of sky shines through: the mountain goes down to the ground."""
     c = P["Combined"].copy()
@@ -325,6 +344,8 @@ def place(A):
         alb, L = layers(P, j["order"])
         if PLACES.get(key, {}).get("ridge"):
             ridge(P, j, *PLACES[key]["ridge"])
+        if PLACES.get(key, {}).get("cracks"):
+            cracks(P, alb, L, PLACES[key]["cracks"])
         if PLACES.get(key, {}).get("holes"):
             holes(alb, L, PLACES[key]["holes"])
         if j.get("indoors"):

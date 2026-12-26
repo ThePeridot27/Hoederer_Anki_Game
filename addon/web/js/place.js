@@ -85,7 +85,8 @@
       " if (uRoom.x > 0.) { vec2 e = 1.7 / uPx; vec4 n = vec4(far(TX(uAux, q + vec2(e.x, 0.)).r), far(TX(uAux, q - vec2(e.x, 0.)).r), far(TX(uAux, q + vec2(0., e.y)).r), far(TX(uAux, q - vec2(0., e.y)).r)); dn = min(dn, min(min(n.x, n.y), min(n.z, n.w))); n = step(vec4(uRoom.x), n); away = vec2(n.x - n.y, n.z - n.w) * e * 2.2; }\n" +
       " float room = step(d, uRoom.x); vec3 L = TX(uSum, q).rgb; L = room < .5 && dn <= uRoom.x ? (TX(uAux, q + away).g < .5 ? max(L * uOut, min(L * uRoom.y, uFogC * 1.9)) : max(L, TX(uSum, q + away).rgb) * uOut) : L * mix(uOut, uRoom.y, room); L /= 1. + room * uRoom.z * dot(L, vec3(.21, .72, .07));\n" +
       " float low = smoothstep(-.10, .34, q.y - uHz + .16), thick = uFog * (1. - room) * (.55 + .75 * low), fog = 1. - exp(-max(0., d - 2.5) * thick);\n" +
-      " if (uRoom.x <= 0.) { vec2 e = .8 / uPx; vec4 n = vec4(far(TX(uAux, q + e).r), far(TX(uAux, q - e).r), far(TX(uAux, q + vec2(e.x, -e.y)).r), far(TX(uAux, q - vec2(e.x, -e.y)).r)); fog = max(fog, .34 * fog + .165 * dot(1. - exp(-max(vec4(0.), n - 2.5) * thick), vec4(1.))); }\n" + // where something near ends before the mist its edge is half in it: no dark rim
+      // distances are kept at half the size: a point goes by those round it that have its colour, so mist ends where the thing does, and softly
+      " if (uRoom.x <= 0.) { vec3 c0 = TX(uCol, q).rgb; float t = 0., w = 0.; for (int y = -1; y <= 1; y++) for (int i = -1; i <= 1; i++) { vec2 e = vec2(i, y), p = q + e * 1.5 / uPx; vec3 k = TX(uCol, p).rgb - c0; float g = exp(-dot(k, k) * 90. - dot(e, e) * .5); t += g * exp(-max(0., far(TX(uAux, p).r) - 2.5) * thick); w += g; } fog = 1. - t / w; }\n" +
       " vec3 c = col * L; o = vec4(uEnc > 0. ? sqrt(c / uEnc) : c, 1. - fog); }");
     // the soft map of nearness: the nearest thing in every small square, a little wider than it is, its borders soft
     program("shrink", FULL, FAR.replace("float far", "uniform vec2 uFar; float far") + "in vec2 v; out vec4 o; uniform sampler2D uAux; uniform vec2 uStep; void main() { float m = 0.; for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) m = max(m, 1. / max(1., far(TX(uAux, v + (vec2(x, y) - 1.5) * uStep).r))); o = vec4(m); }");
@@ -210,7 +211,7 @@
   /** Whoever loads asks here before every next bit: null, go on; or a promise to wait for. A few milliseconds of every picture are for loading, the rest is the camp's. */
   var turn = 0, tray = null;
   function breath() {
-    if (performance.now() - turn < (P && P.made && veil > .05 && !frozen ? 5 : 28)) return null;
+    if (performance.now() - turn < (P && P.made && veil > .05 && !frozen ? 5 : playing ? 28 : 9)) return null;
     return new Promise(function (ok) { var done = false, go = function () { if (done) return; done = true; turn = performance.now(); ok(); }; requestAnimationFrame(go); setTimeout(go, 100); });
   }
   /** A picture on its way to the graphics card: always over the same tray, so that nothing has to be made room for. */
@@ -232,6 +233,7 @@
     await Promise.all(ps.filter(function (n) { return !pl.patch[n]; }).map(function (n) { return Promise.all(["_l", "_c"].concat(/^logs/.test(n) ? ["_f"] : []).map(function (e) { return picture(pl.key, "p_" + n + e); })).then(function (im) { pl.patch[n] = im; }); }));
     var snow = whole && k > 0 && k < 1 ? await picture(pl.key, "order") : null; if (left()) { shut(snow); return false; }
     if (whole) { var size_ = fit(pl); W = size_[0]; H = size_[1]; } else { W = pl.w; H = pl.h; } if (snow) { order = tex(0, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, snow); shut(snow); }
+    turn = performance.now(); for (i = 0; i < ps.length * 2; i++) { var n_ = ps[i >> 1]; bits[n_ + (i % 2 ? "c" : "l")] = tex(0, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, pl.patch[n_][i % 2]); var w_ = breath(); if (w_) await w_; if (left()) { clear_(); return false; } }
     if (!whole && pl === P && playing) snap(0); // what is new comes softly
 
     function layer(job, src) { // one kind of light, or colour, or mask, in all its states
@@ -244,7 +246,7 @@
         if (mask === 8) gl.disable(gl.BLEND); else { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); }
         states.forEach(function (st, n) { var hi = art.sets.n.hi[name], hd = art.sets[st].hi[name]; bind(u.uS, 0, bring(src[n])); gl.uniform1f(u.uK, hi ? Math.cbrt(hd / hi) : 1); gl.uniform1f(u.uA, st === "d" ? k : 1); gl.uniform1f(u.uFill, st === "d" && k < 1 ? 1 : 0); whole_(); gl.drawArrays(gl.TRIANGLES, 0, 6); });
         ps.forEach(function (n) {
-          var p = art.patches[n], at = art.lights.concat(["z", "a", "g"]).indexOf(name), col = name === "c", key = n + (col ? "c" : "l"); if (at < 0 && !col) return; bind(u.uS, 0, bits[key] || (bits[key] = tex(0, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, pl.patch[n][col ? 1 : 0])));
+          var p = art.patches[n], at = art.lights.concat(["z", "a", "g"]).indexOf(name), col = name === "c", key = n + (col ? "c" : "l"); if (at < 0 && !col) return; bind(u.uS, 0, bits[key]);
           gl.uniform1f(u.uK, 1); gl.uniform1f(u.uA, 1); gl.uniform1f(u.uFill, 0); gl.uniform1f(u.uSoft, Math.min(.010, (p.at[2] - p.at[0]) * .12)); gl.uniform1f(u.uSnow, k); gl.uniform4f(u.uTo, p.at[0], p.at[1], p.at[2] - p.at[0], p.at[3] - p.at[1]); if (col) gl.uniform4f(u.uFrom, 0, 0, 1, 1); else gl.uniform4f(u.uFrom, (at % 5) / 5, Math.floor(at / 5) / p.rows, 1 / 5, 1 / p.rows); gl.drawArrays(gl.TRIANGLES, 0, 6);
         });
       }
@@ -501,6 +503,12 @@
       if (over) { over.wait = false; veil = 1; } else veil = 0; frozen = false; veilTo = 1; eye_(); if (o.side && !world.calm) eye.x = -o.side * .55; pl.force = true; pl.lit = 0; pl.want = null; now = now || 1; size(); step(0); start(); return true;
     }, function (e) { if (mine === asked) { frozen = false; coming = null; walking = 0; } throw e; });
   }
+  /** Makes a place ready behind whatever is on the screen (the war table), so that going there is a cut and not a wait. */
+  function prepare(key, w) {
+    if (dead || playing) return Promise.resolve(false); if (!canvas) make(); if (dead || !ART.places[key]) return Promise.resolve(false); if (P && P.key === key && P.made) return Promise.resolve(true); var mine = asked; if (w) put_(w); size();
+    var pl = near_ && near_.key === key ? near_ : fresh_(key), ok = function () { return mine === asked && gl && !pl.gone; };
+    return Promise.all([flames_(), waitFor(isReady, mine)]).then(function () { if (!ok()) return false; if (!pl.flames) lens(pl); return compose(pl); }).then(function (r) { return r && ok() ? shade(pl).then(function () { return true; }) : false; }).then(function (r) { if (!r || !ok()) { if (pl !== near_ && pl !== P && pl !== coming) drop(pl); return false; } if (near_ && near_ !== pl) drop(near_); near_ = pl; return true; });
+  }
   var walking = 0;
   function setOff(side) { walking = performance.now(); eye.tx = side; eye.tz = 1.07; eye.tcx = .5 + side * .02; } // the first step is taken at once
   /** No graphics card to speak of: the same picture from the processor (still.js). */
@@ -541,7 +549,7 @@
   function where(q) { return [(q[0] - win[0]) / win[2], (q[1] - win[1]) / win[3]]; }
 
   window.Place = {
-    init: function (app) { A = app || {}; }, show: show, set: set, near: near, warm: warm, look: look, lean: lean, jump: jump, flare: function () { flared = 1; }, where: where, at: at, start: start, stop: stop, veil: function (v) { veilTo = v; }, has: function (key) { return !!(key && ART.places[key] && ART.places[key].sets && ART.places[key].sets.n); }, art: function (key) { return ART.places[key]; },
+    init: function (app) { A = app || {}; }, show: show, set: set, near: near, warm: warm, prepare: prepare, look: look, lean: lean, jump: jump, flare: function () { flared = 1; }, where: where, at: at, start: start, stop: stop, veil: function (v) { veilTo = v; }, has: function (key) { return !!(key && ART.places[key] && ART.places[key].sets && ART.places[key].sets.n); }, art: function (key) { return ART.places[key]; },
     get world() { return world; }, get light() { return L; }, get burn() { return burn; }, get weather() { return W_; }, get gust() { return gust; }, get key() { return P && P.key; }, get dead() { return broke || (dead && !window.Still); }, get plain() { return dead && !broke; }, get fire() { return P ? P.fireNow || 0 : 0; },
     meter: function () { return { ms: fps, gpu: cost, scale: scale_, slow: slow, w: canvas ? canvas.width : 0, h: canvas ? canvas.height : 0 }; },
     _look: { get gl() { return gl; }, get P() { return P; }, get canvas() { return canvas; }, get near() { return near_; }, get over() { return over; }, get coming() { return coming; }, eye: eye, hold: function (h) { hold = h; if (!h) start(); }, step: function (dt, n) { size(); for (var i = 0; i < (n || 1); i++) { now += dt; step(dt); } if (gl) gl.finish(); }, time: function (t) { now = t; }, compose: function () { return P && !frozen ? compose(P).then(function (ok) { if (hold && over) { gl.deleteTexture(over.t); over = null; } return ok; }) : null; }, someone: function (v) { if (P) { P.someone = v; P.fixed = true; } }, set veil(v) { veil = v; }, isReady: isReady }

@@ -1,10 +1,10 @@
 /* Ambient embers rising behind the interface. Intensity follows momentum. */
 (function () {
   "use strict";
-  var canvas, g, w = 0, h = 0, parts = [], running = false, intensity = 0, reduce = false, last = 0, mode = "embers", fresh = 0;
+  var canvas, g, w = 0, h = 0, parts = [], running = false, intensity = 0, reduce = false, last = 0, mode = "embers", fresh = 0, hidden = false;
 
   function resize() {
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var dpr = 1; // soft dots: no finer than this
     w = canvas.clientWidth; h = canvas.clientHeight;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -33,9 +33,12 @@
 
   function target() { return mode === "snow" ? 110 : Math.round(34 + intensity * 4); }
 
+  // They are soft and slow: 30 pictures a second are enough, and none where nobody can see them (in the camp, on the table).
+  function again() { setTimeout(function () { requestAnimationFrame(frame); }, 22); }
   function frame(ts) {
     if (!running) return;
-    if (window.Stage && !Stage.resting()) { last = ts; requestAnimationFrame(frame); return; } // the view is moving: every frame goes to that
+    if (hidden) { running = false; g.clearRect(0, 0, w, h); return; }
+    if (window.Stage && !Stage.resting()) { last = ts; again(); return; } // the view is moving: every frame goes to that
     var dt = Math.min(0.05, (ts - (last || ts)) / 1000); last = ts;
     g.clearRect(0, 0, w, h);
     while (parts.length < target()) parts.push(spawn(parts.length < 20));
@@ -68,7 +71,7 @@
       g.fillStyle = grad;
       g.beginPath(); g.arc(p.x, p.y, p.r * 4, 0, Math.PI * 2); g.fill();
     }
-    requestAnimationFrame(frame);
+    again();
   }
 
   window.Embers = {
@@ -80,7 +83,9 @@
       });
       if (!reduce) Embers.resume();
     },
-    resume: function () { if (running || reduce || !g) return; running = true; last = 0; requestAnimationFrame(frame); },
+    resume: function () { if (running || reduce || hidden || !g) return; running = true; last = 0; requestAnimationFrame(frame); },
+    /** Nobody sees them now. */
+    hide: function (on) { hidden = !!on; if (!hidden) Embers.resume(); },
     setIntensity: function (v) { intensity = Math.max(0, Math.min(20, v)); },
     setMode: function (m) { var next = m === "snow" ? "snow" : "embers"; if (next === "snow" && mode !== "snow") fresh = 110; mode = next; },
     setReduced: function (on) {

@@ -23,7 +23,7 @@
 (function () {
   "use strict";
   var SR = 44100;
-  var ctx = null, volume = 0.5, ambienceOn = true;
+  var ctx = null, volume = 0.5, around = 0.35, ambienceOn = true; // around: the surroundings have a volume of their own
   var bank = {}; // kind -> [AudioBuffer]
   var melody = null; // the medic's shelf: where the tune is
   var last = {}; // kind -> index played last
@@ -44,6 +44,8 @@
   // the shelf's tune: ten notes of the scale (0 = low D, 9 = high B), four to a phrase, and the chord on every fifth card
   var TUNE = [[3, 4, 6, 5], [5, 4, 3, 2], [2, 3, 5, 6], [6, 5, 4, 3], [3, 5, 7, 6], [5, 6, 4, 3], [2, 4, 5, 7], [6, 7, 5, 4]];
 
+  /** From the place of a slider to loudness: an ear hears steps like these as even. */
+  function loud(v) { return Math.pow(Math.max(0, Math.min(1, v)), 1.7); }
   function rnd(a, b) { return a + Math.random() * (b - a); }
   function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
@@ -371,7 +373,7 @@
       try { old.gain.gain.setTargetAtTime(0.0001, c.currentTime, 0.5); old.src.stop(c.currentTime + 2); } catch (e) { /* stopped */ }
       amb = { kind: null, src: null, gain: null };
     }
-    if (!kind || !c || !volume || !ambienceOn) return;
+    if (!kind || !c || !around || !ambienceOn) return;
     amb.wanted = kind;
     prepareAmbience(kind).then(function () {
       if (amb.wanted !== kind) return; // left again before it was ready
@@ -380,7 +382,7 @@
       var src = c.createBufferSource(), g = c.createGain();
       src.buffer = b[0]; src.loop = true;
       g.gain.setValueAtTime(0.0001, c.currentTime);
-      g.gain.setTargetAtTime(0.32 * volume, c.currentTime, 1.2);
+      g.gain.setTargetAtTime(0.75 * loud(around), c.currentTime, 1.2);
       src.connect(g); g.connect(ambOut);
       src.start(c.currentTime, rnd(0, b[0].duration - 1));
       amb = { kind: kind, src: src, gain: g, wanted: kind };
@@ -391,8 +393,14 @@
     KINDS: Object.keys(RECIPES),
     setVolume: function (v) {
       volume = Math.max(0, Math.min(1, Number(v) || 0));
-      if (amb.gain && ctx) amb.gain.gain.setTargetAtTime(0.32 * volume, ctx.currentTime, 0.3);
     },
+    /** How loud the surroundings are, 0 to 1: the camp, the fire or the fighting under the cards, the rooms in Reflection. */
+    setAround: function (v) {
+      var was = around; around = Math.max(0, Math.min(1, Number(v) || 0));
+      if (amb.gain && ctx) amb.gain.gain.setTargetAtTime(0.75 * loud(around), ctx.currentTime, 0.15);
+      if (!around && was) setAmbience(null);
+    },
+    loud: loud,
     setAmbienceOn: function (on) { ambienceOn = !!on; if (!ambienceOn) setAmbience(null); },
     /** What the medic's chest holds. The kettle joins the fire the next time it is heard. */
     setKit: function (owned) {

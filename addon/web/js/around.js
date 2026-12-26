@@ -2,7 +2,7 @@
  *
  * The fire is as loud as it burns (place.js), the wind is the wind that moves the canvas and the snow, the voices are behind
  * the canvas or a wall and never can be made out. When nobody came for days they stop. It plays through the game's own output
- * (sfx.js), so the volume, the limiter and the ambience setting hold here too. Sounds: tools/sounds/make_camp.py.
+ * (sfx.js), so the volume of the surroundings and the ambience setting hold here too. Sounds: tools/sounds/make_camp.py.
  */
 window.Around = (function () {
   "use strict";
@@ -63,12 +63,12 @@ window.Around = (function () {
   function start(sounds, indoors, scene) {
     inside = !!indoors; alone = !!scene; from.at = Object.assign({ far: [40, 120], flag: [0, 60], trees: [0, 40], wall: [6, 14], hall: [-8, 11], voices: [-5, 9], fire: [1.7, 7.5] }, sounds || { fire: [1.7, 7.5], canvas: [-4, 8], voices: [-5, 9], hall: [-8, 11], well: [6, 9], flag: [-1, 16], wall: [8, 14], trees: [9, 40] });
     if (!ctx) { var bus = window.Sfx && Sfx.bus ? Sfx.bus() : null; if (bus) { ctx = bus.ctx; out = bus.amb; } else { var C = window.AudioContext || window.webkitAudioContext; if (!C) return false; ctx = new C(); out = ctx.destination; } }
-    if (ctx.state === "suspended") ctx.resume(); if (on) { move(); return true; } on = true; last = ctx.currentTime; all = ctx.createGain(); all.gain.value = 0; all.gain.setTargetAtTime(vol * 1.7, ctx.currentTime, .9); all.connect(out);
+    if (ctx.state === "suspended") ctx.resume(); if (on) { move(); return true; } on = true; last = ctx.currentTime; all = ctx.createGain(); all.gain.value = 0; all.gain.setTargetAtTime(vol, ctx.currentTime, .9); all.connect(out);
     var S = from.at; loop("fire", S.fire); loop("crackle", S.fire); loop("wind", S.wall, 5000); loop("trees", S.trees, 4200); loop("flag", S.flag); loop("drip", from.at.drip || [-3, 9]); move(); wait = {}; from.talk = null; clearInterval(timer); timer = setInterval(tick, 200); return true;
   }
   function stop() { if (!on) return; on = false; clearInterval(timer); var a = all, l = loops, t = ctx.currentTime; loops = {}; a.gain.cancelScheduledValues(t); a.gain.setTargetAtTime(0, t, .3); setTimeout(function () { Object.keys(l).forEach(function (n) { if (l[n].src) try { l[n].src.stop(); } catch (e) { /* never started */ } }); a.disconnect(); }, 1600); }
   return {
     start: start, stop: stop, wood: wood, walked: walked, nudge: function () { if (ctx && ctx.state === "suspended") ctx.resume(); }, toggle: function (s) { if (on) stop(); else start(s); return on; }, set: function () { wait.tent = Math.min(wait.tent || 9, 5); wait.hall = Math.min(wait.hall || 9, 9); },
-    level: function (v) { vol = v; if (on) all.gain.setTargetAtTime(v * 1.7, ctx.currentTime, .1); }, get on() { return on; }, _tick: tick, _loops: function () { return loops; }, _once: once, _walk: walk
+    level: function (v) { vol = 1.7 * (window.Sfx && Sfx.loud ? Sfx.loud(v) : v * v); if (on) all.gain.setTargetAtTime(vol, ctx.currentTime, .1); }, get on() { return on; }, _tick: tick, _loops: function () { return loops; }, _once: once, _walk: walk
   };
 })();

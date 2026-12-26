@@ -94,6 +94,7 @@ class GameWindow(QDialog):
                 base + "js/bridge.js",
                 base + "js/checker.js",
                 base + "js/sfx.js",
+                base + "js/volume.js",
                 base + "js/embers.js",
                 base + "js/unease.js",
                 base + "js/tiers.js",

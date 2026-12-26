@@ -5,6 +5,7 @@
       <path d="M32 14c4 7 11 11 11 21a11 11 0 0 1-22 0c0-5 3-8 5-11 1 4 3 6 6 6-3-6-2-11 0-16z" fill="currentColor"/>
       <path d="M13 51l9-9M51 51l-9-9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
     </symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.6L12.5 19V5L7.6 9.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path class="wave" d="M16 9.2a4 4 0 0 1 0 5.6M18.6 6.8a7.6 7.6 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
     <symbol id="i-gear" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM19.4 13.5l1.6 1.2-1.8 3.1-1.9-.7a7 7 0 0 1-1.9 1.1l-.3 2h-3.6l-.3-2a7 7 0 0 1-1.9-1.1l-1.9.7-1.8-3.1 1.6-1.2a7 7 0 0 1 0-2.9L3.6 9.3l1.8-3.1 1.9.7a7 7 0 0 1 1.9-1.1l.3-2h3.6l.3 2a7 7 0 0 1 1.9 1.1l1.9-.7 1.8 3.1-1.6 1.2a7 7 0 0 1 0 2.9z"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
     <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 2c2 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 .5 2 1.5 3 3 3-1.5-3-1-6 0-8z" fill="currentColor"/></symbol>
@@ -51,6 +52,7 @@
       <button class="icon-btn" id="btnMap" title="Campaign map (M)"><svg><use href="#i-compass"/></svg></button>
       <button class="icon-btn" id="btnJournal" title="Journal"><svg><use href="#i-book"/></svg></button>
       <button class="icon-btn" id="btnCustomize" title="Customize: portraits, names, reading"><svg><use href="#i-person"/></svg></button>
+      <div class="vol-wrap"><button class="icon-btn" id="btnSound" title="How loud (, and .)" aria-expanded="false" aria-controls="vol"><svg><use href="#i-sound"/></svg></button><div class="vol" id="vol" hidden></div></div>
       <button class="icon-btn" id="btnSettings" title="Settings"><svg><use href="#i-gear"/></svg></button>
       <button class="icon-btn" id="btnPause" title="Pause (Esc)"><svg><use href="#i-pause"/></svg></button>
     </div>

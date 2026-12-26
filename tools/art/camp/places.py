@@ -11,13 +11,15 @@ PLACES      ground.place ->
   daylight   a room: how much brighter day is than what falls through its windows (eyes get used to it)
   brim       a room: how much brighter than the sky outside something in it can be by day (else by whether the sun shines)
   ridge      a mountain modelled too high: where it ends on the page (how far down, how uneven, which one). holes: boxes where
-             gaps in snow are closed
+             gaps in snow are closed. cracks: boxes where the far side (beyond how many metres) shows between two boards
   seams      a room: boxes of the page where thin lines of daylight between floor, wall and roof are taken out (gaps between boards may stay)
   stove      the fire is shut in: no smoke and no sparks in the room. mouth: where its opening is, if it is seen only there
   day        under a roof but not a room: how much longer eyes are open there by day
   wall       a room: how far away its last wall is; weather begins behind it.  vigil: somebody sits up here all night
   chimneys, pot, far    smoke, steam, small fires a long way off (rows on a hillside: page x from, to, height on it, how many)
-  spots      what can be gone up to: name, where on the page, what it does (and its key, printed beside it); up: its name stands over it
+  spots      what can be gone up to: name, where on the page, what it does (and its key, printed beside it); up: its name stands over it.
+             On one ground every thing is opened in one place only (D105); test_camp.py checks it.
+  free       good places for a spot that has nothing to do yet
   lit        a small flame that belongs to a piece: it burns while the piece stands there
   out        which lamp a pair on the road has taken along
   sounds     where each sound comes from, in metres from the eye: x right, y away
@@ -41,9 +43,8 @@ PLACES = {
             {"id": "fire", "name": "The fire", "at": [.632, .70], "do": "study"},
             {"id": "stall", "name": "Dagmar's stall", "at": [.245, .60], "do": "stores", "key": "C"},
             {"id": "water", "name": "The well", "at": [.872, .615], "do": "mind", "key": "R", "sub": "Reflection", "up": 1},
-            {"id": "log", "name": "What was said", "at": [.515, .765], "do": "journal", "sub": "the journal"},
-            {"id": "gate", "name": "Past the gate", "at": [.424, .50], "do": "map", "key": "M", "sub": "the map"},
         ],
+        "free": {"log": [.515, .765], "gate": [.424, .50], "bench": [.86, .80]},
         "sounds": dict(YARD_SOUNDS, hall=[-8.0, 11.5], torches=[-1.5, 15.0], well=[6.3, 9.2], flag=[-1.4, 16.0], wall=[8.0, 14.6], trees=[9.0, 40.0], far=[40, 120]),
         "shadow": "counting",
     },
@@ -53,9 +54,9 @@ PLACES = {
         "seams": [[.10, .60, .80, .70], [.64, .22, .74, .34], [.83, .07, .94, .20], [.19, .21, .30, .32]],
         "spots": [
             {"id": "table", "name": "The war table", "at": [.665, .70], "do": "table", "key": "Space"},
-            {"id": "hearth", "name": "The hearth", "at": [.835, .60], "do": "study"},
-            {"id": "bench", "name": "The long tables", "at": [.265, .655], "do": "journal", "sub": "the journal", "up": 1},
+            {"id": "bench", "name": "The long tables", "at": [.265, .655], "do": "journal", "sub": "what was said: the journal", "up": 1},
         ],
+        "free": {"hearth": [.835, .60]},
         "sounds": {"fire": [3.8, 7.5], "voices": [-2.4, 9.0], "hall": [-2.4, 6.0], "wall": [-6, 6], "trees": [0, 40], "canvas": [0, 14], "well": [0, 14], "flag": [0, 30], "far": [40, 120]},
     },
     "toll.sick": {
@@ -72,12 +73,13 @@ PLACES = {
     },
     "toll.wall": {
         "name": "The wall",
+        "cracks": [[.70, .28, .86, .39, 14]],
         "lamps": {"post": .8, "wall": .7},
         "far": [[.06, .30, .22, 16], [.05, .33, .34, 19], [.08, .36, .46, 18], [.40, .60, .30, 13], [.42, .62, .44, 14]],
         "spots": [
             {"id": "valley", "name": "The valley", "at": [.36, .47], "do": "map", "key": "M", "sub": "the map"},
-            {"id": "post", "name": "The corner post", "at": [.79, .60], "do": "studies", "key": "2", "sub": "read by the brazier"},
         ],
+        "free": {"post": [.79, .60]},
         "sounds": {"fire": [3.0, 5.5], "voices": [6, -6], "hall": [8, -8], "torches": [4, 4], "wall": [-4, 4], "trees": [-10, 40], "canvas": [4.4, 6.6], "well": [6, -8], "flag": [-6, -3], "far": [-20, 90]},
     },
     # only behind scenes: nobody lives there
@@ -90,8 +92,8 @@ PLACES = {
             {"id": "fire", "name": "The fire", "at": [.632, .70], "do": "study"},
             {"id": "stall", "name": "Dagmar's stall", "at": [.245, .60], "do": "stores", "key": "C"},
             {"id": "log", "name": "What was said", "at": [.515, .765], "do": "journal", "sub": "the journal"},
-            {"id": "way", "name": "The way on", "at": [.505, .50], "do": "map", "key": "M", "sub": "the map"},
         ],
+        "free": {"way": [.505, .50]},
         "sounds": dict(YARD_SOUNDS, hall=[-7, 12], well=[4, 8], wall=[8, 20], trees=[4, 26], far=[-30, 140]),
         "shadow": "counting",
         "out": "post",
@@ -113,8 +115,8 @@ PLACES = {
         "spots": [
             {"id": "water", "name": "The stream", "at": [.735, .80], "do": "mind", "key": "R", "sub": "Reflection"},
             {"id": "way", "name": "The way on", "at": [.535, .60], "do": "map", "key": "M", "sub": "the map"},
-            {"id": "back", "name": "The valley behind", "at": [.265, .50], "do": "journal", "sub": "the journal"},
         ],
+        "free": {"back": [.265, .50]},
         "sounds": {"fire": [-7.2, 2.55], "voices": [-8, 1], "hall": [-10, -2], "canvas": [-9, 3], "well": [2.5, 6], "wall": [-8, 14], "trees": [6, 14], "far": [-60, 160], "watch": [[-6, 6], [1, 9]], "chop": [-12, 2]},
     },
     # on the way: only behind scenes

@@ -691,7 +691,7 @@
   }
   function ahead(n) { days = n; ui.ahead.querySelector("input").value = n; ui.ahead.querySelector("b").textContent = many(n, "day"); W.forEach(function (w) { w.L = strength(w); }); P.forEach(share); waterDirty = true; heads(); tell(true); start(); }
   function options(s) {
-    opt = { horror: s.horror_effects || "full", calm: !!(s.reduce_motion || s.quick_mode), volume: s.sfx_volume == null ? .5 : s.sfx_volume, ambience: s.ambience !== false }; Hush.level(opt.volume, opt.ambience);
+    opt = { horror: s.horror_effects || "full", calm: !!(s.reduce_motion || s.quick_mode), volume: s.sfx_volume == null ? .5 : s.sfx_volume, ambience: s.ambience !== false }; Hush.level(opt.volume, opt.ambience, window.Volume ? Volume.around() : .35);
   }
   function refresh() {
     return A.call("reflection").then(accept);

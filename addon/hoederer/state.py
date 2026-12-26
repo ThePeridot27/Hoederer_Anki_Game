@@ -33,7 +33,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "autoplay_word_audio": True,
     "autoplay_sentence_audio": False,
     "sfx_volume": 0.5,
-    "ambience": True,  # distant battle (Siege, watch) or a fire (medic's shelf) under the cards
+    "ambience": True,  # the camp around you; distant battle (Siege, watch) or a fire (medic's shelf) under the cards
+    "amb_volume": 0.35,  # how loud that is, apart from the game's own sounds (sfx_volume)
     "quick_mode": False,
     "reduce_motion": False,
     "field_overrides": {},  # note type name -> {role: field}
@@ -52,6 +53,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "furigana_woven": "hover",  # hover | always: furigana on known words woven into English lines
     "lamp_beside": True,  # the word's own door and lamp beside the card (Reflection, D98)
     "camp_home": "fire",  # fire | table: where the camp opens and where a session ends (D101)
+    "camp_power": "full",  # full | low: how many pictures a second the camp's places are drawn with
     "lights_after": True,  # the lights of a session coming on when it ends
 }
 
@@ -479,7 +481,7 @@ class GameState:
             raise KeyError(key)
         if key == "siege_daily_cap":
             value = max(20, min(250, int(value)))
-        if key == "sfx_volume":
+        if key in ("sfx_volume", "amb_volume"):
             value = max(0.0, min(1.0, float(value)))
         if key == "portrait_zoom":
             value = round(max(1.0, min(3.0, float(value))), 2)
@@ -489,6 +491,8 @@ class GameState:
             raise ValueError("Unknown backdrop")
         if key == "camp_home" and value not in ("fire", "table"):
             raise ValueError("Unknown place")
+        if key == "camp_power" and value not in ("full", "low"):
+            raise ValueError("Unknown way to draw the camp")
         if key == "horror_effects" and value not in ("full", "reduced", "off"):
             raise ValueError("Unknown horror setting")
         if key == "studies_commit" and value not in ("think", "short", "type"):

@@ -150,8 +150,9 @@
     var el = layer(), art = ((window.CAMP_ART || {}).stages || {}), stage = (art[S.ground] || {})[name] || (art["*"] || {})[name], mine = S.bg = { name: name }, there = stage && ((window.CAMP_ART || {}).places || {})[stage.place], outdoors = there ? !there.indoors : /^(snow|gate|town|row)$/.test((stage && stage.flat) || name);
     if (hour) S.hour = hour; if (sky) S.sky = sky;
     el.classList.remove("fx-cold", "fx-dim");
-    if (window.Camp && name !== "black") Camp.backdrop($(".sc-bg", el), S.ground, { bg: name, hour: S.hour, sky: S.sky, fire: fire }).then(function (ok) { if (S && S.bg === mine) { el.classList.toggle("staged", !!ok); el.setAttribute("data-bg", (stage && stage.flat) || name); } });
-    else { el.classList.remove("staged"); if (window.Camp) Camp.unstage(); }
+    if (window.Camp && name !== "black") Camp.backdrop($(".sc-bg", el), S.ground, { bg: name, hour: S.hour, sky: S.sky, fire: fire }).then(function (ok) { if (S && S.bg === mine) { el.classList.toggle("staged", !!ok); if (window.Embers) Embers.hide(!!ok && !S.sparks); // a place has its own snow and sparks
+      el.setAttribute("data-bg", (stage && stage.flat) || name); } });
+    else { el.classList.remove("staged"); if (window.Camp) Camp.unstage(); if (window.Embers) Embers.hide(false); }
     el.setAttribute("data-bg", el.classList.contains("staged") ? el.getAttribute("data-bg") : (stage && stage.flat) || name);
     if (window.Embers) Embers.setMode(outdoors ? (S.snow ? "snow" : "embers") : "embers");
   }
@@ -162,7 +163,7 @@
     else if (name === "cold") { el.classList.add("fx-cold"); if (window.Camp) Camp.mood({ cold: 1 }); }
     else if (name === "dim") { el.classList.add("fx-dim"); if (window.Camp) Camp.mood({ dim: 1 }); }
     else if (name === "snow") { S.snow = true; if (window.Camp) Camp.mood({ sign: "snow" }); if (window.Embers) Embers.setMode("snow"); }
-    else if (name === "embers") { S.snow = false; if (window.Embers) { Embers.setMode("embers"); Embers.setIntensity(14); } }
+    else if (name === "embers") { S.snow = false; if (window.Embers) { S.sparks = true; Embers.hide(false); Embers.setMode("embers"); Embers.setIntensity(14); } }
   }
 
   // ---------- flow ----------

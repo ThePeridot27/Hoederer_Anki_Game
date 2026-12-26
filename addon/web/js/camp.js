@@ -5,8 +5,9 @@
  * places.py, packed into camp_art.js). Where the camp stands and how it is today comes from the save (hoederer/camp.py). So a
  * new chapter changes nothing here.
  *
- * The fire is home: the game opens there and a session ends there. Enter starts to study from every place, as it always did
- * from the war table, which is one key away (Space) with everything that lies on it.
+ * The war table is where everything can be done from: it has all of it at hand, and the way to every place (to(), keys 3 to 9).
+ * In the places every thing is opened in one spot only (D105). By the fire, or at the table if the player prefers (camp_home),
+ * the game opens and a session ends; Enter starts to study from anywhere.
  */
 window.Camp = (function () {
   "use strict";
@@ -42,34 +43,34 @@ window.Camp = (function () {
     if (U.G.camp.hasty) out += '<button class="cp-line" data-action="camp-table">' + U.kbd("Space") + "<span>A note on the war table</span></button>";
     return out;
   }
-  /** What a spot does now; null if there is nothing there yet. */
+  function shelf() { var k = (U.G.camp.studies || {}).counts || {}; return (k.new || 0) + (k.learning || 0) + (k.review || 0); }
+  /** What a spot does now; null if there is nothing there yet, "rest" if there is nothing left to do. */
   function doing(s) {
     var c = U.G.camp, st = c.studies || {}, acts = {
       study: "camp-study", table: "camp-table", stores: c.stores ? "stores" : null, mind: c.mind && c.mind.met ? "mind" : null, map: U.story() ? "map-open" : null, journal: U.story() ? "journal" : null,
-      ledgers: "ledgers", studies: st.deck ? (((st.counts || {}).new || 0) + ((st.counts || {}).learning || 0) + ((st.counts || {}).review || 0) ? "studies-start" : null) : "open-settings", plan: st.deck ? "studies-plan" : null };
+      ledgers: "ledgers", studies: !st.deck ? "open-settings" : shelf() ? "studies-start" : "rest", plan: st.deck ? "studies-plan" : null };
     return acts[s.do] || null;
   }
   function news(s) { // what makes one look up
     var c = U.G.camp, t = c.stores; if (s.do === "stores" && t) return t.road.news ? "The pair is back" : (c.chest || {}).unread ? "A page to read" : t.road.out ? "The pair is out" : "";
-    if (s.do === "study") return dues()[0].go || dues()[0].rest; if (s.do === "mind" && c.mind) return U.fmt(c.mind.lit) + " of " + U.fmt(c.mind.met) + " lit"; return "";
+    if (s.do === "study") return dues()[0].go || dues()[0].rest; if (s.do === "mind" && c.mind) return U.fmt(c.mind.lit) + " of " + U.fmt(c.mind.met) + " lit"; if (s.do === "studies" && (c.studies || {}).deck) return shelf() ? U.fmt(shelf()) + " cards" : "clear for today"; return "";
   }
   function spotHtml(s, i) {
-    var n = news(s), hot = /back|read/.test(n); return '<button class="cp-spot' + (hot ? " hot" : "") + (s.up ? " up" : "") + '" data-spot="' + i + '"><i class="cp-dot"></i><span class="cp-name">' + U.esc(s.name) + (s.key ? " " + U.kbd(s.key) : "") + (s.sub || n ? "<em>" + U.esc(n || s.sub) + "</em>" : "") + "</span></button>";
+    var n = news(s), hot = /back|read/.test(n); return '<button class="cp-spot' + (hot ? " hot" : "") + (s.up ? " up" : "") + (doing(s) === "rest" ? " rest" : "") + '" data-spot="' + i + '"><i class="cp-dot"></i><span class="cp-name">' + U.esc(s.name) + (s.key ? " " + U.kbd(s.key) : "") + (s.sub || n ? "<em>" + U.esc(n || s.sub) + "</em>" : "") + "</span></button>";
   }
-  function crowd(x0, x1) { return ART.places[here].spots.filter(function (s) { return s.at[0] > x0 && s.at[0] < x1 && s.at[1] > .58; }).length; } // away from home the day's work stands in the emptier corner, so that nothing in the picture lies under it
-  function left() { return here !== home() && crowd(0, .32) <= crowd(.68, 1); }
   function wayHtml(dir, k) { return k ? '<button class="cp-way ' + (dir < 0 ? "l" : "r") + '" data-action="camp-go" data-d="' + dir + '"><span>' + (dir < 0 ? U.kbd("←") : "") + U.esc(ART.places[k].name) + (dir > 0 ? U.kbd("→") : "") + "</span></button>" : ""; }
   function beside(dir) { var r = row(), i = r.indexOf(here); return i < 0 ? null : r[i + dir] || null; }
   function html(o) {
     var a = ART.places[here] || {}; spots = (a.spots || []).filter(function (s) { return doing(s); });
-    return '<div class="cp"><div class="cp-view" data-keep="1"></div><div class="cp-low' + (here === home() || left() ? " l" : "") + (here === home() || !left() ? " r" : "") + '"></div><div class="cp-ui"><div class="cp-spots">' + spots.map(spotHtml).join("") + "</div>" + wayHtml(-1, beside(-1)) + wayHtml(1, beside(1)) +
-      (here === home() ? '<section class="commander cp-man">' + o.portrait + o.speech + "</section>" : "") + '<div class="cp-work' + (left() ? " l" : "") + '">' + work() + "</div></div></div>";
+    var hm = here === home(); // his line and the day's work are at home; anywhere else there is only the place, and Enter
+    return '<div class="cp"><div class="cp-view" data-keep="1"></div><div class="cp-low' + (hm ? " l r" : "") + '"></div><div class="cp-ui"><div class="cp-spots">' + spots.map(spotHtml).join("") + "</div>" + wayHtml(-1, beside(-1)) + wayHtml(1, beside(1)) +
+      (hm ? '<section class="commander cp-man">' + o.portrait + o.speech + '</section><div class="cp-work">' + work() + "</div>" : "") + "</div></div>";
   }
 
   // ---------- coming, going ----------
   function begin() { // once: how the place talks back
     if (begin.done) return; begin.done = true;
-    Place.init({ report: U.report, moved: function () { move(); }, lost: function () { if (on) U.go(here, 0); else if (stage && stage.again) stage.again(); } });
+    Place.init({ report: U.report, sparing: function () { return U.G.settings.camp_power === "low"; }, moved: function () { move(); }, lost: function () { if (on) U.go(here, 0); else if (stage && stage.again) stage.again(); } });
     window.addEventListener("pointermove", function (e) { if (!on) return; var was = mouse; mouse = [e.clientX, e.clientY]; if (was && Math.abs(was[0] - mouse[0]) + Math.abs(was[1] - mouse[1]) < 3) return; Place.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); wake(); if (U.refresh) U.refresh(); });
     window.addEventListener("resize", function () { if (on) setTimeout(function () { names = null; move(true); }, 60); });
     document.addEventListener("click", function (e) { var b = on && e.target.closest && e.target.closest("[data-spot]"); if (b) { e.preventDefault(); up(spots[+b.dataset.spot]); } });
@@ -77,11 +78,11 @@ window.Camp = (function () {
   /** Puts the camp on the screen. how: {at: a place, side: -1 or 1} */
   function open(o, how) {
     how = how || {}; begin(); var r = row(); if (how.at && r.indexOf(how.at) >= 0) here = how.at; if (r.indexOf(here) < 0) here = home();
-    U.draw(html(o), "place"); document.body.classList.add("on-place"); on = true; names = null; document.querySelectorAll(".cp-spot").forEach(function (b) { b._x = b._w = b._h = b._d = b._out = b._u = b._m = null; }); stage = null; U.locus(ART.places[here].name); U.keys((U.G.camp.line_kind === "jp" && here === home() ? [["T", "What he said"]] : []).concat([["←", ""], ["→", "Walk"], ["Space", "War table"]]).filter(function (k) { return k[0] === "Space" || k[0] === "T" || beside(-1) || beside(1); }));
+    U.draw(html(o), "place"); document.body.classList.add("on-place"); on = true; names = null; document.querySelectorAll(".cp-spot").forEach(function (b) { b._x = b._w = b._h = b._d = b._out = b._u = b._m = null; }); stage = null; U.locus(ART.places[here].name); U.keys((U.G.camp.line_kind === "jp" && here === home() ? [["T", "What he said"]] : []).concat([["←", ""], ["→", "Walk"], ["Space", "War table"]]).concat(here !== home() && dues()[0].go ? [["Enter", dues()[0].go]] : []).filter(function (k) { return (k[0] !== "←" && k[0] !== "→") || beside(-1) || beside(1); }));
     var w = world(), host = document.querySelector(".cp-view"), from = shown.study == null || shown.things == null ? null : shown, first = Object.assign({}, w); clearTimeout(grow);
     if (from && from.ground === ground()) { if (from.study < w.study - .02) first.study = from.study; if (from.away > w.away) first.away = from.away; }
     var mine = ++busy; Place.show(host, here, { side: how.side || 0, world: first }).then(function (ok) {
-      if (mine !== busy) return; going = false; if (!ok) { unfit[here] = 1; if (on) U.table(); return; } move(true); wake(true); sound();
+      if (mine !== busy) return; going = false; if (!ok) { unfit[here] = 1; if (on) U.table(); return; } move(true); wake(true); sound(); setTimeout(function () { if (on && mine === busy) Place.near([beside(1), beside(-1)].filter(Boolean)); }, 1200);
       if (first.study !== w.study || first.away !== w.away) grow = setTimeout(function () { rise(first, w); }, 900); // what was studied shows now: wood on the fire, the snow cleared
     }).catch(function (e) { going = false; U.report(e); if (mine !== busy) return; unfit[here] = 1; if (on) U.table(); }); // its picture can't be read: the table, and from there the places that can
     shown = { ground: ground(), study: w.study, away: w.away, things: w.things };
@@ -90,13 +91,23 @@ window.Camp = (function () {
     var t = 0, n = calm() ? 1 : 40; if (a.away !== b.away) Place.set({ away: b.away }); if (b.study > a.study) { Place.flare(); if (window.Around && Around.wood) Around.wood(); }
     (function more() { if (!on) return; t++; var k = t / n; k = k * k * (3 - 2 * k); Place.set({ study: a.study + (b.study - a.study) * k }); if (t < n) grow = setTimeout(more, 90); })();
   }
-  function sound() { var a = ART.places[here], s = U.G.settings; if (window.Around && s.ambience !== false && s.sfx_volume !== 0) { Around.level(s.sfx_volume == null ? .5 : s.sfx_volume); Around.start(a.sounds, !!a.indoors); } else if (window.Around) Around.stop(); }
+  function sound() { var a = ART.places[here || home()], v = window.Volume ? Volume.around() : .35; if (!window.Around || !a) return; if (v > 0) { Around.level(v); Around.start(a.sounds, !!a.indoors); } else Around.stop(); }
+  /** The volume was changed. */
+  function loud() { var v = window.Volume ? Volume.around() : .35; if (!window.Around) return; if (stage) { Around.level(v * .8); if (!v) Around.stop(); } else if (on || Around.on || (U.G.screen === "camp" && can())) sound(); }
   /** Something else is on the screen now. */
   function leave(keepSound) { if (!keepSound && window.Around) Around.stop(); if (!on && !stage) return; on = false; stage = null; busy++; going = false; clearTimeout(grow); clearTimeout(quiet); document.body.classList.remove("on-place", "cp-still", "cp-seen"); if (window.Place) Place.stop(); }
   function go(dir) { var k = beside(dir); if (!k || going) return false; going = true; if (window.Around && Around.walked) Around.walked(dir, !!ART.places[k].indoors, world()); U.go(k, dir); return true; }
+  /** Straight to a place, from the war table or from another place. k: which one, by its name or its number in the row. */
+  function to(k) {
+    var r = row(), i, w; if (typeof k === "number") k = r[k]; i = r.indexOf(k); if (i < 0 || going || !can()) return false; if (on) { if (k === here) return true; going = true; w = i < r.indexOf(here) ? -1 : 1; if (window.Around && Around.walked) Around.walked(w, !!ART.places[k].indoors, world()); U.go(k, w); return true; }
+    going = true; var t = document.querySelector('[data-place="' + k + '"]'), mine = ++busy, late = new Promise(function (ok) { setTimeout(ok, 2600); }); if (t) t.classList.add("on"); if (window.Around && Around.walked) Around.walked(1, !!ART.places[k].indoors, world());
+    Promise.race([Place.prepare(k, world()), late]).catch(function () {}).then(function () { if (mine !== busy) return; going = false; if (t) t.classList.remove("on"); if (U.G.screen === "camp" && !on && !menu()) U.visit(k); }); return true;
+  }
+  /** At the table, with nothing else to do: what it takes to go out without waiting. */
+  function warm() { begin(); if (can()) Place.warm(row()); }
   function menu() { return !!document.querySelector("#overlay:not([hidden])"); }
   /** Up to a thing, and into what it opens. */
-  function up(s) { var a = s && doing(s); if (!a || going) return; Place.lean([s.at[0], s.at[1]], 1.55); going = true; setTimeout(function () { going = false; if (!on || menu()) { if (on) Place.lean(null); return; } U.act(a); if (on) Place.lean(null); }, calm() ? 0 : 330); } // whoever began to study meanwhile is left alone
+  function up(s) { var a = s && doing(s); if (!a || a === "rest" || going) return; Place.lean([s.at[0], s.at[1]], 1.55); going = true; setTimeout(function () { going = false; if (!on || menu()) { if (on) Place.lean(null); return; } U.act(a); if (on) Place.lean(null); }, calm() ? 0 : 330); } // whoever began to study meanwhile is left alone
 
   // ---------- what lies over the picture ----------
   var names = null;
@@ -132,11 +143,11 @@ window.Camp = (function () {
     var s = ((ART.stages || {})[g] || {})[say.bg] || ((ART.stages || {})["*"] || {})[say.bg]; if (!s || !s.place || !window.Place || Place.dead || !Place.has(s.place)) { still(); return Promise.resolve(false); }
     begin(); on = false; var mine = ++busy, w = world(), fresh = !stage, a = Place.art(s.place); stage = { place: s.place, w: w, again: function () { stage = null; backdrop(host, g, say); } };
     Object.assign(w, { at: Sky.when(say.hour || "evening"), sign: say.sky || "cloud", study: say.fire == null ? .7 : say.fire, away: 0, out: false, tier: 0 });
-    return Place.show(host, s.place, { cut: true, fresh: fresh, world: w, lean: s.near ? [s.lean, s.near] : null }).then(function (ok) { if (mine !== busy) return false; var set = U.G.settings; if (ok && window.Around && set.ambience !== false && set.sfx_volume !== 0) { Around.level((set.sfx_volume == null ? .5 : set.sfx_volume) * .7); Around.start(a.sounds, !!a.indoors, true); } return ok; }).catch(function (e) { U.report(e); return false; });
+    return Place.show(host, s.place, { cut: true, fresh: fresh, world: w, lean: s.near ? [s.lean, s.near] : null }).then(function (ok) { if (mine !== busy) return false; var v = window.Volume ? Volume.around() : .35; if (ok && window.Around && v > 0) { Around.level(v * .8); Around.start(a.sounds, !!a.indoors, true); } return ok; }).catch(function (e) { U.report(e); return false; });
   }
   function mood(w) { if (stage) { Object.assign(stage.w, w); Place.set(w); } } // also when the place itself is still on its way
   function still() { if (stage) { stage = null; busy++; if (window.Place) Place.stop(); if (window.Around) Around.stop(); } }
 
-  return { use: function (u) { U = u; }, can: can, open: open, leave: leave, go: go, key: key, html: html, wake: wake, sound: sound, backdrop: backdrop, mood: mood, unstage: still, forget: function () { shown = { study: null, away: null, things: null }; here = null; unfit = {}; }, home: function () { here = home(); return here; },
+  return { use: function (u) { U = u; }, can: can, open: open, leave: leave, loud: loud, go: go, to: to, warm: warm, spot: function () { return here && row().indexOf(here) >= 0 ? here : home(); }, places: function () { return row().map(function (k) { return { key: k, name: ART.places[k].name }; }); }, key: key, html: html, wake: wake, sound: sound, backdrop: backdrop, mood: mood, unstage: still, forget: function () { shown = { study: null, away: null, things: null }; here = null; unfit = {}; }, home: function () { here = home(); return here; },
     get on() { return on; }, get here() { return here; }, _spots: function () { return spots; }, _world: world, _row: row };
 })();

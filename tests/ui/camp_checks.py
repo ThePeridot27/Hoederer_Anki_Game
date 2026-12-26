@@ -92,7 +92,7 @@ def main() -> int:
         check("Enter before the camp is there: nothing of it draws under the card", pg.evaluate("Game._state.screen") == "encounter" and pg.evaluate(RATE) == 0, pg.evaluate(RATE))
         pg.close()
         pg = page("state=siege", init=COUNT)
-        pg.evaluate("Game._state.settings.sfx_volume = .4; Game._state.settings.ambience = true; Place._look.hold(false); Camp.sound()")  # the preview is silent otherwise
+        pg.evaluate("Game._state.settings.amb_volume = .4; Place._look.hold(false); Camp.sound()")  # the preview is silent otherwise
         pg.wait_for_timeout(300)
         heard = pg.evaluate("Around.on")
         pg.keyboard.press(" ")

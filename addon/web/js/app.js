@@ -45,6 +45,7 @@
     document.body.classList.toggle("on-table", !!$("#screen > .table"));
     document.body.classList.toggle("on-map", !!$("#screen > .map-screen"));
     if (["encounter", "mind", "lights"].indexOf(key.split(":")[0]) < 0) Reflection.close(); // the water lies under these only
+    if (window.Embers) Embers.hide(key === "place" || document.body.classList.contains("on-table") || document.body.classList.contains("on-map") || key.split(":")[0] === "mind");
     if (window.Stage) Stage.fit();
   }
   function morph(from, to) {
@@ -102,9 +103,13 @@
     document.body.classList.toggle("quick", !!s.quick_mode);
     document.body.classList.toggle("reduce", !!s.reduce_motion);
     ["s", "m", "l"].forEach(function (z) { document.body.classList.toggle("ts-" + z, (s.text_size || "m") === z); });
-    if (window.Sfx) { Sfx.setVolume(s.sfx_volume == null ? 0.5 : s.sfx_volume); Sfx.setAmbienceOn(s.ambience !== false); }
+    if (window.Sfx) { heard(); }
     if (window.Embers) Embers.setReduced(!!s.reduce_motion);
-    Reflection.options(s);
+    Reflection.options(s); if (window.Volume) Volume.fill();
+  }
+  function heard() { // a volume was changed, or has just been read
+    var s = G.settings || {}; if (window.Sfx) { Sfx.setVolume(s.sfx_volume == null ? 0.5 : s.sfx_volume); Sfx.setAmbienceOn(s.ambience !== false); Sfx.setAround(Volume.around()); }
+    if (window.Camp && Camp.loud) Camp.loud(); Reflection.options(s); if (G.screen === "encounter" && !G.overlay) ambience(G.mode === "studies" ? "tent" : "battle");
   }
 
   function sfx(name, arg) { try { if (window.Sfx) Sfx[name](arg); } catch (e) { /* audio is optional */ } }
@@ -177,7 +182,7 @@
   function boot(data) {
     Table.use({ esc: esc, fmt: fmt, mins: mins, btn: btn, kbd: kbd, metric: metric, chart: inkChart });
     Camp.use({ G: G, esc: esc, fmt: fmt, btn: btn, kbd: kbd, draw: draw, act: act, lead: lead, letter: storyLetter, story: storyReady, locus: setLocus, keys: setHotkeys, report: function (e) { reportError(e, "camp"); },
-      refresh: refreshCamp, go: function (k, side) { renderCamp(true, { at: k, side: side }); }, table: function () { G.view = "table"; renderCamp(true); } });
+      refresh: refreshCamp, go: function (k, side) { renderCamp(true, { at: k, side: side }); }, table: function () { G.view = "table"; renderCamp(true); }, visit: function (k) { G.view = "place"; renderCamp(true, { at: k }); } });
     Stores.use({ G: G, esc: esc, fmt: fmt, btn: btn, kbd: kbd, draw: draw, art: Table.art, sfx: sfx, toast: toast, error: toastError, hotkeys: setHotkeys, overlay: openOverlay, close: closeOverlay,
       call: function (cmd, args) { return Bridge.call(cmd, args); }, camp: function () { renderCamp(true); }, leave: leaveCamp, take: takeStores, redraw: function () { if (G.screen === "encounter" && G.card) renderEncounter(); },
       ambience: function (kind) { ambience(kind || (G.screen !== "encounter" ? "tent" : G.mode === "studies" ? "tent" : "battle")); }, studyFront: studyFront, studyAnswer: function (c) { return studyAnswerBlock(c); }, ruby: wordRuby });
@@ -189,6 +194,7 @@
     try { if (window.Sfx) { Sfx.setOverrides(data.sounds || {}); Sfx.prepare(); } } catch (e) { /* audio is optional */ }
     if (window.Embers) Embers.start($("#embers"));
     if (window.Stage) Stage.init($("#app"), function (z) { toast(Math.round(z * 100) + "%" + (z > 1 ? " · Ctrl+0 to go back" : ""), 900); });
+    Volume.begin({ G: G, kbd: kbd, heard: heard, save: function (k, v) { return saveSetting(k, v); } });
     applySettings();
     $("#btnSettings").addEventListener("click", function () { openSettings(); });
     $("#btnPause").addEventListener("click", function () { if (G.overlay) closeOverlay(); else openPause(); });
@@ -486,7 +492,7 @@
       draw(Table.camp({ camp: c, kit: G.kit, studies: studies, portrait: portraitHtml(), speech: said, story: storyLetter() }), "camp");
       // every key is printed on the thing it opens; the line at the bottom is only for what lies nowhere
       setHotkeys((c.line_kind === "jp" ? [["T", "What he said"]] : []).concat(Camp.can() ? [["Space", "Out into the camp"]] : []));
-      if (Camp.can()) Camp.sound();
+      if (Camp.can()) { Camp.sound(); clearTimeout(G.campWarm); G.campWarm = setTimeout(function () { if (G.screen === "camp" && G.view === "table" && !Scene.active() && !document.hidden) Camp.warm(); }, 1400); }
     }
     $("#screen").scrollTop = 0;
     if (window.Unease) Unease.start(c.clarity ? c.clarity.tier : 0, G.settings.horror_effects || "full");
@@ -1262,7 +1268,6 @@
       return "<option" + (d === s.deck ? " selected" : "") + ">" + esc(d) + "</option>";
     }).join("") + "</select>";
     var cap = '<input type="range" min="20" max="250" step="10" value="' + s.siege_daily_cap + '" data-setting="siege_daily_cap"> <span class="range-val" id="capVal">' + s.siege_daily_cap + "</span>";
-    var vol = '<input type="range" min="0" max="1" step="0.05" value="' + s.sfx_volume + '" data-setting="sfx_volume">';
     var pickOne = function (key, opts, cur) {
       return '<select data-setting="' + key + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(cur) === String(o[0]) ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>";
     };
@@ -1278,6 +1283,7 @@
       group("Look and comfort", true, [
         setting("Interface size", "Everything in the camp, cards included.", pickOne("ui_zoom", [[90, "Smaller"], [100, "Normal"], [110, "Larger"], [125, "Largest"]], s.ui_zoom || 100)),
         setting("Where you arrive", "By the fire, in the camp itself, or at the war table with everything on it. Space goes from one to the other.", pickOne("camp_home", [["fire", "By the fire"], ["table", "At the war table"]], s.camp_home || "fire")),
+        setting("How the camp is drawn", "Smooth, or with fewer pictures a second and a little coarser: easier on the battery.", pickOne("camp_power", [["full", "Smooth"], ["low", "Sparing"]], s.camp_power || "full")),
         setting("Lamp beside the card", "The word's own door in Reflection, next to its card. Its lamp catches when you know the reading.", toggle("lamp_beside")),
         setting("Lights after a session", "The kanji words you answered come on over the water before the summary. Any key goes on.", toggle("lights_after")),
         setting("Horror effects", "How far the camp, and the places in Reflection, can unsettle you.", pickOne("horror_effects", [["full", "Full"], ["reduced", "Reduced"], ["off", "Off"]], s.horror_effects || "full")),
@@ -1285,9 +1291,8 @@
         setting("Reduce motion", "No embers, no sway.", toggle("reduce_motion")),
         setting("Portraits, names and reading", "Faces for Hoederer and the cast, your name, story text size and speed.", btn("Customize", "", "", "customize")),
       ]) +
-      group("Sound", false, [
-        setting("Sound effects", "Volume.", vol),
-        setting("Ambience", "The camp around you; distant fighting under the Siege and the watch; a fire at the medic's shelf.", toggle("ambience")),
+      group("Sound", true, [
+        '<div class="setting wide"><div class="vol-set">' + Volume.sliders() + '<p class="desc">Around you: the camp, the fighting under the Siege and the watch, the fire at the medic\'s shelf, the rooms in Reflection. ' + kbd(",") + " and " + kbd(".") + " turn it down and up from anywhere.</p></div></div>",
         setting("Play word audio", "When the answer is shown.", toggle("autoplay_word_audio")),
         setting("Play sentence audio", "After the word audio.", toggle("autoplay_sentence_audio")),
         setting("Sound test", "Each press plays a different take. Press Heal five times to hear a phrase of the shelf's tune.", '<div class="snd-test">' +
@@ -1337,7 +1342,7 @@
       }
       else if ((key === "horror_effects" || key === "reduce_motion" || key === "quick_mode") && G.screen === "camp") renderCamp(true);
       else if (key === "camp_home" && G.screen === "camp") { atHome(); renderCamp(true); }
-      else if ((key === "sfx_volume" || key === "ambience") && G.screen === "camp" && Camp.can()) Camp.sound();
+      else if (key === "camp_power" && window.Camp) Camp.loud();
     }, toastError);
   }
 
@@ -1779,7 +1784,7 @@
   function act(a, el, e) {
     e = e || { preventDefault: function () {} };
     var map = {
-      "camp-study": campPrimary, "camp-table": function () { G.view = G.view === "table" ? "place" : "table"; sfx("paper"); renderCamp(true); }, "camp-go": function () { Camp.go(Number(el.dataset.d)); },
+      "camp-study": campPrimary, "camp-table": function () { if (G.view === "table") { sfx("step"); Camp.to(Camp.spot()); return; } G.view = "table"; sfx("paper"); renderCamp(true); }, "camp-to": function () { sfx("step"); Camp.to(el.dataset.place); }, "camp-go": function () { Camp.go(Number(el.dataset.d)); },
       "siege-intro": openSiegeIntro, "siege-start": function () { startSession("siege"); }, "contract-start": function () { startSession("contract"); },
       "siege-begin": beginSiege, "close-overlay": closeOverlay, "open-settings": openSettings, "fall-back": fallBack,
       "quit": function () { Bridge.call("quit"); }, "open-portraits": function () { Bridge.call("open_portraits").catch(toastError); },
@@ -1855,6 +1860,7 @@
       if (Camp.on) { if (Camp.key(e)) return; } else if (e.key === " " && Camp.can()) { e.preventDefault(); act("camp-table"); return; }
       if (e.key === "Enter") { e.preventDefault(); campPrimary(); }
       else if (e.key === "1") { e.preventDefault(); startLanguage(); }
+      else if (/^[3-9]$/.test(e.key) && Camp.to(Number(e.key) - 3)) e.preventDefault();
       else if ((e.key === "c" || e.key === "C") && G.camp.stores) { e.preventDefault(); Stores.open(); }
       else if (e.key === "2" && studiesTotal()) { e.preventDefault(); startSession("studies"); }
       else if ((e.key === "p" || e.key === "P") && G.camp.studies && G.camp.studies.deck) { e.preventDefault(); openStudiesPlan(); }

@@ -39,7 +39,7 @@
   }
   var S = {
     settings: { deck: "KANJI::Core 2000 kanji vocab", siege_daily_cap: 150, context_on_prompt: true, autoplay_word_audio: true,
-      autoplay_sentence_audio: false, sfx_volume: 0.0, quick_mode: false, reduce_motion: false, field_overrides: {},
+      autoplay_sentence_audio: false, sfx_volume: 0.0, amb_volume: 0.0, camp_power: params.get("power") || "full", quick_mode: false, reduce_motion: false, field_overrides: {},
       portrait_zoom: Number(params.get("zoom") || 1), portrait_focus_y: Number(params.get("focus") || 15), portrait_backdrop: params.get("backdrop") || "dark", horror_effects: params.get("horror") || "full",
       lamp_beside: params.get("lamp") === "1", lights_after: params.get("lights") === "1", camp_home: params.get("home") || "table" }, // off unless asked for: most checks are about the card
     supplies: mode === "unstarted" ? 0 : 214,
