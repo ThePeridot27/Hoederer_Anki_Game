@@ -1,0 +1,2 @@
+/* Made by tools/art/camp/wartable.py: where each picture of the war table goes (left, top, width, height). Don't edit. */
+window.WARTABLE = {"w_table":[-260,-190,1800,1000],"w_letter":[828,-10,236,172],"w_map":[1052,-10,240,172],"w_book":[850,250,138,108],"w_purse":[990,250,138,108],"w_water":[1130,250,138,108],"w_open":[828,-10,236,172],"w_report":[-260,-190,1800,1000],"wr_letter":[1038,-4,240,172],"wr_open":[1038,-4,240,172]};

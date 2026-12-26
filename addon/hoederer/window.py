@@ -105,6 +105,7 @@ class GameWindow(QDialog):
                 base + "js/stall_art.js",
                 base + "js/stores.js",
                 base + "js/table_art.js",
+                base + "js/wartable_art.js",
                 base + "js/table.js",
                 base + "js/stage.js",
                 base + "js/hush.js",

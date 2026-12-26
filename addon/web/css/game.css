@@ -286,8 +286,9 @@ mark.term { background: rgba(169,196,138,.16); color: var(--good); border-radius
    A veil of cold colour over the table and a closing dark, as plain layers: no filter over the whole window (D81). */
 .veil { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; background: #2b3138; transition: opacity 1.2s ease; }
 .veil::after { content: ""; position: absolute; inset: 0; opacity: 0; background: radial-gradient(75% 70% at 50% 50%, transparent 40%, #000 100%); }
+/* in small steps, unseen: drawing the whole window sixty times a second for this would only warm the lap */
 .cl-1 .veil { opacity: .14; } .cl-2 .veil { opacity: .28; } .cl-3 .veil { opacity: .42; }
-.cl-2 .veil::after { opacity: .8; animation: close-in 9s ease-in-out infinite; } .cl-3 .veil::after { opacity: 1; animation: close-in 6s ease-in-out infinite; }
+.cl-2 .veil::after { opacity: .8; animation: close-in 9s steps(12) infinite; } .cl-3 .veil::after { opacity: 1; animation: close-in 6s steps(12) infinite; }
 .cl-1 .glow { opacity: .55; } .cl-2 .glow { opacity: .3; } .cl-3 .glow { opacity: .12; }
 @keyframes close-in { 50% { opacity: .55; } }
 .portrait.twitch .portrait-frame, .portrait.twitch .placeholder { transform: translate(2px, -1px) skewX(-1.5deg) !important; filter: contrast(1.4); }
@@ -670,7 +671,7 @@ mark.term { background: rgba(169,196,138,.16); color: var(--good); border-radius
 @keyframes unroll { from { transform: translateY(-14px); } }
 .kit-lamp .study-plate.page { isolation: isolate; }
 .kit-lamp .study-plate.page::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit; /* light on the paper, under the ink */
-  background: radial-gradient(60% 70% at 86% 0%, rgba(255,196,98,.34), rgba(255,184,86,.12) 46%, transparent 74%); animation: lamp 5.5s ease-in-out infinite; }
+  background: radial-gradient(60% 70% at 86% 0%, rgba(255,196,98,.34), rgba(255,184,86,.12) 46%, transparent 74%); animation: lamp 5.5s steps(4) infinite; }
 @keyframes lamp { 0%, 100% { opacity: .92; } 22% { opacity: 1; } 41% { opacity: .86; } 63% { opacity: .98; } 80% { opacity: .89; } }
 .reduce .study-plate.page::after, .reduce .page-ribbon { animation: none; }
 

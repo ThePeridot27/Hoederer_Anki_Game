@@ -16,7 +16,8 @@ body.on-map .embers, body.on-map .glow, body.on-map .vignette { visibility: hidd
 .mv-seal i { position: absolute; left: -17px; top: -16px; width: 34px; height: 32px; border-radius: 50%; pointer-events: none; opacity: 0; }
 .mv-seal.up:hover img, .mv-seal.up.on img { transform: translateY(-1.2px) scale(1.09); }
 .mv-seal.up.on i { opacity: 1; background: radial-gradient(closest-side, rgba(255,236,196,.62) 60%, rgba(255,214,150,.34) 78%, transparent); }
-.mv-seal.up.st-open i, .mv-seal.up.st-ready i { opacity: 1; left: -25px; top: -24px; width: 50px; height: 48px; background: radial-gradient(closest-side, rgba(255,150,70,.85), rgba(240,96,40,.40) 58%, transparent); animation: ember 2.6s ease-in-out infinite; }
+.mv-seal.up.st-open i, .mv-seal.up.st-ready i { opacity: 1; left: -25px; top: -24px; width: 50px; height: 48px; background: radial-gradient(closest-side, rgba(255,150,70,.85), rgba(240,96,40,.40) 58%, transparent); animation: ember 2.6s steps(12) infinite; }
+@keyframes ember { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 .mv-seal.stamp img { animation: stamped .34s cubic-bezier(.2,.8,.3,1.1); } @keyframes stamped { 0% { transform: scale(1.9) translateY(-16px); opacity: 0; } 60% { transform: scale(.93); opacity: 1; } }
 .mv-man { width: 0; height: 0; pointer-events: none; transform-origin: 0 0; } .mv-man img { position: absolute; max-width: none; }
 

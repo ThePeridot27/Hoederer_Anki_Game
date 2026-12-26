@@ -396,7 +396,64 @@ def place(A):
         H, W = alb.shape[:2]
         total += piece(jj["patch"], jj["crop"], alb, L, distance(P), P["Depth.Z"], P["Combined"][..., 3], masks(P, jj, H, W)[2], j, out, e)
     write(cat)
+    drawn(key)
     print("together", round(total / 1e6, 2), "MB")
+
+
+SKETCH = (420, 236)
+
+
+def sketch(A):
+    """A place as somebody drew it in ink on a corner of paper, for the war table: pen lines where one thing ends and the next
+    begins, a thin wash where it is dark, bare paper where there is light. It is made from what is packed, so every place gets
+    its own without anybody's hand."""
+    for key in [A.dir] if A.dir else sorted(catalogue()["places"]):
+        drawn(key)
+
+
+def drawn(key):
+    cat = catalogue()
+    if any(key in g["row"] for g in DATA.GROUNDS.values()):  # nobody goes to the others from the table
+        e, out = cat["places"][key], f"{IMG}/{key.replace('.', '/')}"
+        tag = "d" if "d" in e["sets"] and not e.get("indoors") else "n"
+        s = e["sets"][tag]
+        rd = lambda n: cv2.imread(f"{out}/{tag}_{n}.webp", cv2.IMREAD_COLOR if n == "c" else cv2.IMREAD_GRAYSCALE)  # noqa: E731, B023
+        W, H = SKETCH[0] * 2, SKETCH[1] * 2
+        fit = lambda m: cv2.resize(m.astype(np.float32), (W, H), interpolation=cv2.INTER_AREA)  # noqa: E731, B023
+        E = np.zeros((H, W), np.float32)
+        want = {"sky": .5, "sunN": .35, "sunW": .35, "fire1": .5, "tent": .4, "wall": .3, "post": .3, "torch": .3, "window": .25, "door": .5} if not e.get("indoors") else {g: 1.0 for g in e["lights"]}
+        for g, k in want.items():
+            if g in s["hi"]:
+                v = fit((rd(g).astype(np.float32) / 255) ** 3)
+                E += k * v / max(float(np.percentile(v, 97)), 1e-4)
+        c = rd("c")[..., :3].astype(np.float32) / 255
+        there = fit(rd("a").astype(np.float32) / 255) if os.path.exists(f"{out}/{tag}_a.webp") else np.ones((H, W), np.float32)
+        z = fit(rd("z").astype(np.float32) / 255)
+        t = fit(lum(c ** 2.2)) * np.minimum(E, 1.6)
+        t = np.where(there > .5, t, np.percentile(t, 98))
+        t = np.clip((t / np.percentile(t, 96)), 0, 1) ** .45
+        # the wash: three tones, each with a soft edge, on wet paper
+        r = np.random.default_rng(len(key) * 7 + ord(key[-1]))
+        cloud = lambda q: cv2.resize(cv2.GaussianBlur(r.normal(0, 1, (H // q + 2, W // q + 2)).astype(np.float32), (0, 0), 1), (W, H), interpolation=cv2.INTER_CUBIC)  # noqa: E731, B023
+        b = cv2.bilateralFilter(t, 0, .12, 7) + .05 * cloud(14) + .03 * cloud(5)
+        step = lambda at, w: 1 / (1 + np.exp((b - at) / w))  # noqa: E731, B023
+        lo, mid, hi = (np.percentile(b, p_) for p_ in (14, 38, 64))
+        wash = .16 * step(hi, .035) + .22 * step(mid, .03) + .30 * step(lo, .025)
+        # the pen
+        g = lambda m, k: cv2.GaussianBlur(m, (0, 0), k)  # noqa: E731
+        d = g(t, 1.1) - .985 * g(t, 2.4)
+        line = 1 - np.where(d > .004, 1.0, 1 + np.tanh(26 * (d - .004)))
+        edge = np.hypot(cv2.Sobel(g(z, 1.0), cv2.CV_32F, 1, 0), cv2.Sobel(g(z, 1.0), cv2.CV_32F, 0, 1))
+        line = np.maximum(np.clip(line, 0, 1), np.clip((edge - .05) * 5, 0, 1))
+        line = np.clip(line * (1.05 + .35 * cloud(24)), 0, 1)
+        ink = 1 - (1 - .90 * line) * (1 - wash)
+        y, x = np.mgrid[0:H, 0:W].astype(np.float32)
+        rim = np.minimum(np.minimum(x / W, 1 - x / W) * W / H, np.minimum(y / H, 1 - y / H)) + .030 * cloud(40) + .012 * cloud(9)
+        ink *= np.clip((rim - .035) / .045, 0, 1)
+        ink = cv2.resize(ink, SKETCH, interpolation=cv2.INTER_AREA)
+        im = np.dstack([np.full(ink.shape, v, np.uint8) for v in (22, 34, 50)] + [(np.round(np.clip(ink, 0, 1) * 20) / 20 * 255).astype(np.uint8)])
+        cv2.imwrite(f"{out}/sketch.webp", im, [cv2.IMWRITE_WEBP_QUALITY, 82])
+        print("drawn:", key, os.path.getsize(f"{out}/sketch.webp") // 1024, "KB")
 
 
 def pieces(A):
@@ -533,5 +590,5 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("what"); ap.add_argument("dir", nargs="?"); ap.add_argument("key", nargs="?"); ap.add_argument("names", nargs="*"); ap.add_argument("--patch", nargs="*", default=[]); ap.add_argument("--over", nargs="*", default=[]); ap.add_argument("--over_deep", nargs="*", default=[])
     A = ap.parse_args()
-    {"place": place, "pieces": pieces, "shadow": shadow, "flame": flame, "turns": turns, "data": lambda A: write(catalogue())}[A.what](A)
+    {"place": place, "pieces": pieces, "shadow": shadow, "flame": flame, "turns": turns, "sketch": sketch, "data": lambda A: write(catalogue())}[A.what](A)
     sys.exit(0)

@@ -104,5 +104,5 @@
 .overlay:has(.rest) { background: rgba(9,6,5,.95); }
 .rest { text-align: center; color: #ecdcbc; font-family: var(--font-story); } .rest h2 { font-family: "IM Fell English", var(--font-story); font-weight: 400; font-size: 58px; margin: 4px 0; } .rest p { font-size: 22px; margin: 4px 0; } .rest .muted { font-size: 18px; margin-bottom: 20px; }
 .rest-fire { position: relative; height: 210px; width: 420px; margin: 0 auto; } .rest-fire .s-item { left: 210px; top: 186px; }
-.rest-glow { position: absolute; left: 0; top: 10px; width: 420px; height: 260px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,150,60,.42), rgba(230,100,40,.14) 60%, transparent); animation: breathe 5s ease-in-out infinite; }
+.rest-glow { position: absolute; left: 0; top: 10px; width: 420px; height: 260px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,150,60,.42), rgba(230,100,40,.14) 60%, transparent); animation: breathe 5s steps(10) infinite; }
 .reduce .rest-glow { animation: none; }

@@ -180,7 +180,7 @@
   }
 
   function boot(data) {
-    Table.use({ esc: esc, fmt: fmt, mins: mins, btn: btn, kbd: kbd, metric: metric, chart: inkChart });
+    Table.use({ G: G, esc: esc, fmt: fmt, mins: mins, btn: btn, kbd: kbd, metric: metric, chart: inkChart });
     Camp.use({ G: G, esc: esc, fmt: fmt, btn: btn, kbd: kbd, draw: draw, act: act, lead: lead, letter: storyLetter, story: storyReady, locus: setLocus, keys: setHotkeys, report: function (e) { reportError(e, "camp"); },
       refresh: refreshCamp, go: function (k, side) { renderCamp(true, { at: k, side: side }); }, table: function () { G.view = "table"; renderCamp(true); }, visit: function (k) { G.view = "place"; renderCamp(true, { at: k }); } });
     Stores.use({ G: G, esc: esc, fmt: fmt, btn: btn, kbd: kbd, draw: draw, art: Table.art, sfx: sfx, toast: toast, error: toastError, hotkeys: setHotkeys, overlay: openOverlay, close: closeOverlay,
@@ -489,9 +489,9 @@
     var said = speechHtml(line, quiet, c.line_kind === "jp" ? (c.line_tr || " ") : null);
     if (inPlace) Camp.open({ portrait: portraitHtml(), speech: said }, how);
     else {
-      draw(Table.camp({ camp: c, kit: G.kit, studies: studies, portrait: portraitHtml(), speech: said, story: storyLetter() }), "camp");
+      draw(Table.camp({ camp: c, studies: studies, portrait: portraitHtml(), speech: said, story: storyLetter(), places: Camp.places() }), "camp"); Table.alive();
       // every key is printed on the thing it opens; the line at the bottom is only for what lies nowhere
-      setHotkeys((c.line_kind === "jp" ? [["T", "What he said"]] : []).concat(Camp.can() ? [["Space", "Out into the camp"]] : []));
+      setHotkeys(c.line_kind === "jp" ? [["T", "What he said"]] : []);
       if (Camp.can()) { Camp.sound(); clearTimeout(G.campWarm); G.campWarm = setTimeout(function () { if (G.screen === "camp" && G.view === "table" && !Scene.active() && !document.hidden) Camp.warm(); }, 1400); }
     }
     $("#screen").scrollTop = 0;
@@ -919,7 +919,7 @@
     G.card = null;
   }
   function report(speech, eyebrow, title, grid, facts) {
-    draw(Table.report({ kit: G.kit, portrait: portraitHtml(), speech: speechHtml(speech, false), story: storyLetter(), eyebrow: eyebrow, title: title, grid: grid, facts: facts, row: debriefRow() }), "report:" + Math.round(performance.now()));
+    draw(Table.report({ portrait: portraitHtml(), speech: speechHtml(speech, false), story: storyLetter(), eyebrow: eyebrow, title: title, grid: grid, facts: facts, row: debriefRow() }), "report:" + Math.round(performance.now())); Table.alive();
   }
   // The last answer can still be taken back from the summary, like any other.
   function debriefRow() {

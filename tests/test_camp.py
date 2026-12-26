@@ -131,3 +131,43 @@ def test_where_the_camp_opens(tmp_path, name):
     assert st.settings["camp_home"] == name
     with pytest.raises(ValueError):
         st.set_setting("camp_home", "moon")
+
+
+def test_each_thing_opens_in_one_place_only():
+    """D105: on any ground every thing has one spot, everything has one, and every place has its drawing for the war table."""
+    a = art()
+    for name, g in a["grounds"].items():
+        does = [s["do"] for k in g["row"] for s in a["places"].get(k, {}).get("spots", [])]
+        assert sorted(does) == sorted(set(does)), name
+        assert set(does) == {"study", "table", "stores", "mind", "map", "journal", "ledgers", "studies", "plan"}, name
+        keys = [s["key"] for k in g["row"] for s in a["places"].get(k, {}).get("spots", []) if s.get("key")]
+        assert len(keys) == len(set(keys)) and len(g["row"]) <= 7  # 3 to 9 go there from the table
+        for k in g["row"]:
+            assert os.path.exists(os.path.join(ROOT, "addon", "web", "img", "camp", *k.split("."), "sketch.webp")), k
+
+
+def test_the_pictures_of_the_war_table_are_all_there():
+    web = os.path.join(ROOT, "addon", "web")
+    with open(os.path.join(web, "js", "wartable_art.js"), encoding="utf-8") as f:
+        t = f.read()
+    where = json.loads(t[t.index("{"):t.rindex(";")])
+    with open(os.path.join(web, "js", "table.js"), encoding="utf-8") as f:
+        used = set(re.findall(r'"(wr?_[a-z]+)"', f.read()))
+    assert used == set(where)
+    for n in where:
+        for hour in ("day", "night"):
+            assert os.path.exists(os.path.join(web, "img", "table", f"{n}_{hour}.webp")), n
+
+
+def test_the_volume_of_the_surroundings_and_the_sparing_camp_are_kept(tmp_path):
+    st = GameState(str(tmp_path))
+    assert st.data["settings"]["amb_volume"] <= .5 and st.data["settings"]["camp_power"] == "full"
+    st.set_setting("amb_volume", .15)
+    st.set_setting("camp_power", "low")
+    assert st.data["settings"]["amb_volume"] == .15 and st.data["settings"]["camp_power"] == "low"
+    for key, bad in (("camp_power", "most"), ("amb_volume", "loud"), ("amb_volume", 7)):
+        try:
+            st.set_setting(key, bad)
+        except (ValueError, TypeError):
+            pass
+        assert st.data["settings"]["camp_power"] == "low" and 0 <= st.data["settings"]["amb_volume"] <= 1

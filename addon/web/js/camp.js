@@ -55,6 +55,17 @@ window.Camp = (function () {
     var c = U.G.camp, t = c.stores; if (s.do === "stores" && t) return t.road.news ? "The pair is back" : (c.chest || {}).unread ? "A page to read" : t.road.out ? "The pair is out" : "";
     if (s.do === "study") return dues()[0].go || dues()[0].rest; if (s.do === "mind" && c.mind) return U.fmt(c.mind.lit) + " of " + U.fmt(c.mind.met) + " lit"; if (s.do === "studies" && (c.studies || {}).deck) return shelf() ? U.fmt(shelf()) + " cards" : "clear for today"; return "";
   }
+  var WHAT = { study: "the fire", stores: "the stall", mind: "Reflection", journal: "the journal", studies: "the shelf", plan: "your plan", ledgers: "the ledgers", map: "the map" };
+  /** Where one goes out to from the table: where one was last. */
+  function spot() { return here && row().indexOf(here) >= 0 ? here : home(); }
+  /** For the war table: every place one can go to from it, drawn in ink, and what is to be found there. */
+  function places() {
+    if (!can()) return [];
+    return row().map(function (k) {
+      var a = ART.places[k], w = (a.spots || []).filter(function (s) { return s.do !== "table" && doing(s); }).map(function (s) { return WHAT[s.do] || s.name; });
+      return { key: k, name: a.name, there: w.slice(0, 3).join(", "), sketch: Place.url(k, "sketch"), next: k === spot() };
+    });
+  }
   function spotHtml(s, i) {
     var n = news(s), hot = /back|read/.test(n); return '<button class="cp-spot' + (hot ? " hot" : "") + (s.up ? " up" : "") + (doing(s) === "rest" ? " rest" : "") + '" data-spot="' + i + '"><i class="cp-dot"></i><span class="cp-name">' + U.esc(s.name) + (s.key ? " " + U.kbd(s.key) : "") + (s.sub || n ? "<em>" + U.esc(n || s.sub) + "</em>" : "") + "</span></button>";
   }
@@ -148,6 +159,6 @@ window.Camp = (function () {
   function mood(w) { if (stage) { Object.assign(stage.w, w); Place.set(w); } } // also when the place itself is still on its way
   function still() { if (stage) { stage = null; busy++; if (window.Place) Place.stop(); if (window.Around) Around.stop(); } }
 
-  return { use: function (u) { U = u; }, can: can, open: open, leave: leave, loud: loud, go: go, to: to, warm: warm, spot: function () { return here && row().indexOf(here) >= 0 ? here : home(); }, places: function () { return row().map(function (k) { return { key: k, name: ART.places[k].name }; }); }, key: key, html: html, wake: wake, sound: sound, backdrop: backdrop, mood: mood, unstage: still, forget: function () { shown = { study: null, away: null, things: null }; here = null; unfit = {}; }, home: function () { here = home(); return here; },
+  return { use: function (u) { U = u; }, can: can, open: open, leave: leave, loud: loud, go: go, to: to, warm: warm, spot: spot, places: places, key: key, html: html, wake: wake, sound: sound, backdrop: backdrop, mood: mood, unstage: still, forget: function () { shown = { study: null, away: null, things: null }; here = null; unfit = {}; }, home: function () { here = home(); return here; },
     get on() { return on; }, get here() { return here; }, _spots: function () { return spots; }, _world: world, _row: row };
 })();

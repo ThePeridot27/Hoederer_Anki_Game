@@ -3,31 +3,26 @@ body.on-table .screen { padding: 0; overflow: visible; display: block; }
 body.on-table .topbar { background: linear-gradient(180deg, rgba(10,7,6,.86), rgba(10,7,6,.34) 70%, transparent); border-bottom-color: transparent; }
 body.on-table .topbar, body.on-table .hotkeys, body.on-table .veil { z-index: 2; } body.on-table .topbar { position: relative; }
 body.on-table .embers { z-index: 2; opacity: .8; }
-body.on-table .hotkeys { position: absolute; left: 0; right: 0; bottom: 0; text-shadow: 0 1px 3px #000, 0 0 10px #000; color: #b3a48f; pointer-events: none; }
+body.on-table .hotkeys { position: absolute; left: 0; right: 0; bottom: 0; justify-content: flex-start; padding-left: 22px; text-shadow: 0 1px 3px #000, 0 0 10px #000; color: #b3a48f; pointer-events: none; }
 .table { position: absolute; left: 0; top: 0; width: 1280px; height: 620px; transform-origin: 0 0; }
+.t-hour, .t-hour img { position: absolute; left: 0; top: 0; max-width: none; pointer-events: none; user-select: none; }
 .screen > .table { animation: none; }
 .t-thing, .t-prop, .t-art, .t-back { position: absolute; }
 .t-prop { width: 0; height: 0; transform-origin: 0 0; pointer-events: none; }
 .t-art { max-width: none; pointer-events: none; user-select: none; }
 .t-back { left: 0; top: 0; pointer-events: none; }
-.t-dark { position: absolute; left: -900px; top: -500px; width: 3080px; height: 1620px;
-  background: linear-gradient(90deg, rgba(8,6,6,.97) 0, rgba(8,6,6,.95) 900px, rgba(8,6,6,.62) 1120px, rgba(8,6,6,0) 1330px),
-    radial-gradient(900px 560px at 1660px 780px, transparent 52%, rgba(6,4,4,.55) 100%); }
+.t-dark { position: absolute; left: -1060px; top: -600px; width: 3400px; height: 1820px; background: linear-gradient(90deg, #080605 800px, transparent 1000px, transparent 2400px, #080605 2600px), linear-gradient(180deg, #080605 410px, transparent 520px, transparent 1300px, #080605 1410px); }
 .t-thing[data-action] { cursor: pointer; }
-.t-thing { transition: transform .22s var(--ease), filter .22s; }
-.t-thing[data-action]:hover { transform: translateY(-3px); }
-.t-thing[data-action]:hover > .t-art, .t-thing[data-action]:hover > .t-prop .t-art { filter: brightness(1.08); }
+.t-thing[data-action]:hover .kbd, .t-way:hover .kbd { border-color: #7c2812; color: #7c2812; }
 
 /* ink on paper */
 .t-paper, .t-book, .t-letter .t-cap, .spread { color: #2c1c10; font-family: "EB Garamond", var(--font-story); }
-.t-order { --tilt: -.55deg; } .t-slip { --tilt: .5deg; } .t-letter { --tilt: -.8deg; } .t-map { --tilt: 1.6deg; } .t-report { --tilt: -.35deg; } .t-note { --tilt: .8deg; }
-.t-order, .t-slip, .t-letter, .t-map, .t-report, .t-note { transform: rotate(var(--tilt)); }
-.t-letter[data-action]:hover, .t-map[data-action]:hover { transform: rotate(var(--tilt)) translateY(-3px); }
+.t-order { transform: rotate(-.45deg); } .t-slip { transform: rotate(.5deg); } .t-letter { transform: rotate(.9deg); } .t-letter.due { transform: rotate(-.8deg); } .t-map { transform: rotate(-1.4deg); } .t-report { transform: rotate(.35deg); } .t-note { transform: rotate(.8deg); } .t-ways { transform: rotate(-.15deg); } /* as each paper lies in the picture */
 .t-in { position: absolute; inset: 0; }
-.t-order .t-in { padding: 34px 40px 28px 42px; display: flex; flex-direction: column; }
+.t-order .t-in { padding: 24px 30px 24px 32px; display: flex; flex-direction: column; }
 .t-eye { font-variant: all-small-caps; letter-spacing: .1em; font-size: 17px; color: rgba(44,28,16,.68); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .t-order .t-eye { max-width: 215px; }
-.t-h { font-family: "IM Fell English", var(--font-story); font-weight: 400; font-size: 34px; line-height: 1.08; margin: 1px 0 0; color: #22150b; }
+.t-h { font-family: "IM Fell English", var(--font-story); font-weight: 400; font-size: 33px; line-height: 1.06; margin: 1px 0 0; color: #22150b; }
 .t-in h3, .t-tag h3, .t-page h3 { font-family: "IM Fell English", var(--font-story); font-weight: 400; margin: 0; }
 .t-big { display: flex; align-items: baseline; gap: 12px; margin-top: 6px; }
 .t-big b { font-family: "IM Fell English", var(--font-story); font-weight: 400; font-size: 66px; line-height: .98; color: #7c2812; }
@@ -42,7 +37,7 @@ body.on-table .hotkeys { position: absolute; left: 0; right: 0; bottom: 0; text-
 .t-text { margin: 10px 0 0; font-size: 19px; line-height: 1.38; }
 .t-paper .good, .t-paper b.good { color: #47602a; }
 .t-line .key { display: inline-block; width: 11px; height: 11px; margin: 0 5px -1px 0; border: 1px solid rgba(60,38,20,.6); } .t-line .key.kept { background: #a3411d; } .t-line .key.lost { margin-left: 10px; background: repeating-linear-gradient(62deg, rgba(44,28,16,.7) 0 1px, transparent 1px 3px); }
-.t-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .t-order .t-row { margin-top: auto; flex-wrap: nowrap; gap: 10px; } .t-order .btn { white-space: nowrap; }
+.t-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .t-order .t-row { margin-top: auto; flex-wrap: nowrap; gap: 10px; } .t-order .t-row .btn { white-space: nowrap; padding: 9px 11px; gap: 8px; font-size: 16px; }
 .t-row .row { margin: 0; }
 .t-done { font-style: italic; font-size: 18px; color: #47602a; white-space: nowrap; }
 /* buttons on paper: a wax-red stamp, and one only outlined in ink */
@@ -54,35 +49,36 @@ body.on-table .hotkeys { position: absolute; left: 0; right: 0; bottom: 0; text-
 .t-paper .btn.ghost { background: none; color: rgba(44,28,16,.85); }
 
 /* the slip, the letter, the map */
-.t-slip .t-in { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 6px 26px 6px 28px; }
-.t-slip h3 { font-size: 23px; line-height: 1.1; } .t-slip .btn { white-space: nowrap; }
+.t-slip .t-in { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 4px 18px 4px 24px; }
+.t-slip h3 { font-size: 22px; line-height: 1.1; white-space: nowrap; } .t-slip .btn { white-space: nowrap; padding: 8px 12px; font-size: 15.5px; }
 .t-cap { position: absolute; font-size: 15.5px; line-height: 1.22; text-align: center; }
 .t-cap .kbd, .t-tag .kbd, .t-open .kbd { height: 19px; min-width: 19px; font-size: 11px; padding: 0 4px; font-family: var(--font-ui); vertical-align: 1px; }
-.t-letter .t-cap { left: 16px; right: 16px; bottom: 6px; height: 40px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; column-gap: 4px; font-style: italic; }
-.t-letter.open .t-cap { font-style: normal; font-size: 16px; line-height: 1.2; display: block; } .t-letter.open .t-cap b { display: block; font-family: "IM Fell English", var(--font-story); font-weight: 400; font-size: 20px; line-height: 1; }
-.t-letter.due .t-in { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; padding: 14px 24px; }
-.t-letter.due h3 { font-size: 30px; line-height: 1.1; } .t-letter.due .btn { margin-top: 8px; }
-.t-ember { position: absolute; left: 77px; top: 54px; width: 96px; height: 96px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,150,70,.62), rgba(240,96,40,.22) 60%, transparent); animation: ember 2.8s ease-in-out infinite; pointer-events: none; }
-@keyframes ember { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
-.t-mini { position: absolute; left: 13px; top: 15px; width: 180px; height: 125px; pointer-events: none; mix-blend-mode: multiply; filter: brightness(1.32) contrast(1.12); -webkit-mask-image: radial-gradient(closest-side, #000 80%, transparent 99%); mask-image: radial-gradient(closest-side, #000 80%, transparent 99%); }
-.t-map .t-cap { left: 16px; bottom: 11px; color: #1f130a; font-family: "IM Fell English", var(--font-story); font-size: 18px; }
+.t-letter .t-cap { left: 14px; right: 14px; bottom: 4px; height: 50px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; column-gap: 4px; font-style: italic; }
+.t-letter.open .t-cap { font-style: normal; font-size: 16px; line-height: 1.2; display: block; } .t-letter.open .t-cap b { display: block; font-family: "IM Fell English", var(--font-story); font-weight: 400; font-size: 20px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-letter.due .t-in { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 6px 18px; }
+.t-letter.due h3 { font-size: 23px; line-height: 1.05; } .t-letter.due .btn { margin-top: 6px; padding: 6px 12px; font-size: 15px; }
+.t-map .t-cap { right: 14px; bottom: 7px; color: #1f130a; font-family: "IM Fell English", var(--font-story); font-size: 19px; }
 
-/* the open book */
-.t-page { position: absolute; top: 24px; width: 186px; height: 238px; } .t-page.l { left: 34px; } .t-page.r { left: 250px; }
-.t-page h3 { font-size: 23px; line-height: 1.05; padding-bottom: 5px; border-bottom: 3px double rgba(60,38,20,.42); }
-.t-figs { display: flex; justify-content: space-between; margin-top: 8px; }
-.t-page .metric { padding: 0; border: 0; background: none; } .t-page .metric .v { font-family: "IM Fell English", var(--font-story); font-weight: 400; font-size: 31px; line-height: 1; margin: 0; color: #7c2812; }
-.t-page .metric .k { font-variant: all-small-caps; text-transform: none; letter-spacing: .04em; font-size: 15.5px; line-height: 1; margin-top: 3px; color: rgba(44,28,16,.72); }
-.t-bars { display: block; width: 180px; height: 49px; margin: 13px 0 8px 2px; }
-.t-bars path { fill: none; stroke: #a3411d; stroke-width: 6.4; stroke-opacity: .82; } .t-bars .now { stroke: #6d1f0e; stroke-opacity: 1; } .t-bars .none { stroke-width: 1.2; stroke: #3a2718; stroke-opacity: .4; } .t-bars .base { stroke: #3a2718; stroke-width: 1.3; stroke-opacity: .8; }
-.t-page .t-line.faint { font-size: 15px; line-height: 1.25; }
-.t-open { position: absolute; right: 0; bottom: 0; font-size: 15px; font-style: italic; color: rgba(44,28,16,.75); }
+/* three things to open: each lies above its name */
+.t-small h3 { position: absolute; left: -20px; right: -20px; top: 108px; margin: 0; text-align: center; white-space: nowrap; font: 400 20px/1.1 "IM Fell English", var(--font-story); color: #f0e2c8; text-shadow: 0 1px 3px #000, 0 0 10px rgba(0,0,0,.8); }
+.t-small p { position: absolute; left: -16px; right: -16px; top: 131px; margin: 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: italic 400 15.5px/1.15 "EB Garamond", var(--font-story); color: #cdbda1; text-shadow: 0 1px 3px #000, 0 0 10px rgba(0,0,0,.8); }
+.t-small p.hot { color: #ffb071; font-style: normal; font-weight: 500; } .t-small .kbd { height: 19px; min-width: 19px; font-size: 11px; padding: 0 4px; font-family: var(--font-ui); vertical-align: 2px; }
+.t-small:hover h3 { color: #ffcf9a; } .t-small:hover .kbd { color: #ffcf9a; border-color: #ffcf9a; }
+.t-lit { position: absolute; left: -14px; top: -28px; width: 168px; height: 168px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,196,120,.20), transparent); opacity: 0; transition: opacity .2s; pointer-events: none; } .t-small:hover .t-lit { opacity: 1; }
+.t-lights { position: absolute; left: 25px; top: 11px; width: 90px; height: 90px; pointer-events: none; }
 
-/* the chest and its tag */
-.t-tag { position: absolute; left: 208px; top: 6px; width: 152px; text-shadow: 0 1px 4px #000, 0 0 12px rgba(0,0,0,.7); color: #eadcc2; font-family: "EB Garamond", var(--font-story); }
-.t-tag h3 { font-size: 21px; line-height: 1.1; color: #f3e6cc; white-space: nowrap; } .t-tag p { margin: 3px 0 0; font-size: 15.5px; line-height: 1.18; color: #cdbda1; } .t-tag .hot { color: #ffb071; font-weight: 500; }
-.t-flame { position: absolute; width: 420px; height: 420px; margin: -210px 0 0 -210px; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(255,190,104,.36), rgba(255,150,64,.13) 42%, transparent); animation: flame 6s ease-in-out infinite; }
-@keyframes flame { 0%, 100% { opacity: .84; } 17% { opacity: 1; } 34% { opacity: .78; } 52% { opacity: .96; } 71% { opacity: .82; } 86% { opacity: .98; } }
+/* the camp in ink: every place, and the way there */
+.t-ways { display: flex; align-items: center; justify-content: center; }
+.t-way { display: flex; flex-direction: column; align-items: center; height: 172px; padding: 10px 0 0; border: 0; background: none; color: #2c1c10; cursor: pointer; font-family: "EB Garamond", var(--font-story); }
+.t-way img { display: block; opacity: .84; transition: opacity .2s, transform .2s var(--ease); pointer-events: none; }
+.t-way b { margin-top: 5px; font: 400 21px/1.1 "IM Fell English", var(--font-story); white-space: nowrap; } .t-way i { font-size: 15.5px; line-height: 1.15; color: rgba(44,28,16,.74); white-space: nowrap; }
+.t-way .kbd { height: 19px; min-width: 19px; font-size: 11px; padding: 0 4px; font-family: var(--font-ui); vertical-align: 2px; }
+.t-way:hover img, .t-way:focus-visible img, .t-way.on img { opacity: 1; transform: translateY(-2px); } .t-way:hover b, .t-way:focus-visible b, .t-way.on b { color: #7c2812; } .t-way:focus-visible { outline: none; } .t-way.on i { visibility: hidden; }
+
+/* small flames: table.js lets them burn, a few times a second */
+.t-flame { position: absolute; width: 420px; height: 420px; margin: -210px 0 0 -210px; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(255,190,104,.36), rgba(255,150,64,.13) 42%, transparent); opacity: .9; }
+.t-halo { width: 380px; height: 380px; margin: -190px 0 0 -190px; background: radial-gradient(closest-side, rgba(255,186,104,.26), rgba(255,150,64,.10) 45%, transparent); }
+.t-wick { width: 260px; height: 260px; margin: -130px 0 0 -130px; background: radial-gradient(ellipse 9px 6.5px at 52% 50%, #fffdf0 0, #fff0c0 42%, rgba(255,196,96,.85) 70%, transparent), radial-gradient(circle 26px at 51% 50%, rgba(255,214,140,.75), rgba(255,170,80,.26) 48%, transparent), radial-gradient(closest-side, rgba(255,170,84,.24), rgba(255,150,64,.08) 50%, transparent); }
 
 /* Hoederer, across the table */
 .t-man { position: absolute; left: -46px; top: -34px; width: 420px; height: 654px; overflow: visible; }
@@ -98,14 +94,14 @@ body.on-table .hotkeys { position: absolute; left: 0; right: 0; bottom: 0; text-
 .t-man .speech.quiet { color: #c0b19a; } .t-man .speech.quiet::before { display: none; }
 
 /* the notes and reports */
-.t-note { z-index: 4; } .t-note .t-in { padding: 22px 30px; } .t-note h3 { font-size: 25px; } .t-note .t-row { margin-top: 10px; } .t-note .t-line { font-size: 16.5px; }
-.t-report .t-in { padding: 40px 48px 32px 52px; display: flex; flex-direction: column; } .t-report .t-h { font-size: 40px; }
+.t-note { z-index: 4; background: url("../img/table/w_table_night.webp") -744px -614px / 1800px 1000px; box-shadow: 0 8px 20px rgba(0,0,0,.55); } .t-note .t-in { padding: 22px 30px; } .t-note h3 { font-size: 25px; } .t-note .t-row { margin-top: 10px; } .t-note .t-line { font-size: 16.5px; }
+.t-report .t-in { padding: 34px 40px 30px 44px; display: flex; flex-direction: column; } .t-report .t-h { font-size: 40px; }
 .t-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 26px; margin: 16px 0 10px; }
 .t-grid .metric, .sp-figs .metric { padding: 0 0 7px; border: 0; border-bottom: 1px solid rgba(60,38,20,.32); border-radius: 0; background: none; }
 .t-grid .metric .k, .sp-figs .metric .k { font-variant: all-small-caps; text-transform: none; letter-spacing: .06em; font-size: 17px; color: rgba(44,28,16,.72); }
 .t-grid .metric .v, .sp-figs .metric .v { font-family: "IM Fell English", var(--font-story); font-weight: 400; font-size: 34px; line-height: 1.05; margin: 0; color: #7c2812; }
 .t-report .facts { margin: 7px 0 0; font-size: 18.5px; line-height: 1.32; color: #2c1c10; } .t-report .facts b { color: #22150b; }
-.t-report .t-row { margin-top: auto; }
+.t-report .t-row { margin-top: auto; } .t-report .t-row .btn { padding: 9px 11px; gap: 8px; font-size: 15px; letter-spacing: .05em; }
 
 /* the ledgers, brought close */
 .spread { position: relative; width: 1048px; height: 650px; max-width: 98vw; }
@@ -117,11 +113,3 @@ body.on-table .hotkeys { position: absolute; left: 0; right: 0; bottom: 0; text-
 .spread .inkchart { width: 420px; margin-top: 12px; filter: drop-shadow(0 2px 4px rgba(60,38,20,.45)); }
 .spread .spark-caption { margin-top: 8px; color: rgba(44,28,16,.8); font-size: 15px; line-height: 1.35; letter-spacing: 0; } .spread .spark-caption > span { display: block; } .spread .spark-caption .ic-key:first-child { margin-left: 0; }
 .sp-close { position: absolute; right: 58px; top: 56px; border: 0; background: none; color: rgba(44,28,16,.7); cursor: pointer; }
-.reduce .t-flame, .reduce .t-ember { animation: none; }
-
-/* the bowl of black water: Reflection (D98) */
-.t-bowl { border-radius: 50%; } .t-bowl .t-lights { position: absolute; inset: 0; width: 112px; height: 112px; pointer-events: none; }
-.t-lights .f { animation: gutter 5.2s steps(1, end) infinite; } .t-lights .f:nth-of-type(2n) { animation-duration: 7.4s; animation-delay: -2.1s; } @keyframes gutter { 0%, 100% { opacity: 1; } 61% { opacity: .35; } 63% { opacity: 1; } 66% { opacity: .5; } 68% { opacity: 1; } }
-.reduce .t-lights .f, .quick .t-lights .f { animation: none; }
-.t-name { position: absolute; right: 120px; top: 46px; white-space: nowrap; text-align: right; font: 400 20px/1.1 "IM Fell English", var(--font-story); color: #22150b; } .t-name i { display: block; font: italic 400 16px/1.15 "EB Garamond", var(--font-story); color: rgba(44,28,16,.75); }
-.t-name .kbd { height: 19px; min-width: 19px; font-size: 11px; padding: 0 4px; font-family: var(--font-ui); font-style: normal; vertical-align: 2px; }

@@ -1,13 +1,18 @@
-/* The war table (D82): the camp screen, laid out as things lying on a real table instead of boxes on a page.
+/* The war table (D82, D105): the place everything can be done from, seen from above.
  *
- * Every thing is a picture rendered for its place (tools/art/table.py, packed into web/img/table) with live text on
- * top: today's orders on a sheet held down by a dagger, the other deck on a slip, the next episode as a sealed letter,
- * the map under a compass, the ledgers as an open book, a chest from Dagmar's stall and whatever was traded for. The table is
- * 1280 x 620 and never scrolls; stage.js scales it to the window. Pure string builders: app.js owns state and keys.
+ * The table is the one that stands in the hall, photographed in the same workshop as the camp's places (tools/art/camp/
+ * wartable.py -> web/img/table/w_*.webp, js/wartable_art.js): a door laid across two barrels, with today's orders, the
+ * other deck on a slip, the next episode as a letter, the map, three things to open and, along the bottom, the camp in ink:
+ * every place of the ground it stands on, each one a way there. The sketches are drawn by pack.py from the places
+ * themselves, so a new ground needs nothing here. Text is always live.
+ *
+ * Everything was taken by day and by night; one lies over the other and shows as much as the real hour wants. Nothing here
+ * runs by itself except the two small flames, a few times a second (alive()).
+ * 1280 x 620, never scrolls; stage.js scales it to the window. Pure string builders: app.js owns state and keys.
  */
 (function () {
   "use strict";
-  var U = {}; // esc, fmt, mins, btn, kbd, metric, chart: lent by app.js
+  var U = {}; // G, esc, fmt, mins, btn, kbd, metric, chart: lent by app.js
   var URL = (function () { var s = document.currentScript && document.currentScript.src; return s ? s.replace(/js\/table\.js.*$/, "img/table/") : "img/table/"; })();
 
   /** The picture of a thing, placed so that its own corner is at the holder's corner. */
@@ -19,9 +24,22 @@
   function thing(cls, x, y, w, h, inner, attrs) {
     return '<div class="t-thing ' + cls + '" style="left:' + x + "px;top:" + y + "px;width:" + w + "px;height:" + h + 'px"' + (attrs || "") + ">" + inner + "</div>";
   }
-  function prop(name, x, y, s, cls) {
-    return '<div class="t-prop ' + (cls || "") + '" style="left:' + x + "px;top:" + y + "px" + (s ? ";transform:scale(" + s + ")" : "") + '">' + art(name) + "</div>";
+  /** The table itself. base: which picture; bits: what lies on it now. Everything twice, for the day and for the night. */
+  function wood(base, bits) {
+    var A = window.WARTABLE || {};
+    function one(hour) {
+      return [base].concat(bits).map(function (n) { var a = A[n]; return a ? '<img src="' + URL + n + "_" + hour + '.webp" alt="" draggable="false" style="left:' + a[0] + "px;top:" + a[1] + "px;width:" + a[2] + "px;height:" + a[3] + 'px">' : ""; }).join("");
+    }
+    var d = daylight(); // whichever can't be seen isn't there at all
+    return '<div class="t-back">' + (d < .995 ? '<div class="t-hour">' + one("night") + "</div>" : "") + (d > .005 ? '<div class="t-hour t-day" style="opacity:' + d.toFixed(3) + '">' + one("day") + "</div>" : "") + '<span class="t-dark"></span></div>';
   }
+  /** How much of the day is on the table, 0 to 1: the same clock and weather as everywhere (sky.js). */
+  function daylight() {
+    if (!window.Sky || !Sky.light) return 0;
+    var p = (U.G && U.G.camp && U.G.camp.place) || {}, now = new Date(), w = Sky.weather(p.sign || "lantern", now), l = Sky.light(now, w).day * (1 - .35 * w.cover);
+    return l < .02 ? 0 : Math.min(1, l * 1.1);
+  }
+  function flame(x, y, k) { return '<span class="t-flame t-wick" style="left:' + x + "px;top:" + y + 'px"' + (k ? ' data-k="' + k + '"' : "") + "></span>"; }
   function plural(n, one) { return U.fmt(n) + " " + one + (n === 1 ? "" : "s"); }
 
   // ---------- today's orders ----------
@@ -63,21 +81,17 @@
         '<div class="t-row">' + U.btn("Choose a deck", "", "primary", "open-settings") + "</div>";
     }
     var k = st.counts || { new: 0, learning: 0, review: 0 }, total = k.new + k.learning + k.review;
-    var t = st.today || { answered: 0, crates: 0, to_next_crate: 10, goal: 0 }, lim = st.limits || {};
+    var t = st.today || { answered: 0, crates: 0, to_next_crate: 10, goal: 0 };
     var part = t.goal ? (100 * t.answered) / t.goal : t.answered + total ? (100 * t.answered) / (t.answered + total) : 0;
-    var free = lim.new_today == null && lim.review_today == null && lim.new_usual >= 9999 && lim.review_usual >= 9999;
-    var limits = lim.filtered ? "filtered deck" : free ? "no daily limits" : (lim.new_today != null ? "<b>" + U.fmt(lim.new_today) + "</b> new today" : U.fmt(lim.new_usual) + " new a day") + " · " +
-      (lim.review_today != null ? "<b>" + U.fmt(lim.review_today) + "</b> reviews today" : U.fmt(lim.review_usual) + " reviews a day");
     return head("Studies · " + st.deck, "The medic's shelf", total, "cards on the shelf") + tallies(k) + rule([["kept", part]]) +
       '<p class="t-line">Today <b>' + U.fmt(t.answered) + "</b> answered" + (t.crates ? " · " + plural(t.crates, "crate") : "") + (t.completed ? ' · <b class="good">goal reached</b>' : " · next crate in <b>" + t.to_next_crate + "</b>") + "</p>" +
-      '<p class="t-line">' + (t.worked ? '<b class="good">A day\'s work done</b>' : "<b>" + U.fmt(t.minutes || 0) + "</b> of " + (t.needed || 30) + " minutes today") + " · goal: " + (t.goal ? U.fmt(t.goal) + " cards" : "clear the shelf") + "</p>" +
-      '<p class="t-line faint">' + limits + "</p>" +
+      '<p class="t-line">' + (t.worked ? '<b class="good">A day\'s work done</b>' : "<b>" + U.fmt(t.minutes || 0) + "</b> of " + (t.needed || 30) + " minutes") + " · goal: " + (t.goal ? U.fmt(t.goal) + " cards" : "clear the shelf") + "</p>" +
       '<div class="t-row">' + (total ? U.btn(t.answered ? "Back to the books" : "Open the books", "Enter", "primary", "studies-start") : '<span class="t-done">The shelf is clear</span>') + U.btn("Plan today", "P", "ghost", "studies-plan") + "</div>";
   }
 
   // ---------- the other deck, on a slip ----------
   function slip(title, line, action) {
-    return thing("t-slip t-paper", 820, 226, 450, 94, art("slip") + '<div class="t-in"><div><h3>' + U.esc(title) + '</h3><p class="t-line">' + line + "</p></div>" + action + "</div>");
+    return thing("t-slip t-paper", 848, 164, 420, 80, '<div class="t-in"><div><h3>' + U.esc(title) + '</h3><p class="t-line">' + line + "</p></div>" + action + "</div>");
   }
   function other(c, studies) {
     var st = c.studies || {}, k, n;
@@ -99,49 +113,58 @@
   /** story: {state: "due" | "open" | "wait", title, cost, why} or null */
   function letter(story, x, y) {
     if (!story) return "";
-    if (story.state === "due") {
-      return thing("t-letter due t-paper", x, y, 250, 186, art("letter_open") + '<div class="t-in"><div class="t-eye">Your episode</div><h3>' + U.esc(story.title) + "</h3>" + U.btn("Read on", "J", "primary", "story-now") + "</div>");
-    }
+    if (story.state === "due") return thing("t-letter due t-paper", x, y, 202, 140, '<div class="t-in"><div class="t-eye">Your episode</div><h3>' + U.esc(story.title) + "</h3>" + U.btn("Read on", "J", "primary", "story-now") + "</div>");
     var open = story.state === "open";
-    return thing("t-letter" + (open ? " open" : ""), x, y, 250, 186, art("letter") + (open ? '<span class="t-ember"></span>' : "") +
-      '<div class="t-cap">' + (open ? "<b>" + U.esc(story.title || "A new episode") + "</b>Break the seal for " + story.cost + " " + U.kbd("J") : U.esc(story.why)) + "</div>",
+    return thing("t-letter" + (open ? " open" : ""), x, y, 202, 140, '<div class="t-cap">' + (open ? "<b>" + U.esc(story.title || "A new episode") + "</b>Break the seal for " + story.cost + " " + U.kbd("J") : U.esc(story.why)) + "</div>",
       open ? ' data-action="episode-open" role="button" title="Open the next episode"' : "");
   }
-
   function mapScrap() {
-    var sketch = '<img class="t-mini" alt="" draggable="false" src="' + URL.replace("img/table/", "img/map/") + 'mini.webp">';
-    return thing("t-map", 1068, 16, 205, 186, art("map") + sketch + '<div class="t-cap">The map ' + U.kbd("M") + "</div>" + prop("compass", 104, 104, 0, "t-compass"), ' data-action="map-open" role="button" title="The campaign map"');
+    return thing("t-map", 1066, 8, 202, 140, '<div class="t-cap">The map ' + U.kbd("M") + "</div>", ' data-action="map-open" role="button" title="The campaign map"');
   }
 
-  // ---------- the ledgers: an open book ----------
-  function bars(days) { // the last fourteen days, as quick pen strokes
-    var last = (days || []).slice(-14), top = Math.max.apply(null, [1].concat(last.map(function (d) { return d.answers; }))), out = "";
-    last.forEach(function (d, i) {
-      var h = d.answers ? Math.max(3, (38 * d.answers) / top) : 0, x = 5 + i * 12.6;
-      out += h ? '<path class="' + (d.ago === 0 ? "now" : "") + '" d="M' + x.toFixed(1) + " 42 v-" + h.toFixed(1) + '"/>' : '<path class="none" d="M' + (x - 2).toFixed(1) + ' 41 h4"/>';
-    });
-    return '<svg class="t-bars" viewBox="0 0 176 46" aria-hidden="true">' + out + '<path class="base" d="M0 43.2 q90 -1.4 176 .2"/></svg>';
+  // ---------- three things to open ----------
+  function small(cls, x, name, key, line, hot, action, title, on) {
+    return thing("t-small " + cls, x - 70, 250, 140, 152, '<span class="t-lit"></span>' + (on || "") + "<h3>" + name + " " + U.kbd(key) + "</h3><p" + (hot ? ' class="hot"' : "") + ">" + line + "</p>", ' data-action="' + action + '" role="button" title="' + title + '"');
   }
+  function shelfThings(c) {
+    var g = figures((c.history || {}).kanji || {}), t = g.t.answers || 0, h = c.history || {}, t2 = ((h.studies || {}).today || {}).answers || 0, st = (h.kanji || {}).streak || 0;
+    var out = small("t-book ledger", 918, "The ledgers", "L", t + t2 ? U.fmt(t + t2) + " answered today" : st > 1 ? "day " + st + " in a row" : "your days, in ink", false, "ledgers", "Open the ledgers");
+    var s = c.stores, ch = c.chest || {};
+    if (s) {
+      var left = s.goods.filter(function (q) { return !q.sold; }), low = left.filter(function (q) { return q.price < q.full && q.afford; })[0], back = !!s.road.news, read = !back && ch.unread;
+      out += small("t-chest", 1058, "The stall", "C", back ? "The pair is back" : read ? plural(ch.unread, "new page") : low ? U.esc(low.name.toLowerCase()) + ", " + low.price : s.road.out ? "the pair is out" : plural(left.length, "thing") + " to trade", back || !!read, "stores", "See what Dagmar has");
+    }
+    if (c.mind && c.mind.met) out += small("t-bowl", 1198, "Reflection", "R", U.fmt(c.mind.lit) + " of " + U.fmt(c.mind.met) + " lit", false, "mind", "Look into the water: every word you know, as a light", lights(c.mind));
+    return out;
+  }
+  /** In the black water, as many lights as of the player's words are burning. */
+  function lights(m) {
+    var N = 40, on = m.lit ? Math.max(1, Math.round((N * m.lit) / m.met)) : 0, dots = "", i;
+    for (i = 0; i < N; i++) {
+      var k = (i * 23) % N, r = 5.1 * Math.sqrt(k + 0.8), a = k * 2.39996 + 0.5, x = (45 + r * Math.cos(a)).toFixed(1), y = (45 + r * Math.sin(a) * 0.98).toFixed(1); // the ones that burn lie scattered
+      dots += i < on ? '<g class="on"><circle cx="' + x + '" cy="' + y + '" r="3.8" fill="url(#t-lamp)"/><circle cx="' + x + '" cy="' + y + '" r="' + (.8 + (i % 3) * 0.2) + '" fill="#ffe0ad"/></g>' : '<circle cx="' + x + '" cy="' + y + '" r=".6" fill="#2b3a44"/>';
+    }
+    return '<svg class="t-lights" viewBox="0 0 90 90" aria-hidden="true"><defs><radialGradient id="t-lamp"><stop offset="0" stop-color="#ffb45e" stop-opacity=".6"/><stop offset="1" stop-color="#ff9a40" stop-opacity="0"/></radialGradient></defs>' + dots + "</svg>";
+  }
+
+  // ---------- the camp, in ink: every place, and the way there ----------
+  function ways(places) {
+    if (!places || !places.length) return thing("t-ways t-paper", 484, 424, 784, 188, '<p class="t-line faint">Nobody has drawn this camp yet.</p>');
+    var n = places.length, w = Math.min(238, Math.floor(748 / n)), p = Math.min(184, w - 14), h = Math.round(p * 236 / 420);
+    return thing("t-ways t-paper", 484, 424, 784, 188, places.map(function (q, i) {
+      return '<button class="t-way" data-action="camp-to" data-place="' + U.esc(q.key) + '" style="width:' + w + 'px" title="Go there"><img src="' + q.sketch + '" alt="" draggable="false" style="width:' + p + "px;height:" + h + 'px"><b>' + U.esc(q.name) + (i < 7 ? " " + U.kbd(String(i + 3)) : "") + (q.next ? " " + U.kbd("Space") : "") + "</b>" + (q.there ? "<i>" + U.esc(q.there) + "</i>" : "") + "</button>";
+    }).join(""));
+  }
+
+  // ---------- the ledgers ----------
   function figures(st) {
     var t = st.today || {}, tested = (t.answers || 0) - (t.intro || 0); // a word met for the first time is neither held nor lost
     return { t: t, w: st.week || {}, tested: tested, held: tested && t.lost != null ? Math.round((100 * (tested - t.lost)) / tested) + "%" : "—" };
-  }
-  function bookPage(title, st, what) {
-    if (!st) return '<h3>' + title + '</h3><p class="t-line faint">Nothing here yet.</p>';
-    var g = figures(st);
-    return "<h3>" + title + '</h3><div class="t-figs"><div class="metric"><div class="v">' + U.fmt(g.t.answers || 0) + '</div><div class="k">today</div></div><div class="metric"><div class="v">' + g.held +
-      '</div><div class="k">held</div></div><div class="metric"><div class="v">' + st.streak + '</div><div class="k">day' + (st.streak === 1 ? "" : "s") + "</div></div></div>" + bars(st.series) +
-      '<p class="t-line faint">' + "This week " + U.fmt(g.w.answers || 0) + " " + what + "<br>" + U.mins((g.w.minutes || 0) * 60000) + "</p>";
   }
   function pages(c) {
     var h = c.history || {}, shelf = (c.studies || {}).deck || (h.studies && h.studies.total);
     var K = ["The ledger", h.kanji, "words", c.deck, "icK"], S = shelf ? ["The casebook", h.studies, "cards", (c.studies || {}).deck, "icS"] : null;
     return [K, S];
-  }
-  function book(c) {
-    var p = pages(c);
-    return thing("t-book ledger", 812, 320, 468, 292, art("book") + '<div class="t-page l">' + bookPage(p[0][0], p[0][1], p[0][2]) + '</div><div class="t-page r">' +
-      (p[1] ? bookPage(p[1][0], p[1][1], p[1][2]) : "") + '<div class="t-open">Open ' + U.kbd("L") + "</div></div>", ' data-action="ledgers" role="button" title="Open the ledgers"');
   }
   /** The book, brought close: both ledgers in full, side by side. */
   function spread(c, wax) {
@@ -160,62 +183,44 @@
     return '<section class="spread">' + art("spread") + '<div class="sp-page l">' + side(p[0]) + '</div><div class="sp-page r">' + side(p[1]) + '</div><button class="sp-close" data-action="close-overlay" title="Close (Esc)">' + U.kbd("Esc") + "</button></section>";
   }
 
-  // ---------- the chest: Dagmar's stall, and what came from it ----------
-  function chest(c, kit) {
-    var s = c.stores, ch = c.chest || {};
-    if (!s) return prop("candle", 424, 496) + prop("coins", 560, 528) + '<span class="t-flame" style="left:494px;top:566px"></span>';
-    var left = s.goods.filter(function (g) { return !g.sold; }), low = left.filter(function (g) { return g.price < g.full; })[0];
-    var news = s.road.news ? '<b class="hot">The pair is back</b>' : ch.unread ? '<b class="hot">' + plural(ch.unread, "new page") + " to read</b>" :
-      low && low.afford ? "Marked down today:<br><b>" + U.esc(low.name.toLowerCase()) + "</b>, " + low.price : plural(left.length, "thing") + " on the stall" + (s.road.out ? "<br>the pair is out" : "");
-    var out = thing("t-chest", 436, 470, 366, 140, prop("chest", 0, 0) + '<div class="t-tag"><h3>Dagmar\'s stall</h3><p>' + news + " " + U.kbd("C") + "</p></div>", ' data-action="stores" role="button" title="See what Dagmar has"');
-    if (kit.kettle) out += prop("kettle", 334, 452, 0.52);
-    // the light by the page: a candle, until there is a lamp
-    out += prop(kit.lamp ? "lamp" : "candle", kit.lamp ? 350 : 346, kit.lamp ? 492 : 486, kit.lamp ? 0.92 : 0) + '<span class="t-flame" style="left:' + (kit.lamp ? 420 : 416) + "px;top:" + (kit.lamp ? 556 : 556) + 'px"></span>';
-    [["bell", 632, 544, 0.62], ["glass", 676, 536, 0.6], ["wax", 730, 558, 0.55]].forEach(function (p) { if (kit[p[0]]) out += prop(p[0], p[1], p[2], p[3]); });
-    if (kit.herbs) out += prop("herbs", 336, -16, 0.74, "t-herbs");
-    return out;
-  }
-
-  // ---------- the bowl: Reflection (D98) ----------
-  /** Black water in a bowl, with as many of its lights burning as of the player's words. */
-  function bowl(c) {
-    var m = c.mind; if (!m || !m.met) return "";
-    var N = 52, on = m.lit ? Math.max(1, Math.round((N * m.lit) / m.met)) : 0, dots = "", i;
-    for (i = 0; i < N; i++) {
-      var k = (i * 23) % N, r = 5.6 * Math.sqrt(k + 0.8), a = k * 2.39996 + 0.5, x = (56 + r * Math.cos(a)).toFixed(1), y = (56 + r * Math.sin(a) * 0.98).toFixed(1); // the ones that burn lie scattered
-      dots += i < on ? '<g class="on' + (i % 7 === 3 ? " f" : "") + '"><circle cx="' + x + '" cy="' + y + '" r="4.6" fill="url(#t-lamp)"/><circle cx="' + x + '" cy="' + y + '" r="' + (1 + (i % 3) * 0.22) + '" fill="#ffe0ad"/></g>' : '<circle cx="' + x + '" cy="' + y + '" r=".8" fill="#2b3a44"/>';
-    }
-    return thing("t-bowl", 692, 285, 112, 112, art("bowl") + '<svg class="t-lights" viewBox="0 0 112 112" aria-hidden="true"><defs><radialGradient id="t-lamp"><stop offset="0" stop-color="#ffb45e" stop-opacity=".6"/><stop offset="1" stop-color="#ff9a40" stop-opacity="0"/></radialGradient></defs>' + dots + "</svg>" +
-      '<div class="t-name">Reflection ' + U.kbd("R") + "<i>" + U.fmt(m.lit) + " of " + U.fmt(m.met) + " lit</i></div>", ' data-action="mind" role="button" title="Look into the water: every word you know, as a light"');
-  }
-
   // ---------- Hoederer, across the table ----------
   function man(portrait, speech) {
     return '<section class="commander t-man">' + portrait + speech + "</section>";
   }
-  function back(extra) {
-    return '<div class="t-back">' + art("table", "t-wood") + '<span class="t-dark"></span></div>' + prop("quill", 1296, 210) + (extra || "") ;
-  }
   function note(n) { // before v0.14 a held key could grade card after card: asked about once, never acted on alone
     if (!n) return "";
     var one = n === 1;
-    return thing("t-note t-paper", 812, 24, 460, 190, art("note") + '<div class="t-in"><h3>' + U.fmt(n) + " card" + (one ? "" : "s") + ' to look at</h3><p class="t-line">Holding Space or Enter used to grade cards you never read. That\'s fixed, but ' + (one ? "this one was" : "these were") +
+    return thing("t-note t-paper", 812, 24, 460, 190, '<div class="t-in"><h3>' + U.fmt(n) + " card" + (one ? "" : "s") + ' to look at</h3><p class="t-line">Holding Space or Enter used to grade cards you never read. That\'s fixed, but ' + (one ? "this one was" : "these were") +
       ' marked Good within half a second of appearing. You may want to see ' + (one ? "it" : "them") + ' again.</p><div class="t-row">' + U.btn("Show in Anki", "", "", "hasty-show") + U.btn("Leave them", "", "ghost", "hasty-leave") + "</div></div>");
   }
 
-  /** The camp. o: {camp, kit, studies (is the shelf in front?), portrait, speech, story} */
+  /** The table. o: {camp, studies (is the shelf in front?), portrait, speech, story, places: [{key, name, there, sketch, next: is it where Space goes?}]} */
   function camp(o) {
-    var c = o.camp;
-    return '<div class="table">' + back(prop("coins", 1300, 60)) + man(o.portrait, o.speech) +
-      thing("t-order t-paper" + (o.studies ? " medic" : ""), 370, 20, 430, 446, art("sheet") + '<div class="t-in">' + (o.studies ? books(c) : c.phase === "siege" ? siege(c) : watch(c)) + "</div>") +
-      letter(o.story, 812, 14) + (o.story ? mapScrap() : "") + other(c, o.studies) + book(c) + chest(c, o.kit) + bowl(c) + note(c.hasty) + "</div>";
+    var c = o.camp, st = o.story, bits = ["w_book"].concat(c.stores ? ["w_purse"] : [], c.mind && c.mind.met ? ["w_water"] : [], st ? [st.state === "due" ? "w_open" : "w_letter", "w_map"] : []);
+    return '<div class="table">' + wood("w_table", bits) + flame(825, 257) + '<span class="t-flame t-halo" style="left:424px;top:548px"></span>' + man(o.portrait, o.speech) +
+      thing("t-order t-paper" + (o.studies ? " medic" : ""), 384, 8, 408, 400, '<div class="t-in">' + (o.studies ? books(c) : c.phase === "siege" ? siege(c) : watch(c)) + "</div>") +
+      letter(st, 848, 8) + (st ? mapScrap() : "") + other(c, o.studies) + shelfThings(c) + ways(o.places) + note(c.hasty) + "</div>";
   }
-  /** The end of a session, on the same table. o: {kit, portrait, speech, story, eyebrow, title, grid, facts, row} */
+  /** The end of a session, on the same table. o: {portrait, speech, story, eyebrow, title, grid, facts, row} */
   function report(o) {
-    return '<div class="table">' + back() + man(o.portrait, o.speech) +
-      thing("t-report t-paper debrief-stats", 366, 40, 660, 490, art("report") + '<div class="t-in"><div class="t-eye">' + U.esc(o.eyebrow) + '</div><h2 class="t-h">' + U.esc(o.title) + '</h2><div class="t-grid">' + o.grid + "</div>" + o.facts + '<div class="t-row">' + o.row + "</div></div>") +
-      letter(o.story, 1020, 40) + (o.kit.lamp ? prop("lamp", 1080, 350) + '<span class="t-flame" style="left:1155px;top:420px"></span>' : prop("candle", 1080, 350) + '<span class="t-flame" style="left:1150px;top:420px"></span>') + prop("coins", 1046, 512) + "</div>";
+    var st = o.story;
+    return '<div class="table">' + wood("w_report", st ? [st.state === "due" ? "wr_open" : "wr_letter"] : []) + flame(1124, 267) + '<span class="t-flame t-halo" style="left:424px;top:548px"></span>' + man(o.portrait, o.speech) +
+      thing("t-report t-paper debrief-stats", 384, 14, 652, 484, '<div class="t-in"><div class="t-eye">' + U.esc(o.eyebrow) + '</div><h2 class="t-h">' + U.esc(o.title) + '</h2><div class="t-grid">' + o.grid + "</div>" + o.facts + '<div class="t-row">' + o.row + "</div></div>") +
+      letter(st, 1058, 14) + "</div>";
   }
 
-  window.Table = { use: function (u) { U = u; }, camp: camp, report: report, spread: spread, art: art };
+  // ---------- the flames ----------
+  var clock = 0, beat = 0;
+  /** Once a picture with a flame is up: it burns, eight times a second, for as long as somebody could see it. */
+  function alive() {
+    if (clock || !document.querySelector(".t-flame")) return;
+    clock = setInterval(function () {
+      var f = document.querySelectorAll(".t-flame"), b = document.body.classList; if (!f.length) { clearInterval(clock); clock = 0; return; }
+      if (document.hidden || !document.hasFocus() || b.contains("reduce")) return; beat++;
+      for (var i = 0; i < f.length; i++) { var t = beat * .125 + i * 7.3, v = .86 + .07 * Math.sin(t * 2.1) * Math.sin(t * .73 + 1) + .05 * Math.sin(t * 5.7 + i) - (Math.sin(t * .31 + i * 2) > .985 ? .22 : 0); f[i].style.opacity = (v * (f[i].dataset.k || 1)).toFixed(2); }
+      if (beat % 480 === 0) { var d = document.querySelector(".t-day"); if (d) d.style.opacity = daylight().toFixed(3); } // the day goes on while one sits there
+    }, 125);
+  }
+
+  window.Table = { use: function (u) { U = u; }, camp: camp, report: report, spread: spread, art: art, alive: alive, daylight: daylight };
 })();

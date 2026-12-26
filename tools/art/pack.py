@@ -80,9 +80,6 @@ if sys.argv[1] == "--map":
         pack(path, name, (-290, -100, 1580, 850) if whole else box_of(src, name), out, fade=3.0)
         if whole or name.startswith("token"):
             del where[name]
-    # the scrap on the war table: only the country round Vell Toll, where everybody starts
-    k = Image.open(os.path.join(src, "day.png")).width / 1580
-    Image.open(os.path.join(src, "day.png")).convert("RGB").crop([round(v * k) for v in (92 + 290, 396 + 100, 380 + 290, 596 + 100)]).resize((420, 292), Image.LANCZOS).save(os.path.join(out, "mini.webp"), "WEBP", quality=84, method=6)
     write_js("map_art.js", "MAP_ART", "map", ", in map units")
 elif sys.argv[1] == "--stall":
     src, out = sys.argv[2], os.path.join(ROOT, "addon", "web", "img", "stall")
