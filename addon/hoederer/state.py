@@ -33,7 +33,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "autoplay_word_audio": True,
     "autoplay_sentence_audio": False,
     "sfx_volume": 0.5,
-    "ambience": True,  # the camp around you; distant battle (Siege, watch) or a fire (medic's shelf) under the cards
+    "ambience": True,  # the camp around you; empty halls (Siege, watch) or a fire (medic's shelf) under the cards
     "amb_volume": 0.35,  # how loud that is, apart from the game's own sounds (sfx_volume)
     "quick_mode": False,
     "reduce_motion": False,
@@ -88,6 +88,7 @@ DEFAULT_STATE: dict[str, Any] = {
     "phase": "unset",  # unset -> siege -> campaign
     "stage": 1,
     "player": {"name": "Luke", "name_jp": "ルーク"},
+    "halls": {"seen": {}},  # what was met behind the cards, and on which day (dread.js)
     "supplies": 0,
     "last_day_played": None,
     "prev_day_played": None,  # the play day before last_day_played (for clarity)
@@ -932,6 +933,14 @@ class GameState:
         self.data["player"]["name_jp"] = name_jp
         self.save()
         return dict(self.data["player"])
+
+    def halls_seen(self, what: str, today: int) -> None:
+        if not (0 < len(what) <= 16 and what.isalpha()):
+            raise ValueError("Unknown name.")
+        seen = self.data["halls"]["seen"]
+        if what in seen or len(seen) < 40:
+            seen[what] = int(today)
+            self.save()
 
     def add_alt_reading(self, note_id: int, reading: str) -> None:
         bucket = self.data["alt_readings"].setdefault(str(note_id), [])

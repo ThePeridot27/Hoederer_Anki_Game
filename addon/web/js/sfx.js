@@ -1,18 +1,23 @@
 /* The game's sounds. Most kinds are recorded takes from web/sounds (D70, D71, D83); the recipes below make the rest in
  * code, and stand in for any recording that can't load.
  *
- *   hit, heavy, rally      right answers in the Siege and on the watch: steel, harder steel, every tenth a horn call
- *   miss, fall             a blow taken; a word lost in the Siege
- *   charge, charge_big     a bundle of kanji; the Siege broken
- *   complete               a session done: drums and horns
+ * The Siege and the watch (D108) have one set, all of it made by tools/sounds/make_halls.py: empty halls, not a battle.
+ *   hit, heavy, rally      right answers: a lamp catches (in order, the ten make a tune), a chord every fifth, every tenth
+ *                          the breakers of the whole hall
+ *   miss, fall             a lamp goes; a word lost in the Siege
+ *   guard                  the shield takes a miss: the light falters and holds
+ *   charge, charge_big     a bundle: a door opens on a lit room; the Siege broken
+ *   complete               a session done: out into the open air
+ *   far, deep              now and then, seldom (halls.js)
+ * What answers a card there is held down while the word is spoken (hold, duck): its first third of a second says it all.
  *   heal, heal_strong      right answers on the medic's shelf: one written tune, a note at a time, a chord every fifth
- *   fizzle                 a card missed on the shelf: two low plucked notes
+ *   fizzle, shield         a card missed on the shelf: two low plucked notes; the shield takes it
  *   reveal, book, close    a page turned, the shelf opened, the shelf closed
  *   crate                  a crate of supplies
  *   paper, seal, chest, click   the things on the war table, and the story's choices
  *   stamp, step            the campaign map: a seal pressed, the company walking on through the snow
- * Ambience: "battle" (distant fighting, wind) for the Siege and the watch, "tent" (a fire, wind) for the medic's shelf,
- * "wind" (nothing but wind) for the campaign map.
+ * Ambience: "halls" (the air of the place; halls.js lays more over it) for the Siege and the watch, "tent" (a fire, wind)
+ * for the medic's shelf, "wind" (nothing but wind) for the campaign map.
  * Files in user_files/sounds named <kind>.ogg, <kind>_2.wav ... replace a kind's built-in takes.
  *
  * Nothing here may cut a sound short (D83): the output is kept awake by a noise far below hearing, because an output
@@ -26,21 +31,24 @@
   var ctx = null, volume = 0.5, around = 0.35, ambienceOn = true; // around: the surroundings have a volume of their own
   var bank = {}; // kind -> [AudioBuffer]
   var melody = null; // the medic's shelf: where the tune is
+  var note = -1; // the halls: where theirs is
   var last = {}; // kind -> index played last
   var overrides = {}; // kind -> [url]
   var ready = null;
   var amb = { kind: null, src: null, gain: null };
   var out = null, ambOut = null, ambReady = {}; // the sounds' own bus (limited), the ambience's (ducked under a spoken word)
   var kit = {}; // things in the medic's chest that make a sound: bell, kettle
-  var GAIN = { hit: 0.5, heavy: 0.55, rally: 0.6, miss: 0.5, fall: 0.5, complete: 0.6, reveal: 0.75, click: 0.7, bell: 0.5,
-    charge: 0.45, charge_big: 0.5, heal: 0.62, heal_strong: 0.62, fizzle: 0.62, crate: 0.6, book: 0.7, close: 0.62, paper: 0.75, seal: 0.6, chest: 0.6, stamp: 0.7, step: 0.4,
+  var hold = null, speaking = 0; // the bus of the Siege and the watch, held down while a word is spoken
+  var HALLS = { hit: 1, heavy: 1, rally: 1, miss: 1, fall: 1, guard: 1, charge: 1, charge_big: 1, complete: 1 };
+  var GAIN = { hit: 0.62, heavy: 0.66, rally: 0.8, miss: 0.62, fall: 0.66, guard: 0.62, complete: 0.7, reveal: 0.75, click: 0.7, bell: 0.5,
+    charge: 0.62, charge_big: 0.8, heal: 0.62, heal_strong: 0.62, fizzle: 0.62, crate: 0.6, book: 0.7, close: 0.62, paper: 0.75, seal: 0.6, chest: 0.6, stamp: 0.7, step: 0.4,
     coin: 0.62, satchel: 0.7, shield: 0.55, match: 0.65, snuff: 0.62, boots: 0.7, pour: 0.7 };
   // recorded-only kinds; if their files can't load, the nearest code-made sound plays instead
-  var FALLBACK = { charge: "rally", charge_big: "rally", heal: "bell", heal_strong: "bell", fizzle: "click", crate: "complete",
-    book: "reveal", close: "complete", paper: "reveal", seal: "click", chest: "click", stamp: "click", step: "click",
-    coin: "click", satchel: "click", shield: "hit", match: "click", snuff: "bell", boots: "click", pour: "click" };
+  var FALLBACK = { heavy: "hit", rally: "hit", fall: "miss", guard: "hit", charge: "bell", charge_big: "bell", complete: "bell", heal: "bell", heal_strong: "bell", fizzle: "click", crate: "bell",
+    book: "reveal", close: "bell", paper: "reveal", seal: "click", chest: "click", stamp: "click", step: "click",
+    coin: "click", satchel: "click", shield: "click", match: "click", snuff: "bell", boots: "click", pour: "click" };
   // anything with a melody in it stays in tune; the rest is nudged so no two blows are the same
-  var IN_TUNE = { heal: 1, heal_strong: 1, fizzle: 1, close: 1, crate: 1, complete: 1, rally: 1, bell: 1, coin: 1, match: 1, snuff: 1 };
+  var IN_TUNE = { hit: 1, heavy: 1, guard: 1, charge: 1, charge_big: 1, deep: 1, heal: 1, heal_strong: 1, fizzle: 1, close: 1, crate: 1, complete: 1, rally: 1, bell: 1, coin: 1, match: 1, snuff: 1 };
   // the shelf's tune: ten notes of the scale (0 = low D, 9 = high B), four to a phrase, and the chord on every fifth card
   var TUNE = [[3, 4, 6, 5], [5, 4, 3, 2], [2, 3, 5, 6], [6, 5, 4, 3], [3, 5, 7, 6], [5, 6, 4, 3], [2, 4, 5, 7], [6, 7, 5, 4]];
 
@@ -57,7 +65,7 @@
       var lim = ctx.createDynamicsCompressor();
       lim.threshold.value = -7; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.16;
       out = ctx.createGain(); out.connect(lim); lim.connect(ctx.destination);
-      ambOut = ctx.createGain(); ambOut.connect(ctx.destination);
+      ambOut = ctx.createGain(); ambOut.connect(ctx.destination); hold = ctx.createGain(); hold.connect(out);
       var n = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = n.getChannelData(0), awake = ctx.createBufferSource();
       for (var i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * 4e-5; // about -90 dB: silence to an ear, not to a sound card
       awake.buffer = n; awake.loop = true; awake.connect(ctx.destination); awake.start();
@@ -118,119 +126,17 @@
   }
 
   // ---------- recipes ----------
-  function whoosh(c, out, t) {
-    var up = Math.random() < 0.6, dur = rnd(0.11, 0.2);
-    noise(c, out, t, dur, "bandpass", up ? rnd(500, 800) : rnd(2600, 3600), up ? rnd(2600, 4200) : rnd(600, 900), rnd(0.9, 1.6), rnd(0.35, 0.5), dur * 0.6);
-    return t + dur * 0.85;
+  function hum(c, out, t, dur, from, to, peak) { // mains in a lamp
+    [1, 2, 3, 5].forEach(function (k) { sine(c, out, t, from * k, to * k, dur, peak / (k * 1.3)); });
   }
-  function clash(c, out, t, power) {
-    var base = rnd(430, 820), ratios = [1, 2.76, 5.4, 8.93, 13.34], p = power || 1;
-    ratios.forEach(function (r, i) {
-      var f = base * r * rnd(0.985, 1.015), d = rnd(0.35, 0.9) / (1 + i * 0.6), a = 0.16 * p / (1 + i * 0.5);
-      sine(c, out, t, f, null, d, a);
-      sine(c, out, t, f * rnd(1.003, 1.008), null, d * 0.8, a * 0.5); // a near twin: the ring beats
-    });
-    noise(c, out, t, 0.02, "highpass", 2400, null, 0.7, 0.6 * p, 0.001);
-    noise(c, out, t + 0.004, rnd(0.06, 0.12), "bandpass", rnd(3500, 6000), rnd(2500, 4000), 2.5, 0.22 * p, 0.002);
-  }
-  function flesh(c, out, t, power) {
-    var p = power || 1;
-    sine(c, out, t, rnd(95, 130), rnd(40, 55), rnd(0.12, 0.2), 0.9 * p);
-    noise(c, out, t, rnd(0.04, 0.07), "lowpass", rnd(700, 1100), 300, 0.8, 0.7 * p, 0.001);
-    noise(c, out, t, 0.025, "bandpass", rnd(1000, 1600), null, 1.5, 0.35 * p, 0.001);
-  }
-  function shield(c, out, t, power) {
-    var p = power || 1;
-    noise(c, out, t, rnd(0.12, 0.18), "bandpass", rnd(280, 480), rnd(180, 260), 3.5, 0.9 * p, 0.002);
-    sine(c, out, t, rnd(120, 160), 70, 0.16, 0.6 * p);
-  }
-  function drum(c, out, t, power) {
-    var p = power || 1;
-    sine(c, out, t, rnd(68, 80), rnd(46, 52), rnd(0.35, 0.5), 0.95 * p);
-    noise(c, out, t, 0.09, "lowpass", 600, 200, 0.7, 0.5 * p, 0.001);
-  }
-  function rattle(c, out, t) {
-    var n = 6 + Math.floor(Math.random() * 8);
-    for (var i = 0; i < n; i++) noise(c, out, t + rnd(0, 0.16), 0.012, "bandpass", rnd(4500, 8000), null, 4, rnd(0.08, 0.18), 0.001);
-  }
-  // a short voiced grunt: a buzzy source through three vowel formants, pitch falling
-  function grunt(c, out, t, length, vowel) {
-    var dur = length || rnd(0.18, 0.3);
-    var F = vowel === "oo" ? [rnd(380, 450), rnd(820, 950), rnd(2300, 2500)] : [rnd(620, 760), rnd(1080, 1260), rnd(2400, 2650)];
-    var src = c.createOscillator(), shape = c.createGain(), mix = c.createGain(), lp = c.createBiquadFilter();
-    src.type = "sawtooth";
-    var f0 = rnd(125, 170);
-    src.frequency.setValueAtTime(f0 * 1.12, t);
-    src.frequency.linearRampToValueAtTime(f0, t + 0.04);
-    src.frequency.exponentialRampToValueAtTime(f0 * rnd(0.62, 0.75), t + dur);
-    var jit = c.createOscillator(), jg = c.createGain();
-    jit.frequency.value = rnd(18, 28); jg.gain.value = f0 * 0.03; jit.connect(jg); jg.connect(src.frequency);
-    env(shape, t, 0.018, 1, dur);
-    src.connect(shape);
-    [[F[0], 7, 1], [F[1], 9, 0.55], [F[2], 11, 0.2]].forEach(function (f) {
-      var bp = c.createBiquadFilter(), g = c.createGain();
-      bp.type = "bandpass"; bp.frequency.value = f[0]; bp.Q.value = f[1]; g.gain.value = f[2];
-      shape.connect(bp); bp.connect(g); g.connect(mix);
-    });
-    lp.type = "lowpass"; lp.frequency.value = 3200;
-    mix.gain.value = 0.55;
-    mix.connect(lp); lp.connect(out);
-    noise(c, out, t, dur * 0.9, "bandpass", F[1], F[0], 1.2, 0.08, 0.02); // breath
-    src.start(t); src.stop(t + dur + 0.05); jit.start(t); jit.stop(t + dur + 0.05);
-  }
-  function horn(c, out, t, note, dur, peak) {
-    [1, 1.5].forEach(function (ratio, i) {
-      var o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter(), vib = c.createOscillator(), vg = c.createGain();
-      o.type = "sawtooth"; o.frequency.value = note * ratio;
-      vib.frequency.value = 5.2; vg.gain.value = note * ratio * 0.006; vib.connect(vg); vg.connect(o.frequency);
-      lp.type = "lowpass"; lp.Q.value = 2;
-      lp.frequency.setValueAtTime(300, t); lp.frequency.linearRampToValueAtTime(1300, t + 0.18); lp.frequency.linearRampToValueAtTime(900, t + dur);
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak * (i ? 0.55 : 1), t + 0.09);
-      g.gain.setValueAtTime(peak * (i ? 0.55 : 1), t + dur * 0.7); g.gain.linearRampToValueAtTime(0.0001, t + dur);
-      o.connect(lp); lp.connect(g); g.connect(out);
-      o.start(t); o.stop(t + dur + 0.05); vib.start(t); vib.stop(t + dur + 0.05);
-    });
-  }
-  function cheer(c, out, t, dur, peak) {
-    for (var i = 0; i < 4; i++) {
-      var s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
-      s.buffer = noiseBuffer(c, dur + 0.1);
-      f.type = "bandpass"; f.frequency.value = rnd(450, 1300); f.Q.value = rnd(2, 4);
-      lfo.frequency.value = rnd(4, 9); lg.gain.value = rnd(80, 200); lfo.connect(lg); lg.connect(f.frequency);
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + dur * 0.35); g.gain.linearRampToValueAtTime(0.0001, t + dur);
-      s.connect(f); f.connect(g); g.connect(out);
-      s.start(t); s.stop(t + dur + 0.1); lfo.start(t); lfo.stop(t + dur + 0.1);
-    }
-  }
-
+  var TUNE_HZ = [349.2, 293.7, 392, 349.2, 466.2, 392, 523.3, 466.2, 587.3, 466.2]; // the halls' tune, if its takes can't load
   var RECIPES = {
-    hit: { n: 8, dur: 1.4, wet: 0.16, make: function (c, out) {
-      var t = whoosh(c, out, 0.02), r = Math.random();
-      if (r < 0.5) clash(c, out, t, 1); else if (r < 0.85) flesh(c, out, t, 1); else shield(c, out, t, 1);
+    hit: { n: 10, dur: 1.8, wet: 0.3, make: function (c, out, i) { // a lamp catches
+      noise(c, out, 0.02, 0.012, "bandpass", 1500, null, 4, 0.5, 0.001); noise(c, out, 0.07, 0.01, "bandpass", 2300, null, 4, 0.3, 0.001);
+      hum(c, out, 0.1, 0.4, 100, 100, 0.12); sine(c, out, 0.17, TUNE_HZ[i % 10], null, 1.1, 0.22); sine(c, out, 0.17, TUNE_HZ[i % 10] / 2, null, 1.3, 0.16);
     } },
-    heavy: { n: 5, dur: 1.6, wet: 0.2, make: function (c, out) {
-      var t = whoosh(c, out, 0.02);
-      clash(c, out, t, 1.15); flesh(c, out, t + 0.01, 0.9); drum(c, out, t + 0.02, 0.7);
-    } },
-    rally: { n: 3, dur: 2.2, wet: 0.35, make: function (c, out) {
-      var note = pick([110, 116.5, 98]);
-      drum(c, out, 0.02, 0.8); horn(c, out, 0.08, note, rnd(1.1, 1.4), 0.22); cheer(c, out, 0.25, 1.6, 0.05);
-    } },
-    miss: { n: 8, dur: 1.2, wet: 0.14, make: function (c, out) {
-      var t = 0.02;
-      if (Math.random() < 0.7) { flesh(c, out, t, 1.1); grunt(c, out, t + rnd(0.02, 0.05), null, Math.random() < 0.5 ? "uh" : "oo"); }
-      else { shield(c, out, t, 1.1); grunt(c, out, t + 0.05, rnd(0.14, 0.2), "uh"); }
-      rattle(c, out, t + 0.03);
-    } },
-    fall: { n: 4, dur: 1.8, wet: 0.2, make: function (c, out) {
-      var t = 0.02;
-      flesh(c, out, t, 1.2); grunt(c, out, t + 0.03, rnd(0.35, 0.5), "uh"); rattle(c, out, t + 0.05);
-      var g2 = t + rnd(0.42, 0.55);
-      sine(c, out, g2, 70, 34, 0.32, 1.0); noise(c, out, g2, 0.25, "lowpass", 420, 160, 0.7, 0.8, 0.002); rattle(c, out, g2 + 0.01);
-    } },
-    complete: { n: 2, dur: 3.2, wet: 0.35, make: function (c, out) {
-      [0.02, 0.32, 0.5, 0.8].forEach(function (t, i) { drum(c, out, t, i === 3 ? 1 : 0.75); });
-      horn(c, out, 0.95, 146.83, 1.5, 0.2); cheer(c, out, 1.0, 2.0, 0.04);
+    miss: { n: 4, dur: 0.9, wet: 0.2, make: function (c, out) { // and goes
+      noise(c, out, 0.02, 0.014, "bandpass", rnd(560, 720), null, 3, 0.6, 0.001); hum(c, out, 0.024, 0.26, 100, rnd(50, 60), 0.3); sine(c, out, 0.022, rnd(160, 176), 90, 0.18, 0.25);
     } },
     reveal: { n: 3, dur: 0.8, wet: 0.08, make: function (c, out) { // a page turned
       noise(c, out, 0.03, rnd(0.2, 0.28), "bandpass", rnd(1500, 2100), rnd(2800, 3600), 0.8, 0.16, 0.09);
@@ -248,10 +154,10 @@
     } },
   };
 
-  function render(kind) {
+  function render(kind, i) {
     var r = RECIPES[kind], c = new OfflineAudioContext(2, Math.floor(SR * r.dur), SR);
     var out = bus(c, r.wet);
-    r.make(c, out);
+    r.make(c, out, i || 0);
     return c.startRendering();
   }
 
@@ -262,15 +168,8 @@
     s.buffer = noiseBuffer(c, dur); f.type = "lowpass"; f.frequency.value = kind === "tent" ? 380 : 520; f.Q.value = 0.6;
     lfo.frequency.value = 0.09; lg.gain.value = 0.05; lfo.connect(lg); lg.connect(g.gain); g.gain.value = 0.11;
     s.connect(f); f.connect(g); g.connect(out); s.start(0); lfo.start(0);
-    if (kind === "battle") {
-      // far away: muffled clashes, shouts, a drum now and then
-      var far = c.createBiquadFilter(); far.type = "lowpass"; far.frequency.value = 1100; var fg = c.createGain(); fg.gain.value = 0.22;
-      far.connect(fg); fg.connect(out);
-      for (var t = rnd(0.3, 1.2); t < dur - 1.5; t += rnd(0.5, 1.8)) {
-        var r = Math.random();
-        if (r < 0.55) clash(c, far, t, rnd(0.4, 0.8)); else if (r < 0.8) flesh(c, far, t, 0.5); else cheer(c, far, t, rnd(0.8, 1.4), 0.06);
-      }
-      for (var d = rnd(1, 3); d < dur - 2; d += rnd(4, 7)) drum(c, far, d, 0.5);
+    if (kind === "halls") { // the air of an empty building, and the mains in the walls
+      noise(c, out, 0, dur, "bandpass", 420, 360, 0.5, 0.05, 2); hum(c, out, 0, dur, 58.3, 58.3, 0.02);
     } else if (kind === "wind") {
       // open country: two gusts chasing each other, and a thin whistle over a ridge now and then
       [[700, 0.055, 0.16, 0.5], [1500, 0.035, 0.05, 1.1]].forEach(function (q) {
@@ -320,7 +219,7 @@
       function synth() {
         if (!RECIPES[kind]) return Promise.resolve();
         var made = [];
-        for (var i = 0; i < RECIPES[kind].n; i++) made.push(render(kind).then(function (b) { bank[kind].push(b); }));
+        for (var i = 0; i < RECIPES[kind].n; i++) (function (i) { made.push(render(kind, i).then(function (b) { bank[kind][i] = b; })); })(i);
         return Promise.all(made);
       }
       if (!urls.length) { jobs.push(synth()); return; }
@@ -332,6 +231,9 @@
     ready = Promise.all(jobs);
     return ready;
   }
+
+  /** A recorded take or loop that somebody else plays (halls.js): fetched when it is wanted, and not kept. */
+  function take(name, i) { var u = (overrides[name] || [])[i || 0]; return u ? decodeUrl(u).catch(function () { return null; }) : Promise.resolve(null); }
 
   // made only when first heard: rendering it takes a slow laptop a moment
   function prepareAmbience(k) {
@@ -360,8 +262,10 @@
     src.playbackRate.value = IN_TUNE[kind] ? 1 : rnd(0.95, 1.05);
     g.gain.value = (GAIN[kind] || 0.7) * volume * rnd(0.88, 1.0) * ((opts && opts.gain) || 1);
     src.connect(g);
-    if (pan) { pan.pan.value = IN_TUNE[kind] ? 0 : rnd(-0.22, 0.22); g.connect(pan); pan.connect(out); } else g.connect(out);
+    var to = HALLS[kind] ? hold : out;
+    if (pan) { pan.pan.value = opts && opts.pan != null ? opts.pan : IN_TUNE[kind] ? 0 : rnd(-0.22, 0.22); g.connect(pan); pan.connect(to); } else g.connect(to);
     src.start(c.currentTime + ((opts && opts.delay) || 0));
+    return { stop: function (over) { var t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, over || 0.08); try { src.stop(t + (over || 0.08) * 6); } catch (e) { /* over already */ } } };
   }
 
   function setAmbience(kind) {
@@ -401,6 +305,8 @@
       if (!around && was) setAmbience(null);
     },
     loud: loud,
+    /** The air stops for so long (halls.js). */
+    hushAir: function (sec) { if (!amb.gain || !ctx) return; var t = ctx.currentTime, g = amb.gain.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0.0001, t, 0.03); g.setTargetAtTime(0.75 * loud(around), t + sec, 1.4); },
     setAmbienceOn: function (on) { ambienceOn = !!on; if (!ambienceOn) setAmbience(null); },
     /** What the medic's chest holds. The kettle joins the fire the next time it is heard. */
     setKit: function (owned) {
@@ -417,22 +323,35 @@
       if (!ctx || !ambOut) return;
       var t = ctx.currentTime, g = ambOut.gain;
       g.cancelScheduledValues(t); g.setTargetAtTime(0.35, t, 0.08); g.setTargetAtTime(1, t + (seconds || 2.2), 0.5);
+      // what answered the card has said it by the time the word begins (0.32 s): what still rings steps far back
+      var h = hold.gain; h.cancelScheduledValues(t); h.setValueAtTime(1, t); h.setTargetAtTime(0.12, t + 0.2, 0.035); h.setTargetAtTime(1, t + (seconds || 2.2), 0.4); speaking = t + (seconds || 2.2);
     },
+    /** The word has been spoken: everything may come back. */
+    unduck: function () {
+      if (!ctx || !ambOut || speaking <= ctx.currentTime) return; var t = ctx.currentTime; speaking = t;
+      [[ambOut.gain, 0.5], [hold.gain, 0.3]].forEach(function (q) { q[0].cancelScheduledValues(t); q[0].setTargetAtTime(1, t, q[1]); });
+    },
+    /** Whether a word is being spoken now. */
+    get speaking() { return !!ctx && speaking > ctx.currentTime; },
+    take: take, takes: function (name) { return (overrides[name] || []).length; }, get volume() { return volume; }, get wanted() { return ambienceOn && around > 0; },
     /** The game's own outputs, for sounds made elsewhere (hush.js): out is limited, amb is ducked under a spoken word. */
-    bus: function () { var c = ac(); return c ? { ctx: c, out: out, amb: ambOut } : null; },
+    bus: function () { var c = ac(); return c ? { ctx: c, out: out, amb: ambOut, hold: hold } : null; },
     prepare: prepare,
     play: play,
     ambience: setAmbience,
     // the game's events
     hit: function (level) {
       level = Number(level) || 0;
-      // a plain cut most of the time; a heavier blow every fifth in a row, and the line joins in every tenth
-      if (level > 0 && level % 10 === 0) { play("heavy"); play("rally", { delay: 0.22 }); }
-      else play(level >= 5 && level % 5 === 0 ? "heavy" : "hit", { gain: 1 + Math.min(level, 20) * 0.01 });
+      // the tune goes on where it stopped, also after a miss; a chord every fifth in a row, the whole hall every tenth
+      if (level > 0 && level % 10 === 0) play("rally"); else if (level >= 5 && level % 5 === 0) play("heavy");
+      else { note = (note + 1) % Math.max(1, (bank.hit || []).length || 10); play("hit", { take: note, gain: 1 + Math.min(level, 20) * 0.012 }); }
     },
     miss: function () { play("miss"); },
-    // a bundle of kanji: the cavalry charge, landing on the old bundle sound; the big one when the Siege breaks
-    charge: function (big) { play(big ? "charge_big" : "charge"); play("complete", { delay: big ? 2.6 : 2.0 }); },
+    guard: function () { play("guard"); },
+    /** "I didn't know what it means" is an honest answer: a page, nothing more. */
+    honest: function () { play("click", { gain: 0.6 }); },
+    // a bundle of kanji; the big one when the Siege breaks
+    charge: function (big) { play(big ? "charge_big" : "charge"); },
     // the medic's shelf: a tune, one note to a card. Every fifth in a row closes the phrase with a chord. A miss ends the
     // phrase early; the next card begins the next one, so a bad patch never plays the same opening over and over.
     heal: function (run) {
@@ -474,7 +393,7 @@
     _renderAll: function () {
       var out = {};
       return Promise.all(Object.keys(RECIPES).map(function (k) { return render(k).then(function (b) { out[k] = b; }); }))
-        .then(function () { return Promise.all(["battle", "tent"].map(function (k) { return renderAmbience(k).then(function (b) { out["ambience_" + k] = b; }); })); })
+        .then(function () { return Promise.all(["halls", "tent"].map(function (k) { return renderAmbience(k).then(function (b) { out["ambience_" + k] = b; }); })); })
         .then(function () { return out; });
     },
   };

@@ -10,12 +10,13 @@
  *
  * One layer behind the page, kept for good, used three ways:
  *   open()    the whole window: the water, sinking into a place, walking through it
- *   beside()  behind a card: the word's own door and lamp, while the card stays plain HTML in front
+ *   beside()  behind a card: the word's own door and lamp, while the card stays plain HTML in front. What an answer does
+ *             to the hall is decided in dread.js and shown here (section "what the halls do", D108)
  *   lights()  after a session: the lights that were answered come on, one by one
  * It only shows what hoederer/reflection.py reads from Anki; nothing here can grade, schedule or pay. Without WebGL2, and
  * whenever something fails to load, the game goes on without it.
  *
- * Main parts: words and their light · GL helpers · the water · the places · the camera · beside a card · after a session ·
+ * Main parts: words and their light · GL helpers · the water · the places · the camera · beside a card · what the halls do · after a session ·
  * the panels · the loop.
  */
 (function () {
@@ -54,6 +55,7 @@
   function flicker(w, i, t) {
     if (w.lit != null) { // just answered: a tube that catches
       var a = t - w.lit; if (a > 1.1 || a < 0) w.lit = null;
+      else if (w.soft) return a < .05 ? .10 : a < .13 ? .52 : a < .24 ? .10 : 1 - .9 * Math.exp(-(a - .24) * 8); // beside a card, out of the dark: it comes on without a flash
       else return a < .04 ? .2 : a < .12 ? 1.25 : a < .24 ? .05 : a < .30 ? .8 : a < .42 ? .12 : 1 + .18 * Math.exp(-(a - .42) * 5);
     }
     if (w.st === "c") return .82 + .12 * Math.sin(t * 7.3 + i) + .10 * Math.sin(t * 12.9 + i * 2.3) * Math.sin(t * 3.1);
@@ -157,7 +159,7 @@
     "  float bl = (1. - w) * .010; vec3 r = texture(uRef, q + rip).rgb * .4 + texture(uRef, q + rip + vec2(0., bl)).rgb * .3 + texture(uRef, q + rip - vec2(0., bl)).rgb * .3;\n" +
     "  c = mix(c, c * .34, w) + r * mix(uGloss * (.10 + .75 * fr), .14 + .82 * fr, w); }\n" +
     " c = mix(uFog, c, exp(-max(0., d - 1.) * uThick)); c *= uExp; o = uRefl > .5 ? vec4(c / uExp, 1.) : vec4(finish(c, gl_FragCoord.xy), 1.); }";
-  var pWater, pLight, pGlyph, pFly, pBay, pGlass, pLamp, pHalo, quadVao, glassVao, flyBuf, flyVao, blank, half, aniso;
+  var pWater, pLight, pGlyph, pFly, pBay, pGlass, pLamp, pHalo, pFig, figTex, quadVao, glassVao, flyBuf, flyVao, blank, half, aniso;
   /** The programs and fixed shapes, made once. Throws where WebGL2 isn't what it claims to be. */
   function build() {
     pending = []; async_ = gl.getExtension("KHR_parallel_shader_compile"); aniso = gl.getExtension("EXT_texture_filter_anisotropic"); half = gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float");
@@ -193,19 +195,23 @@
     pBay = program("layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 uv; uniform mat4 uVP; uniform vec4 uBay; out vec2 vUv; out vec3 vP, vN, vW; out float vT;\n" +
     "void main() { vec3 b = p / 4000.; vP = b; vN = n; vUv = uv; vT = b.y / (2. * uBay.z) + .5; vW = vec3(b.x * uBay.x, b.z, -(b.y + uBay.y)); gl_Position = uVP * vec4(vW.x, vW.y * uBay.w, vW.z, 1.); }", BAYFS);
     pGlass = program("layout(location=0) in vec4 a; uniform mat4 uVP; uniform vec4 uG, uBay; uniform vec4 uCell; out vec2 v, vC; out vec3 vW; void main() { v = a.xy; vC = mix(uCell.xy, uCell.zw, vec2(a.x * .5 + .5, .5 - a.y * .5)); vW = vec3(uG.x * uBay.x, uG.y + a.y * uG.w, -(uBay.y - a.x * uG.z * uBay.x)); gl_Position = uVP * vec4(vW.x, vW.y * uBay.w, vW.z, 1.); }",
-    FINISH + "in vec2 v, vC; in vec3 vW; out vec4 o; uniform sampler2D uTex; uniform vec3 uLit, uGlow, uCamP, uFog; uniform float uInk, uExp, uThick, uRefl; float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }\n" +
+    FINISH + "in vec2 v, vC; in vec3 vW; out vec4 o; uniform sampler2D uTex; uniform vec3 uLit, uGlow, uCamP, uFog; uniform float uInk, uExp, uThick, uRefl, uMelt; uniform vec4 uShade, uG, uCell; float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }\n" +
     "void main() { vec2 g = floor((v + 2.) * vec2(46., 70.)); float gr = .92 + .08 * h(g); float e = smoothstep(1., .82, abs(v.x)) * smoothstep(1., .88, abs(v.y)); vec3 c = (uLit * vec3(.72, .78, .75) + uGlow * (.45 + .55 * exp(-dot(v, v) * .9))) * gr * mix(.45, 1., e);\n" +
-    " if (uInk > 0.) { float a = texture(uTex, vC).a; c = mix(c, c * .06, a * uInk); }\n" +
+    " if (uShade.z > 0.) { vec2 q = vec2(v.x * uG.z - uShade.x, vW.y - 1.47) / uShade.y; float k = uShade.w, hd = (length((q - vec2(.012, .125)) / vec2(.088, .118)) - 1.) * .1, nk = max(abs(q.x) - .052, abs(q.y + .02) - .09), sh = (length((q - vec2(0., -.42)) / vec2(.245, .375)) - 1.) * .27, d = -log(exp(-hd * 26.) + exp(-nk * 26.) + exp(-sh * 26.)) / 26.; c *= 1. - .94 * smoothstep(k, -k, d) * uShade.z; } // somebody, in metres\n" +
+    " if (uInk > 0.) { float a = texture(uTex, vC).a; if (uMelt > 0.) { float r = h(vec2(floor((v.x + 1.) * 21.), 3.)), len = uMelt * (.04 + .62 * r * r) * (uCell.y - uCell.w); for (int i = 1; i < 9; i++) { float f = float(i) / 8.; a = max(a, texture(uTex, vec2(vC.x, min(vC.y + len * f, uCell.y))).a * (1. - f * .75)); } a *= 1. - uMelt * .25 * step(.5, h(vec2(floor((v.x + 1.) * 21.), 9.))); } c = mix(c, c * .06, a * uInk); }\n" +
     " float d = length(uCamP - vW); c = mix(uFog, c, exp(-max(0., d - 1.) * uThick)); o = uRefl > .5 ? vec4(c, 1.) : vec4(finish(c * uExp, gl_FragCoord.xy), 1.); }");
     pLamp = program("layout(location=0) in vec4 a; uniform mat4 uVP; uniform vec4 uAt; uniform vec3 uCamP; out float vK; out vec3 vN, vW; void main() { vK = a.w; vW = a.xyz + uAt.xyz; vN = normalize(a.xyz * vec3(1., 1.2, 1.) + vec3(0., 1e-4, 0.)); gl_Position = uVP * vec4(vW.x, vW.y * uAt.w, vW.z, 1.); }",
     FINISH + "in float vK; in vec3 vN, vW; out vec4 o; uniform vec3 uOn, uAmb, uCamP, uFog; uniform float uExp, uThick, uRefl; void main() { vec3 v = normalize(uCamP - vW); float f = abs(dot(v, vN)); vec3 c = vK > .5 ? uOn * mix(vec3(.34, .27, .20), vec3(1.), pow(f, .85)) + uAmb * vec3(.34, .34, .32) * (.25 + .75 * f) : uAmb * .12;\n" +
     " float d = length(uCamP - vW); c = mix(uFog, c, exp(-max(0., d - 1.) * uThick * .8)); o = uRefl > .5 ? vec4(c, 1.) : vec4(finish(c * uExp, gl_FragCoord.xy), 1.); }");
     pHalo = program("layout(location=0) in vec4 a; uniform mat4 uVP; uniform vec4 uAt; uniform vec3 uR, uU; uniform float uSize; out vec2 v; void main() { v = a.xy; vec3 w = uAt.xyz + (uR * a.x + uU * a.y) * uSize; gl_Position = uVP * vec4(w.x, w.y * uAt.w, w.z, 1.); gl_Position.z -= .9 * (gl_Position.w > 1.5 ? 1. : 0.) * .02; }",
     "in vec2 v; out vec4 o; uniform vec3 uOn; void main() { float r = dot(v, v); if (r > 1.) discard; o = vec4(uOn * (exp(-r * 9.) * .55 + pow(1. - sqrt(r), 2.) * .20), 1.); }");
+    pFig = program("layout(location=0) in vec4 a; uniform mat4 uVP; uniform vec4 uAt, uSz; out vec2 v; out vec3 vW; void main() { v = a.xy * .5 + .5; vW = vec3(uAt.x + a.x * uSz.x * uSz.z, v.y * uSz.y, uAt.z + a.x * uSz.x * uSz.w); gl_Position = uVP * vec4(vW.x, vW.y * uAt.w, vW.z, 1.); }",
+    FINISH + "in vec2 v; in vec3 vW; out vec4 o; uniform sampler2D uTex; uniform vec3 uCamP, uFog; uniform float uExp, uThick, uRefl, uA; void main() { float a = texture(uTex, v).a * uA; if (a < .01) discard; vec3 c = mix(uFog, vec3(.0007, .0008, .0010), exp(-max(0., length(uCamP - vW) - 1.) * uThick)); o = vec4(uRefl > .5 ? c : finish(c * uExp, gl_FragCoord.xy), a); }");
     quadVao = vao([[buffer(new Float32Array([-1, -1, 3, -1, -1, 3])), 0, 2, gl.FLOAT, false, 0, 0]]);
     glassVao = vao([[buffer(new Float32Array([-1, -1, 0, 0, 1, -1, 0, 0, 1, 1, 0, 0, -1, -1, 0, 0, 1, 1, 0, 0, -1, 1, 0, 0])), 0, 4, gl.FLOAT, false, 0, 0]]);
     flyBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, flyBuf); gl.bufferData(gl.ARRAY_BUFFER, FLY_MAX * 28, gl.DYNAMIC_DRAW);
     flyVao = vao([[flyBuf, 0, 4, gl.FLOAT, false, 28, 0], [flyBuf, 1, 3, gl.FLOAT, false, 28, 16]]);
+    figTex = null;
     blank = texture(new ImageData(new Uint8ClampedArray([0, 0, 0, 255]), 1, 1), false, false);
   }
   var FLY_MAX = 400;
@@ -321,7 +327,7 @@
     var c = document.createElement("canvas"); c.width = CELL[0]; c.height = CELL[1]; return { tex: t, has: [], c: c, g: c.getContext("2d", { willReadFrequently: true }) };
   }
   function letter(g, w) {
-    var X = CELL[0], Y = CELL[1]; g.clearRect(0, 0, X, Y); g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#000";
+    var X = CELL[0], Y = CELL[1]; g.clearRect(0, 0, X, Y); if (w.many) { scrawl(g, w.w); return; } g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#000";
     var s = Array.from(w.w), z = Math.min(104, (Y - 26) / s.length), y0 = Y / 2 - (s.length - 1) * z / 2; g.font = "600 " + z * .94 + "px " + JP; // written downwards
     s.forEach(function (ch, i) {
       g.save(); g.translate(X / 2, y0 + i * z);
@@ -329,10 +335,15 @@
       g.fillText(ch, 0, z * .03); g.restore();
     });
   }
+  function scrawl(g, word) { // the same word, over and over, by a hand in a hurry
+    var s = Array.from(word), y = 0, n = 0, z; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#000";
+    for (var layer = 0; layer < 2; layer++) for (y = -6; y < CELL[1] + 20; y += z * 1.05) { z = 25 + 15 * rnd(++n) + layer * 12; var x = -10 + 18 * rnd(n + 50); g.globalAlpha = .55 + .45 * rnd(n + 9); while (x < CELL[0] + 12) for (var c = 0; c < s.length; c++) { n++; g.save(); g.translate(x, y + (rnd(n) - .5) * 9); g.rotate((rnd(n + 3) - .5) * .42); g.font = "600 " + z.toFixed(0) + "px " + JP; g.fillText(s[c], 0, 0); g.restore(); x += z * (.82 + .2 * rnd(n + 7)); } if (layer) y += z * 1.6; }
+    g.globalAlpha = 1;
+  }
   function paint(pl, i0, i1) {
-    var k = pl.ink, did = false;
+    var k = pl.ink, did = false, other = X.m && X.m.names;
     for (var i = Math.max(0, i0); i <= Math.min(pl.n - 1, i1); i++) {
-      var c = i % NEAR, id = pl.p.words[i]; if (k.has[c] === id) continue; k.has[c] = id; letter(k.g, W[id]);
+      var c = i % NEAR, id = pl.p.words[i], says = other && other(i); if (k.has[c] === (says || id)) continue; k.has[c] = says || id; letter(k.g, says ? { w: says.replace(/^×/, ""), many: says[0] === "×" } : W[id]);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, k.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texSubImage2D(gl.TEXTURE_2D, 0, (c % COLS) * CELL[0], (ROWS - 1 - Math.floor(c / COLS)) * CELL[1], gl.RGBA, gl.UNSIGNED_BYTE, k.c); did = true;
     }
     if (did) gl.generateMipmap(gl.TEXTURE_2D);
@@ -348,7 +359,7 @@
   }
   function wordAt(pl, i) { return i >= 0 && i < pl.n ? W[pl.p.words[i]] : null; }
   function lampAt(pl, i, t) { // light and colour of lamp i now
-    var w = wordAt(pl, i); if (!w) return [0, 0, 0]; var L = (w.shown != null ? w.shown : w.L) * flicker(w, i, t), c = lampColor(w); return [c[0] * L, c[1] * L, c[2] * L];
+    var w = wordAt(pl, i); if (!w) return [0, 0, 0]; var L = (w.shown != null ? w.shown : w.L) * flicker(w, i, t), c = lampColor(w), o = [c[0] * L, c[1] * L, c[2] * L]; return mode === "beside" ? inHall(i, t, o) : o;
   }
   var LM = [];
   function gather(pl, i0, i1, t, ghost) {
@@ -361,10 +372,10 @@
   }
   var tmpA = new Float32Array(18);
   function drawBays(pl, vp, eye, exp, i0, i1, flip) {
-    var K = pl.k, L = K.m.dim[1], g = K.look.gain, u = pBay.u, dir = 1, i, w, b, dry = flip < 0;
-    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.useProgram(pBay.p); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uCamP, eye); gl.uniform3fv(u.uFog, FOG); gl.uniform1f(u.uExp, exp); gl.uniform1f(u.uThick, K.look.thick); gl.uniform1f(u.uGloss, K.look.gloss); gl.uniform1f(u.uT, now); gl.uniform1f(u.uRefl, dry ? 1 : 0);
+    var K = pl.k, L = K.m.dim[1], g = K.look.gain, u = pBay.u, dir = 1, i, w, b, dry = flip < 0, near_ = mode === "beside", thick = K.look.thick * (near_ ? 1 + .9 * X.d + X.mist : 1), fog = near_ ? air_() : FOG;
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.useProgram(pBay.p); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uCamP, eye); gl.uniform3fv(u.uFog, fog); gl.uniform1f(u.uExp, exp); gl.uniform1f(u.uThick, thick); gl.uniform1f(u.uGloss, K.look.gloss); gl.uniform1f(u.uT, now); gl.uniform1f(u.uRefl, dry ? 1 : 0);
     gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform1i(u.uC, 0); gl.uniform1i(u.uA, 1); gl.uniform1i(u.uB, 2); gl.uniform1i(u.uRef, 3); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, dry ? blank : refl.t);
-    var wetOf = function (j) { var x = wordAt(pl, j); return !x ? .55 : x.st === "l" ? 1 : x.st === "u" ? .5 : x.st === "n" ? .12 : (1 - x.L) * .45; }, last = -1;
+    var rise_ = near_ ? .92 * smooth(.22, .75, X.d) : 0, wetOf = function (j) { var x = wordAt(pl, j); return Math.max(rise_, !x ? .55 : x.st === "l" ? 1 : x.st === "u" ? .5 : x.st === "n" ? .12 : (1 - x.L) * .45); }, last = -1;
     for (i = i0; i <= i1; i++) {
       w = wordAt(pl, i); var st = w ? stage(w) : 0; b = K.v[st];
       if (st !== last) { gl.bindVertexArray(b.vao); [b.c, b.a, b.b].forEach(function (t, k) { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); }); var s = b.m.scale; gl.uniform3fv(u.uS, [s[0] * g, s[1] * g, s[2] * g, s[3] * g, s[4] * g, s[5] * g]); last = st; }
@@ -373,20 +384,22 @@
       gl.drawElements(gl.TRIANGLES, b.m.idx, gl.UNSIGNED_SHORT, 0);
     }
     // the glass
-    gl.useProgram(pGlass.p); u = pGlass.u; gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uCamP, eye); gl.uniform3fv(u.uFog, FOG); gl.uniform1f(u.uExp, exp); gl.uniform1f(u.uThick, K.look.thick); gl.uniform1f(u.uRefl, dry ? 1 : 0); gl.uniform1i(u.uTex, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, pl.ink.tex); gl.bindVertexArray(glassVao);
+    gl.useProgram(pGlass.p); u = pGlass.u; gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uCamP, eye); gl.uniform3fv(u.uFog, fog); gl.uniform1f(u.uExp, exp); gl.uniform1f(u.uThick, thick); gl.uniform1f(u.uRefl, dry ? 1 : 0); gl.uniform1i(u.uTex, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, pl.ink.tex); gl.bindVertexArray(glassVao);
     for (i = i0; i <= i1; i++) {
       w = wordAt(pl, i); if (!w || stage(w) === 0) continue; var c0 = LM[i - LM.i0], cp = LM[i + 1 - LM.i0], cm = LM[i - 1 - LM.i0], fa = LM.far[i - i0], q = [0, 1, 2].map(function (k) { return c0[k] * .30 + (cp[k] + cm[k]) * .045 + fa[k] * .85; });
       gl.uniform3fv(u.uLit, q); gl.uniform4f(u.uBay, i & 1 ? -1 : 1, i * L, L / 2, flip);
-      var warm = w.st === "h" ? .16 * w.L * (.3 + .7 * warmth(w)) : 0; gl.uniform3f(u.uGlow, warm, warm * .66, warm * .32);
+      var bk; var warm = w.st === "h" ? .16 * w.L * (.3 + .7 * warmth(w)) : 0, be = near_ && X.behind && X.behind.i === i ? X.behind : null; if (be) { bk = be.k / clamp(pl.exp, .8, 4); gl.uniform3f(u.uGlow, warm + be.c[0] * bk, warm * .66 + be.c[1] * bk, warm * .32 + be.c[2] * bk); } else gl.uniform3f(u.uGlow, warm, warm * .66, warm * .32);
+      gl.uniform4f(u.uShade, be ? be.x : 0, be ? be.size : 1, be ? be.dark : 0, be ? be.soft : .2); gl.uniform1f(u.uMelt, near_ && i === X.at ? X.melt : 0);
       K.v[stage(w)].m.glass.forEach(function (gl4) {
-        gl.uniform4f(u.uG, gl4[0], gl4[2], gl4[3], gl4[4]); gl.uniform1f(u.uInk, gl4[5] ? (w.st === "l" ? .42 : .93) * (pl.secret ? 0 : 1) : 0); var cx = i % NEAR % COLS, cy = Math.floor(i % NEAR / COLS), rw = ROWS; gl.uniform4f(u.uCell, cx / COLS, 1 - cy / rw, (cx + 1) / COLS, 1 - (cy + 1) / rw); gl.drawArrays(gl.TRIANGLES, 0, 6);
+        gl.uniform4f(u.uG, gl4[0], gl4[2], gl4[3], gl4[4]); gl.uniform1f(u.uInk, gl4[5] ? (near_ && i === X.at && X.m && X.m.names ? .93 : w.st === "l" ? .42 + (near_ && i === X.at ? .5 * X.melt : 0) : .93) * (pl.secret ? 0 : 1) : 0); var cx = i % NEAR % COLS, cy = Math.floor(i % NEAR / COLS), rw = ROWS; gl.uniform4f(u.uCell, cx / COLS, 1 - cy / rw, (cx + 1) / COLS, 1 - (cy + 1) / rw); gl.drawArrays(gl.TRIANGLES, 0, 6);
       });
     }
+    if (near_ && X.fig) figure(pl, vp, eye, exp, thick, fog, flip, dry);
     // the lamps, then their glow
-    var at = K.m.lamp; gl.useProgram(pLamp.p); u = pLamp.u; gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uCamP, eye); gl.uniform3fv(u.uFog, FOG); gl.uniform1f(u.uExp, exp); gl.uniform1f(u.uThick, K.look.thick); gl.uniform1f(u.uRefl, dry ? 1 : 0); gl.bindVertexArray(K.lamp.v);
+    var at = K.m.lamp; gl.useProgram(pLamp.p); u = pLamp.u; gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uCamP, eye); gl.uniform3fv(u.uFog, fog); gl.uniform1f(u.uExp, exp); gl.uniform1f(u.uThick, thick); gl.uniform1f(u.uRefl, dry ? 1 : 0); gl.bindVertexArray(K.lamp.v);
     for (i = i0; i <= i1; i++) { if (!wordAt(pl, i)) continue; var c = LM[i - LM.i0], a = LM.far[i - i0], n1 = LM[i + 1 - LM.i0], n2 = LM[i - 1 - LM.i0]; gl.uniform3f(u.uOn, c[0] * 1.35, c[1] * 1.35, c[2] * 1.35); gl.uniform3f(u.uAmb, a[0] * 1.5 + (n1[0] + n2[0]) * .09, a[1] * 1.5 + (n1[1] + n2[1]) * .09, a[2] * 1.5 + (n1[2] + n2[2]) * .09); gl.uniform4f(u.uAt, at[0], at[2], -(i * L + at[1]), flip); gl.drawArrays(gl.TRIANGLES, 0, K.lamp.n); }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.useProgram(pHalo.p); u = pHalo.u; gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uR, camR); gl.uniform3f(u.uU, camU[0], camU[1] * flip, camU[2]); gl.bindVertexArray(glassVao);
-    for (i = i1; i >= i0; i--) { c = LM[i - LM.i0]; if (c[0] < .01) continue; var z = -(i * L + at[1]), d = Math.hypot(eye[0], eye[1] - at[2], eye[2] - z), h = .30 * Math.min(1.35, Math.sqrt(exp)) * smooth(.4, 2.2, d) * Math.exp(-d * K.look.thick * .7); gl.uniform1f(u.uSize, pl.p.kind === "station" ? 1.5 : 1.05); gl.uniform4f(u.uAt, at[0], at[2], z, flip); gl.uniform3f(u.uOn, c[0] * h, c[1] * h, c[2] * h); gl.drawArrays(gl.TRIANGLES, 0, 6); }
+    for (i = i1; i >= i0; i--) { c = LM[i - LM.i0]; if (c[0] < .01) continue; var z = -(i * L + at[1]), d = Math.hypot(eye[0], eye[1] - at[2], eye[2] - z), h = .30 * Math.min(1.35, Math.sqrt(exp)) * smooth(.4, 2.2, d) * Math.exp(-d * thick * .7); gl.uniform1f(u.uSize, pl.p.kind === "station" ? 1.5 : 1.05); gl.uniform4f(u.uAt, at[0], at[2], z, flip); gl.uniform3f(u.uOn, c[0] * h, c[1] * h, c[2] * h); gl.drawArrays(gl.TRIANGLES, 0, 6); }
     gl.depthMask(true); gl.disable(gl.BLEND);
   }
   var camR = [1, 0, 0], camU = [0, 1, 0];
@@ -396,16 +409,17 @@
     var narrow = asp < 1.1, turn = (i >= 0 ? 1 : 0) * near * near * settle * (view.turn || 0), door = pl.k.v[1].m.glass[0], back = K.back * (view.close || 1);
     var ex = -side * turn * pl.k.m.dim[0] * (view.off || .13) * near, ez = -(s * L - back), dx = door[0] * side - ex, yaw = (Math.atan2(dx, back) * (view.face || .62) - side * (view.lead || 0)) * turn;
     yaw += pl.mx * .16 * (opt.calm ? 0 : 1); var pitch = -.015 + pl.my * .07 * (opt.calm ? 0 : 1) + turn * (.01 + (view.lead ? K.tilt || 0 : 0)), bob = opt.calm ? 0 : Math.sin(now * .8) * .006;
-    var eye = [ex, K.eye + bob, ez], f = K.fov * (narrow ? 1.25 : 1), sh = (view.shift || 0) * (narrow ? 0 : 1);
+    var eye = [ex, K.eye + bob, ez], f = K.fov * (narrow ? 1.25 : 1), sh = (view.shift || 0) * (narrow ? 0 : 1), roll = 0;
+    if (mode === "beside") { yaw *= 1 - .92 * X.away; pitch += X.pitch; roll = X.roll; f = 2 * Math.atan(Math.tan(f / 2) * X.wide); eye[2] -= back * (1 - 1 / X.wide) * .92; }
     camR = [Math.cos(yaw), 0, Math.sin(yaw)]; camU = [-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), Math.cos(yaw) * Math.sin(pitch)];
-    var Pm = persp(f, asp, .06, 120, sh), V = look(eye, yaw, pitch); return { vp: mul(Pm, V), eye: eye };
+    var Pm = persp(f, asp, .06, 120, sh), V = look(eye, yaw, pitch); if (roll) V = mul(new Float32Array([Math.cos(roll), Math.sin(roll), 0, 0, -Math.sin(roll), Math.cos(roll), 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), V); return { vp: mul(Pm, V), eye: eye };
   }
   // what the floor shows is drawn first, at half size, with its own lamps
   function drawPlace(pl, view, dim) {
-    var cam = placeCam(pl, view), i0 = Math.floor(pl.s - .9), i1 = i0 + pl.k.look.far, exp = pl.exp * dim;
+    var cam = placeCam(pl, view), i0 = Math.floor(pl.s - .9), i1 = i0 + pl.k.look.far, exp = pl.exp * dim * (mode === "beside" ? X.exp * (1 - .08 * X.d) : 1), fog = mode === "beside" ? air_() : FOG;
     if (!refl || refl.w !== canvas.width >> 1 || refl.h !== canvas.height >> 1) sizeRefl(); paint(pl, i0, i1);
-    gather(pl, i0, i1, now, ghostLight(pl)); gl.bindFramebuffer(gl.FRAMEBUFFER, refl.f); gl.viewport(0, 0, refl.w, refl.h); gl.clearColor(FOG[0], FOG[1], FOG[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); drawBays(pl, cam.vp, cam.eye, 1, i0, i1, -1);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); var far = FOG.map(function (x) { x *= exp; return Math.pow(clamp(x * (x * 2.51 + .03) / (x * (x * 2.43 + .59) + .14), 0, 1), 1 / 2.2); }); gl.clearColor(far[0], far[1], far[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gather(pl, i0, i1, now, ghostLight(pl)); gl.bindFramebuffer(gl.FRAMEBUFFER, refl.f); gl.viewport(0, 0, refl.w, refl.h); gl.clearColor(fog[0], fog[1], fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); drawBays(pl, cam.vp, cam.eye, 1, i0, i1, -1);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); var far = fog.map(function (x) { x *= exp; return Math.pow(clamp(x * (x * 2.51 + .03) / (x * (x * 2.43 + .59) + .14), 0, 1), 1 / 2.2); }); gl.clearColor(far[0], far[1], far[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gather(pl, i0, i1, now); drawBays(pl, cam.vp, cam.eye, exp, i0, i1, 1); return cam;
   }
   function sizeRefl() {
@@ -426,7 +440,7 @@
   function tier() { return A.clarity ? A.clarity() : 0; }
   function haunt(pl, dt) { // beside a card it waits longer and never comes close
     var i = Math.round(pl.s), dark = 0, card = mode === "beside", stop = card ? 4 : 1; for (var k = -1; k <= 3; k++) { var w = wordAt(pl, i + k); dark += !w || w.L < .2 ? 1 : 0; }
-    pl.idle = Math.abs(pl.v) > .02 || opt.horror !== "full" || dark < (card ? 3 : 4) || (mode !== "place" && !card) ? 0 : pl.idle + dt;
+    pl.idle = Math.abs(pl.v) > .02 || (card && (X.m || X.fig || X.arc)) || opt.horror !== "full" || dark < (card ? 3 : 4) || (mode !== "place" && !card) ? 0 : pl.idle + dt;
     if (!pl.idle) { pl.ghost = null; return; }
     if (!pl.ghost && pl.idle > (card ? 26 : 8 - tier() * 1.5)) { pl.ghost = { far: 9, t: 0, out: 0 }; Hush.lamp(.10); }
     var g = pl.ghost; if (!g) return; g.t += dt;
@@ -479,7 +493,7 @@
   function stepPlace(dt, view) {
     var pl = place, a = pl.ts - pl.s, fast = Math.max(3.4, Math.abs(a) * 1.1), want = clamp(a * 2.6, -fast, fast); pl.v += (want - pl.v) * Math.min(1, dt * 5); pl.s += pl.v * dt; if (Math.abs(a) < .002 && Math.abs(pl.v) < .01) { pl.s = pl.ts; pl.v = 0; }
     pl.mx += ((mode === "place" ? mouse.x : 0) - pl.mx) * Math.min(1, dt * 3); pl.my += ((mode === "place" ? mouse.y : 0) - pl.my) * Math.min(1, dt * 3);
-    pl.exp += (wantExposure(pl, pl.s) - pl.exp) * Math.min(1, dt * .9); haunt(pl, dt); drawPlace(pl, view, veil);
+    var lit = wantExposure(pl, pl.s); pl.exp += (lit - pl.exp) * Math.min(1, dt * (lit < pl.exp && mode === "beside" ? 4.5 : .9)); /* eyes close faster than they open */ haunt(pl, dt); drawPlace(pl, view, veil);
     if (mode === "place") { var c = lampAt(pl, Math.round(pl.s), now), d = lampAt(pl, Math.round(pl.s) + 1, now); Hush.set(c[1] + d[1] * .3, 1); drip(pl, dt); }
   }
   var dripIn = 3; function drip(pl, dt) { dripIn -= dt; if (dripIn > 0) return; var w = wordAt(pl, Math.round(pl.s)); dripIn = 2 + Math.random() * 7; if (!w || w.L < .3) Hush.drop(.5 + Math.random() * .5); }
@@ -488,8 +502,8 @@
   // The card is there at once; the place behind it follows. Nothing here can hold a card up: it only listens.
   function beside(id, o) {
     var w = byId[id]; if (!w || !wake()) return false; o = o || {};
-    if (side && side.id === id) { side.secret = !!o.secret; if (place) place.secret = o.secret ? id : 0; return true; }
-    putBack(); var from = mode; if (mode !== "beside") { mode = "beside"; veil = 0; chrome(); }
+    if (side && side.id === id && !o.again) { side.secret = !!o.secret; if (place) place.secret = o.secret ? id : 0; return true; }
+    putBack(); still(true); var from = mode; if (mode !== "beside") { mode = "beside"; veil = 0; chrome(); }
     side = { id: id, w: w, secret: !!o.secret, wait: from === "beside" && place ? (changed ? .5 : .12) : 0, asked: false, ready: false }; changed = false;
     var near = place && place.pi === w.place && from === "beside" && Math.abs(place.ts - w.at) <= 4;
     if (place && side.secret) place.secret = id; // from this moment: another door may bear the same word, and any of them its first sound
@@ -500,21 +514,101 @@
   function stepBeside(dt) {
     var s = side; if (!s) return;
     if (!s.ready) {
-      s.wait -= dt; if (s.wait > 0) { if (place) stepPlace(dt, VIEWS.beside); return; }
+      s.wait -= dt; stepHall(dt); if (s.wait > 0) { if (place) stepPlace(dt, VIEWS.beside); return; }
       if (!s.asked) { s.asked = true; enter(s.w.place, s.w.at).then(function (p) { if (p && side === s) { p.secret = s.secret ? s.id : 0; s.arrived = true; start(); } }, function (e) { if (A.report) A.report(e); }); }
-      if (s.arrived && (veil <= 0 || !place)) s.ready = true;
+      if (s.arrived && (veil <= 0 || !place)) { s.ready = true; X.wave = null; X.at = s.w.at; }
       veil = Math.max(0, veil - dt * 9); if (place && !s.arrived) stepPlace(dt, VIEWS.beside); else if (!s.ready) { gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
       if (!s.ready) return;
     }
-    veil = Math.min(1, veil + dt * 4.5); stepPlace(dt, VIEWS.beside);
+    veil = Math.min(1, veil + dt * 4.5); stepHall(dt); stepPlace(dt, VIEWS.beside);
   }
-  /** The reading was checked: its lamp catches, or doesn't, before the card is graded. */
-  function show(right, lost) {
-    if (mode !== "beside" || !side) return; var w = side.w; if (place) place.secret = 0; putBack();
-    side.was = [w.st, w.S, w.ago, w.dec]; if (right) { if (w.st !== "h") w.S = Math.max(w.S, 4); w.st = "h"; w.ago = -days; w.lit = now; Hush.lamp(.55); } else { w.st = lost ? "l" : "c"; w.ago = 0; Hush.out(.3); }
+  /** The reading was checked: its lamp catches, or doesn't, before the card is graded. o: what dread.js made of it, if the
+   *  halls are awake: {reach, run} for a right one, {how} for a miss. */
+  function show(right, lost, o) {
+    if (mode !== "beside" || !side) return; var w = side.w; if (place) place.secret = 0; putBack(); o = o || {};
+    side.was = [w.st, w.S, w.ago, w.dec]; if (right) { if (w.st !== "h") w.S = Math.max(w.S, 4); w.st = "h"; w.ago = -days; w.lit = now; w.soft = !!o.reach; if (!o.reach) Hush.lamp(.55); } else { w.st = lost ? "l" : "c"; w.ago = 0; if (!o.how) Hush.out(.3); }
+    X.fail = !right && o.how ? { how: o.how, t: 0 } : null; if (right && o.reach) { X.wave = { t: 0, at: w.at, reach: o.reach, gap: opt.calm ? 0 : o.run ? .065 : .085, k: o.run ? .62 : .26 + .03 * Math.min(8, o.reach), fall: o.run ? .55 : 1.15 }; if (X.m) { if (window.Halls) Halls.quiet(.2); X.m = X.behind = null; } if (X.fig && !X.arc) X.fig.go = 1; }
     relight(w); if (place) place.idle = 0; start();
   }
   function putBack() { if (side && side.was) { var b = side.was; side.was = null; side.w.st = b[0]; side.w.S = b[1]; side.w.ago = b[2]; side.w.dec = b[3]; relight(side.w); } }
+
+  // ---------- what the halls do (D108) ----------
+  // dread.js decides what an answer does to the hall behind its card; here it is seen. Everything is light, fog, camera and
+  // glass behind the card: nothing touches the page, and what hangs on one answer ends the moment the next card is there.
+  // d: the dread as far as it is visible · warm: how well it goes · wave: the light that runs from the answered lamp ·
+  // fail: how this lamp goes out · m: one of the seldom things · fig, behind: who may stand there
+  var X = { d: 0, dTo: 0, warm: 0, warmTo: 0, arc: 0, mist: 0, exp: 1, melt: 0, pitch: 0, roll: 0, wide: 1, away: 0, fig: null, behind: null, m: null, wave: null, fail: null, at: 0, busy: false }; // at: the door the card stands at, as long as this place is the one that is drawn
+  var WARM = [1, .74, .44], COLD = [.86, .97, .90], air = [0, 0, 0];
+  function air_() { var d = X.d, w = X.warm * .8; air[0] = FOG[0] * (1 - .5 * d + .9 * w); air[1] = FOG[1] * (1 - .42 * d + .35 * w); air[2] = FOG[2] * (1 - .62 * d); return air; }
+  /** How it stands: dread and warmth, 0 to 1, and how far off the one who waits is (0: nobody). */
+  function mood(o) { X.dTo = opt.horror === "off" ? 0 : o.dread; X.warmTo = o.warm; X.arc = opt.horror === "full" ? o.arc || 0 : 0; if (o.now) { X.d = X.dTo; X.warm = X.warmTo; X.away = X.pitch = X.roll = X.mist = 0; X.exp = X.wide = 1; } start(); }
+  // the light of a lamp that fails, t seconds after the answer: [how bright, how orange]. None is over sooner than it is seen, none lasts
+  var FAILS = {
+    snap: function (t) { return [t < .05 ? .12 : t < .13 ? .46 : t > .36 && t < .40 ? .10 : 0, 0]; },
+    gutter: function (t) { return [t < 1.25 ? .44 * (1 - t / 1.25) * (.5 + .5 * Math.sin(t * 43) * Math.sin(t * 17 + 1)) : 0, .2]; },
+    brown: function (t) { return [t < 1.8 ? .40 * Math.min(1, t / .07) * Math.exp(-t * 2.1) * (1 - t / 1.8) : 0, Math.min(1, t * 1.1)]; },
+    try: function (t) { return [[[.22, .14], [.55, .24], [1.0, .09]].reduce(function (a, p) { return a + p[1] * Math.exp(-Math.pow((t - p[0]) / .035, 2)); }, 0), .5]; },
+    late: function (t) { return [t < .06 ? .3 : t < .72 ? .50 + .03 * Math.sin(t * 60) : 0, 0]; }
+  };
+  FAILS.pair = FAILS.far = FAILS.snap;
+  function inHall(i, t, c) {
+    if (!t) return c; var k = i - X.at, a = Math.abs(k), d = X.d, r, g, b, f, e, q, n, m = X.m;
+    f = k ? 1 - d * (.12 + .38 * rnd(i + 3)) * (opt.calm ? 1 : .92 + .08 * Math.sin(t * (.4 + rnd(i)) + i * 2.1)) : 1 - .15 * d;
+    r = c[0] * f * (1 - .34 * d); g = c[1] * f * (1 - .05 * d); b = c[2] * f * (1 - .26 * d); // their light turns
+    if (k && X.fail && (q = X.fail.how) !== "snap") { e = X.fail.t; f = q === "pair" && a < 3 ? 1 - smooth(.42 + a * .06, .46 + a * .06, e) * (1 - smooth(6 + a, 9 + a, e)) : q === "far" && k > 2 ? 1 - smooth(0, .06, k - (9.5 - Math.max(0, e - .4) * 4.5)) * (1 - smooth(5 + k * .3, 7 + k * .3, e)) : 1; r *= f; g *= f; b *= f; }
+    if (d > .1) { e = .058 * (d - .1) * (opt.calm ? .8 : .72 + .28 * Math.sin(t * (.9 + 2.3 * rnd(i + 5)) + i * 1.7) * Math.sin(t * .37 + i)) * (rnd(i + 11) > .3 ? 1 : .25); r += e * .74; g += e; b += e * .40; } // something sour glows in the lamps that are off
+    e = X.warm * .10 * Math.exp(-a * .14); // a little of the light stays about, also under lamps that are off
+    if (X.wave) { n = Math.abs(i - X.wave.at); q = X.wave.t - n * X.wave.gap; if (q > 0 && n <= X.wave.reach) e += X.wave.k * (1 - Math.exp(-q * (opt.calm ? 4 : 13))) * Math.exp(-q * X.wave.fall) * (1 - .45 * n / (X.wave.reach + 1)) * (n ? 1 : .35); }
+    r += e * WARM[0]; g += e * WARM[1]; b += e * WARM[2];
+    if (m && m.lamp && m.t > 0) { f = m.lamp(k, m.t, i); r *= f; g *= f; b *= f; }
+    if (X.fig && i === X.fig.i + 1 && X.fig.a) { r = Math.max(r, .24 * X.fig.a); g = Math.max(g, .29 * X.fig.a); b = Math.max(b, .27 * X.fig.a); }
+    if (!k && X.fail && X.fail.t < 2.6) { q = FAILS[X.fail.how](X.fail.t); q[0] *= clamp(1.25 / place.exp, .34, 1); e = smooth(1.5, 2.5, X.fail.t); f = q[1]; /* to eyes used to the dark a little is much */ r = r * e + q[0] * mix(COLD[0], 1, f); g = g * e + q[0] * mix(COLD[1], .42, f); b = b * e + q[0] * mix(COLD[2], .10, f); }
+    return [r, g, b];
+  }
+  // The seldom things. go(to, t, m): called every frame from its beginning on. lamp(k, t): what it leaves of the light, k doors on
+  var MOVES = {
+    doors: { go: function (to, t, m) { X.exp = to.exp = t < .5 ? 1 - .93 * smooth(0, .4, t) : .07 + .93 * smooth(.7, 2, t); if (t > .45 && !m.names) { m.names = function (i) { return i === m.at ? "×" + m.word : null; }; Hush.out(.25); } } },
+    name: { go: function (to, t, m) { X.exp = to.exp = t < .5 ? 1 - .93 * smooth(0, .4, t) : .07 + .93 * smooth(.8, 2.6, t); if (t > .45 && !m.names) { m.names = function (i) { return i === m.at ? m.you : null; }; Hush.out(.25); } } },
+    ink: { go: function (to, t) { X.melt = to.melt = smooth(0, 5.5, t); } },
+    turn: { go: function (to, t) { to.away = smooth(0, 5, t) * (1 - smooth(12, 16, t)); to.pitch = -.03 * to.away; } },
+    gutter: { go: function (to, t, m) { if (!m.said) { m.said = true; Halls_("deep", 3); } }, lamp: function (k, t) { return k < 2 ? 1 : 1 - smooth(0, .05, k - (10 - t / .62)) * (1 - smooth(9 + k * .4, 12 + k * .4, t)); } },
+    pass: { go: function (to, t, m) { if (!m.said) { m.said = true; Halls_("deep", 7); } }, lamp: function (k, t) { return 1 - .94 * Math.exp(-Math.pow((k - (11 - t * 3.6)) / 1.15, 2)); } },
+    silence: { go: function (to, t, m) { if (!m.said) { m.said = true; Halls_("silence", 6); } to.mist = 1.6 * smooth(0, 4, t) * (1 - smooth(9, 14, t)); }, lamp: function (k, t) { return 1 - .5 * smooth(0, 3, t) * (1 - smooth(7, 10, t)); } },
+    shade: { go: function (to, t, m) { var c = smooth(3.4, 6.4, t); X.behind = { i: m.at, c: [.72, .95, .90], k: .42 * smooth(0, 2.6, t), x: mix(.10, .02, c), size: mix(.86, 1.08, c), dark: smooth(.6, 2.2, t), soft: mix(.11, .035, c) }; if (t > 5.4 && !m.said) { m.said = true; Halls_("deep", 5); } } },
+    knock: { go: function (to, t, m) { if (!m.said) { m.said = true; Halls_("deep", 2, function () { m.hit = m.t; }); } if (m.hit == null) return; var q = t - m.hit; X.behind = { i: m.at, c: [.72, .95, .90], k: .32 * smooth(2.2, 4.2, q), x: -.03, size: 1.12, dark: smooth(1.8, 2.4, q), soft: .045 }; } },
+    long: { go: function (to, t) { to.wide = 1 + .8 * smooth(0, 8, t); to.away = .35 * smooth(0, 8, t); }, lamp: function (k, t) { return 1 - .4 * smooth(2, 8, t) * smooth(2, 8, k); } },
+    breath: { go: function (to, t, m) { if (!m.said) { m.said = true; Halls_("deep", 1, function () { m.hit = m.t; }); } if (m.hit == null) return; var q = (t - m.hit) / 4.4, a = q < 3 ? Math.sin(q * Math.PI * 2 - .4) * smooth(0, .3, q) * smooth(3, 2.7, q) : 0; X.wide = to.wide = 1.03 + .055 * a; to.exp = 1 - .16 * a; } },
+    hum: { go: function (to, t, m) { if (!m.said) { m.said = true; Halls_("deep", 4); } } },
+    figure: { go: function (to, t, m) { if (!X.fig) X.fig = stand(5, 0); if (X.fig) X.fig.a = smooth(0, 2.5, t); else m.t = -9; } }
+  };
+  function Halls_(what, a, b) { if (window.Halls) Halls[what](a, what === "deep" ? { begins: b } : b); else if (b && b.call) b(); }
+  function stand(far, a) { var at = side ? side.w.at : 0, k = place && side && place.pi === side.w.place ? Math.min(far, place.n - 2 - at) : 0; return k > 0 ? { i: at + k, a: a, x: (at + k) & 1 ? -.16 : .16, go: 0 } : null; }
+  /** One of the seldom things (dread.js chose it). wait: seconds until it begins; seen() is called once it could be noticed. */
+  function moment(id, o) { if (mode !== "beside" || !side || !MOVES[id]) return; o = o || {}; var w = side.w; X.m = { id: id, t: -(o.wait || 0), seen: o.seen, word: w.w, you: o.name || "ルーク", at: w.at, lamp: MOVES[id].lamp, names: null }; start(); }
+  function still(next) { // the next card, or the end: whatever hung on the last one is over
+    if (X.m && window.Halls) Halls.quiet(.25); X.m = X.behind = null; X.melt = 0; X.fail = null; if (X.exp < 1) X.exp = 1; X.fig = next && X.arc ? { next: X.arc } : null; if (!next) X.wave = null;
+  }
+  function stepHall(dt) {
+    var m = X.m, calm = opt.calm, to = { mist: 0, exp: 1, melt: 0, pitch: 0, away: 0, wide: 1 + (calm ? 0 : .08 * X.d), roll: calm ? 0 : X.d * X.d * .055 * Math.sin(now * .15 + 1) }, k = function (r) { return Math.min(1, dt * r); };
+    X.d += (X.dTo - X.d) * k(X.dTo < X.d ? 3 : .8); X.warm += (X.warmTo - X.warm) * k(X.warmTo < X.warm ? 1.2 : 2.6); X.busy = !!X.wave || !!X.fail || Math.abs(X.dTo - X.d) > .04;
+    if (side && side.ready) { X.at = side.w.at; if (X.fig && X.fig.next) X.fig = stand(X.fig.next, 1); } if (X.fig && X.fig.go) { X.fig.a = Math.max(0, X.fig.a - dt * 2.6); if (!X.fig.a) X.fig = null; }
+    if (m && veil > .9) { m.t += dt; if (m.t > 0) { MOVES[m.id].go(to, m.t, m); if (m.t > 1.1 && !m.seen_) { m.seen_ = true; if (m.seen) m.seen(m.id); } X.busy = X.busy || m.t < 16; } }
+    ["mist", "pitch", "away"].forEach(function (n) { X[n] += (to[n] - X[n]) * k(1.8); }); X.roll += (to.roll - X.roll) * k(.8); X.wide += (to.wide - X.wide) * k(1.6); X.exp += (to.exp - X.exp) * k(5);
+    if (X.wave) { X.wave.t += dt; if (X.wave.t > X.wave.gap * Math.min(16, X.wave.reach) + 5 / X.wave.fall) X.wave = null; } if (X.fail) { X.fail.t += dt; if (X.fail.t > (X.fail.how === "far" || X.fail.how === "pair" ? 13 : 2.6)) X.fail = null; }
+  }
+  // Somebody. Never seen to move: nearer or farther only when another card comes
+  function shape() {
+    var c = document.createElement("canvas"); c.width = 96; c.height = 256; var g = c.getContext("2d"); g.fillStyle = "#000"; g.translate(48, 0); g.filter = "blur(1.6px)";
+    var part = function (p) { g.beginPath(); g.moveTo(p[0], p[1]); for (var i = 2; i < p.length; i += 6) g.bezierCurveTo(p[i], p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5]); g.closePath(); g.fill(); };
+    g.save(); g.translate(1, 24); g.rotate(.16); g.beginPath(); g.ellipse(0, 0, 11.5, 15.5, 0, 0, TAU); g.fill(); g.restore(); // the head, a little to one side
+    part([-5, 34, -5, 44, -8, 47, -20, 50, -29, 53, -30, 64, -30.5, 78, -31, 104, -33, 122, -32, 142, -31.5, 150, -28, 152, -26.5, 146, -25, 128, -23, 108, -21, 92, -20, 118, -20, 128, -20, 140, -20, 180, -17, 214, -16, 250, -10, 253, -5, 252, -3, 249, -3, 214, -1.5, 190, 0, 160, 2, 190, 3, 214, 4, 249, 7, 252, 12, 253, 17, 250, 17, 214, 20, 180, 20, 140, 20, 128, 20, 118, 21, 92, 23, 112, 25, 134, 26, 156, 28, 163, 32, 161, 32, 152, 33, 122, 31, 104, 30.5, 78, 30, 64, 29, 53, 20, 50, 8, 47, 5, 44, 5, 34]);
+    var im = g.getImageData(0, 0, 96, 256); return texture(im, false, true);
+  }
+  function figure(pl, vp, eye, exp, thick, fog, flip, dry) {
+    var f = X.fig, L = pl.k.m.dim[1], u = pFig.u; if (!f.a) return; figTex = figTex || shape(); var x = f.x * pl.k.m.dim[0], z = -(f.i * L + L * .1), yaw = Math.atan2(eye[0] - x, eye[2] - z);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.useProgram(pFig.p); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uCamP, eye); gl.uniform3fv(u.uFog, fog); gl.uniform1f(u.uExp, exp); gl.uniform1f(u.uThick, thick); gl.uniform1f(u.uRefl, dry ? 1 : 0); gl.uniform1f(u.uA, f.a); gl.uniform1i(u.uTex, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, figTex);
+    gl.uniform4f(u.uAt, x, 0, z, flip); gl.uniform4f(u.uSz, .355, 1.90, Math.cos(yaw), -Math.sin(yaw)); gl.bindVertexArray(glassVao); gl.drawArrays(gl.TRIANGLES, 0, 6); gl.depthMask(true); gl.disable(gl.BLEND);
+  }
 
   // ---------- after a session ----------
   var session = { list: [], was: {}, last: null };
@@ -532,7 +626,7 @@
   }
   var end = null;
   function lights(done) {
-    putBack(); var list = session.list.slice(); if (!list.length || !wake()) return false; var was = session.was; forget(); side = null;
+    putBack(); still(false); var list = session.list.slice(); if (!list.length || !wake()) return false; var was = session.was; forget(); side = null;
     list.forEach(function (w) { w.shown = was[w.id]; w.star = true; });
     settle(); hushed = hushTo = .10; waterDirty = true; veil = 0; end = { list: list, at: 0, t: 0, next: .7, gap: clamp(6 / list.length, .04, .34), rung: -1, done: done, all: 0 }; mode = "lights"; chrome(); start(); return true;
   }
@@ -670,7 +764,7 @@
     else if (mode === "dive") stepDive(dt); else if (mode === "rise") stepRise(dt); else if (mode === "place") { veil = 1; stepPlace(dt, VIEWS.place); } else if (mode === "beside") stepBeside(dt); else if (mode === "lights") stepLights(dt);
   }
   // Behind a card, once everything stands still, a third of the frames is enough for a flicker and spares the battery.
-  function quiet() { return mode === "beside" && side && side.ready && veil >= 1 && place && !place.v && !(side.w.lit != null); }
+  function quiet() { return mode === "beside" && side && side.ready && veil >= 1 && place && !place.v && !(side.w.lit != null) && !X.busy; }
   function frame(t) {
     raf = 0; if (hold || mode === "off" || mode === "load" || !gl) return; raf = requestAnimationFrame(frame);
     if (window.Stage && Stage.resting && !Stage.resting()) { last = t; return; } // the magnifying glass is moving
@@ -711,14 +805,14 @@
       days = 0; ahead(0); toWater(); hushed = hushTo = 1; warm().catch(function () {}); // loaded ahead; sinking asks again and says so if it fails
     }, function (e) { if (mode === "load") fail(e && e.stack ? e : null); });
   }
-  function close() { putBack(); if (mode === "off") return; mode = "off"; side = null; dive = null; end = null; mouse.down = null; if (days) { days = 0; ui.ahead.querySelector("input").value = 0; ui.ahead.querySelector("b").textContent = "0 days"; W.forEach(function (w) { w.L = strength(w); }); P.forEach(share); waterDirty = true; } chrome(); Hush.set(0, 0); }
+  function close() { putBack(); still(false); if (mode === "off") return; mode = "off"; side = null; dive = null; end = null; mouse.down = null; if (days) { days = 0; ui.ahead.querySelector("input").value = 0; ui.ahead.querySelector("b").textContent = "0 days"; W.forEach(function (w) { w.L = strength(w); }); P.forEach(share); waterDirty = true; } chrome(); Hush.set(0, 0); }
 
   window.Reflection = {
-    init: init, options: options, warm: warm, open: open, close: close, key: key, beside: beside, show: show, answered: answered, undone: undone, lights: lights, forget: forget,
+    init: init, options: options, warm: warm, open: open, close: close, key: key, beside: beside, show: show, mood: mood, moment: moment, answered: answered, undone: undone, lights: lights, forget: forget,
     /** Whether a word's door can stand beside its card now. */
     can: function (id) { return !dead && !!gl && !pending.length && !!byId[id]; }, stale: function () { loaded = null; }, get day() { return loaded ? loaded.day : null; },
     // for the tests: stop the clock, step it, look inside
-    _look: { get W() { return W; }, get P() { return P; }, get mode() { return mode; }, get place() { return place; }, get side() { return side; }, get end() { return end; }, get veil() { return veil; }, get scale() { return scale; }, get slow() { return slow; }, set slow(v) { slow = v; }, get dead() { return dead; }, get gl() { return gl; }, water: water, under: under, get kinds() { return kinds; }, get home() { return home; }, sink: sink, rise: rise, session: function () { return session; }, project: function (w) { var c = waterCam(water), q = project(c.vp, w.x, 0, w.z); return [q[0], q[1]]; },
+    _look: { get W() { return W; }, get P() { return P; }, get mode() { return mode; }, get place() { return place; }, get side() { return side; }, get end() { return end; }, get veil() { return veil; }, get scale() { return scale; }, get slow() { return slow; }, set slow(v) { slow = v; }, get dead() { return dead; }, get gl() { return gl; }, water: water, under: under, get kinds() { return kinds; }, get hall() { return X; }, MOVES: MOVES, get home() { return home; }, sink: sink, rise: rise, session: function () { return session; }, project: function (w) { var c = waterCam(water), q = project(c.vp, w.x, 0, w.z); return [q[0], q[1]]; },
       hold: function (h) { hold = h; if (!h) start(); }, step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { now += dt; step(dt); } if (gl) gl.finish(); } }
   };
 })();

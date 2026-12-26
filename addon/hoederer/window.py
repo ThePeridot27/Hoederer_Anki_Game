@@ -24,7 +24,7 @@ from .story import StoryBook
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.24.0 (The camp)"
+VERSION = "0.25.0 (The halls)"
 MIN_SIZE = (820, 520)  # fits a 1366 x 768 laptop at 125% scaling
 DESIGN = (1280, 720)  # the window size the page is laid out for; everything scales from it (D81)
 GEOMETRY_KEY = "hoederer_camp"
@@ -109,6 +109,8 @@ class GameWindow(QDialog):
                 base + "js/table.js",
                 base + "js/stage.js",
                 base + "js/hush.js",
+                base + "js/dread.js",
+                base + "js/halls.js",
                 base + "js/reflection_art.js",
                 base + "js/camp_art.js",
                 base + "js/sky.js",
@@ -243,7 +245,7 @@ class GameWindow(QDialog):
     SOUND_KINDS = ("hit", "heavy", "rally", "miss", "fall", "complete", "reveal", "click", "charge", "charge_big",
                    "heal", "heal_strong", "fizzle", "crate", "book", "close", "paper", "seal", "chest", "stamp", "step",
                    "coin", "satchel", "shield", "match", "snuff", "boots", "pour",
-                   "ambience_battle", "ambience_tent", "ambience_wind")
+                   "guard", "far", "deep", "halls_music", "halls_weight", "ambience_halls", "ambience_tent", "ambience_wind")
 
     def _history(self) -> dict[str, Any]:
         """The ledger (kanji) and the casebook (medic's shelf): figures frozen when you answered (D72)."""
@@ -259,7 +261,7 @@ class GameWindow(QDialog):
         return out
 
     def _sounds(self) -> dict[str, list[str]]:
-        """Recorded battle sounds: the add-on's own bank in web/sounds (<kind>_NN.ogg), replaced kind by kind
+        """Recorded sounds: the add-on's own bank in web/sounds (<kind>_NN.ogg), replaced kind by kind
         by files the player puts in user_files/sounds (<kind>.ogg, <kind>_2.wav ...)."""
         def scan(folder: str, url: str) -> dict[str, list[str]]:
             found: dict[str, list[str]] = {}
@@ -389,6 +391,7 @@ class GameWindow(QDialog):
             "chest": chest.payload(self.state, self.margins),
             "hasty": self._hasty(),
             "mind": self.mind.lit(),
+            "halls": {"day": today, "seen": dict(self.state.data["halls"]["seen"])},
             "place": camp.payload(self.state, today, self.story.scenes, bool(share_done or self.state.study_today(today)["done"] or self.state.day(today).get("studies_completed"))),
         }
 
@@ -813,6 +816,11 @@ class GameWindow(QDialog):
         return delta
 
     # commands: card tools --------------------------------------------------------
+
+    def cmd_halls_seen(self, id: str) -> dict[str, Any]:
+        """Something seldom was met behind a card (dread.js): the day is kept, so that it doesn't come again soon."""
+        self.state.halls_seen(str(id), self.engine.today())
+        return {"ok": True}
 
     def cmd_undo(self) -> dict[str, Any]:
         name = self.engine.undo()

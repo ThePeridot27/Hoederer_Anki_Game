@@ -39,7 +39,7 @@
   }
   var S = {
     settings: { deck: "KANJI::Core 2000 kanji vocab", siege_daily_cap: 150, context_on_prompt: true, autoplay_word_audio: true,
-      autoplay_sentence_audio: false, sfx_volume: 0.0, amb_volume: 0.0, camp_power: params.get("power") || "full", quick_mode: false, reduce_motion: false, field_overrides: {},
+      autoplay_sentence_audio: false, sfx_volume: params.get("sound") ? 0.5 : 0.0, amb_volume: params.get("sound") ? 0.5 : 0.0, camp_power: params.get("power") || "full", quick_mode: false, reduce_motion: false, field_overrides: {},
       portrait_zoom: Number(params.get("zoom") || 1), portrait_focus_y: Number(params.get("focus") || 15), portrait_backdrop: params.get("backdrop") || "dark", horror_effects: params.get("horror") || "full",
       lamp_beside: params.get("lamp") === "1", lights_after: params.get("lights") === "1", camp_home: params.get("home") || "table" }, // off unless asked for: most checks are about the card
     supplies: mode === "unstarted" ? 0 : 214,
@@ -79,7 +79,7 @@
       first: params.get("first") || "language", chest: CHEST, stores: STORES, hasty: Number(params.get("hasty") || 0), history: { kanji: stats(hist(11, 150, 0.12)), studies: stats(hist(5, 240, 0.08)) },
       place: { ground: params.get("ground") || "toll", study: Number(params.get("study") || .4), away: Number(params.get("away") || 0), sign: params.get("sign") || "lantern", things: Number(params.get("things") || 3), out: params.get("stores") === "out" }, // ?home=fire opens the camp itself
       clarity: { value: 100, tier: Number(params.get("clarity") || 0), missed: 0 },
-      studies: studiesInfo(), mind: litNow(),
+      studies: studiesInfo(), mind: litNow(), halls: { day: 100, seen: S.hallsSeen = S.hallsSeen || {} },
       portraits: PORTRAITS, player: PLAYER, stage: 1, story: storyPayload(),
       study_decks: ["Default", "KANJI::Core 2000 kanji vocab", "KANJI::Reading vocab", "Psihologija", "Psiho izpit (filtered)"],
       save: { episodes: 2, latest: "Who's in the House", latest_part: "The Siege", mirror: true, restored: false },
@@ -148,7 +148,7 @@
   }
   function dayLedger() { return { answered: 172, supplies_earned: 48, bundles: 5, siege_kept: S.siege.kept, siege_lost: S.siege.lost }; }
   var sidx = 0, studiesDone = 0;
-  window.__mockBoot = function () { return Object.assign({ version: params.get("pyversion") || D.version || "preview" }, camp()); };
+  window.__mockBoot = function () { return Object.assign({ version: params.get("pyversion") || D.version || "preview", sounds: params.get("sound") ? D.sounds : {} }, camp()); };
   function G_MODE() { return window.Game && Game._state.mode; }
   window.__mockBridge = function (cmd, a) {
     switch (cmd) {
@@ -156,7 +156,8 @@
       case "siege.begin": S.siege.started = true; S.siege.initial = S.siege.remaining; return { status: S.siege };
       case "siege.next":
       case "contract.next":
-        if (idx >= cards.length || (cmd === "siege.next" && S.siege.today >= 6)) {
+        if (params.get("endless")) idx %= cards.length; // the same few cards for as long as one likes
+        if (idx >= cards.length || (cmd === "siege.next" && S.siege.today >= 6 && !params.get("endless"))) {
           return cmd === "siege.next"
             ? { done: true, broken: false, status: S.siege, line: pick("siege_debrief_mostly_lost"), watch_bonus: 10, day_ledger: dayLedger() }
             : { done: true, counts: { new: 0, learning: 0, review: 0 }, later: 3, line: pick("contract_debrief"), watch_bonus: 10, day_ledger: dayLedger() };
@@ -191,6 +192,7 @@
         if (sidx && G_MODE() === "studies") { sidx--; STUD.answered--; } else { idx = Math.max(0, idx - 1); S.siege.today = Math.max(0, S.siege.today - 1); }
         return { undone: "Answer Card", refund: 0, today: today(), light: unlight() };
       case "settings.set": S.settings[a.key] = a.value; return { settings: S.settings };
+      case "halls.seen": (S.hallsSeen = S.hallsSeen || {})[a.id] = 100; return { ok: true };
       case "fell_back": return { line: pick("fell_back"), today: today(), day_ledger: dayLedger(), status: S.siege };
       case "card.bury": case "card.suspend": idx++; return { ok: true };
       case "card.edit": case "open_portraits": case "open_sounds": case "quit": case "hasty": return { ok: true };

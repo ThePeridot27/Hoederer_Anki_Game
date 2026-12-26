@@ -4,7 +4,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.24.0"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.25.0"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -109,11 +109,13 @@
   }
   function heard() { // a volume was changed, or has just been read
     var s = G.settings || {}; if (window.Sfx) { Sfx.setVolume(s.sfx_volume == null ? 0.5 : s.sfx_volume); Sfx.setAmbienceOn(s.ambience !== false); Sfx.setAround(Volume.around()); }
-    if (window.Camp && Camp.loud) Camp.loud(); Reflection.options(s); if (G.screen === "encounter" && !G.overlay) ambience(G.mode === "studies" ? "tent" : "battle");
+    if (window.Camp && Camp.loud) Camp.loud(); Reflection.options(s); if (G.screen === "encounter" && !G.overlay) ambience(G.mode === "studies" ? "tent" : "halls");
   }
 
   function sfx(name, arg) { try { if (window.Sfx) Sfx[name](arg); } catch (e) { /* audio is optional */ } }
-  function ambience(kind) { try { if (window.Sfx) Sfx.ambience(kind); } catch (e) { /* audio is optional */ } }
+  function ambience(kind) {
+    try { if (window.Sfx) Sfx.ambience(kind); if (window.Halls) { if (kind === "halls") Halls.start({ horror: (G.settings || {}).horror_effects || "full" }); else Halls.stop(); } } catch (e) { /* audio is optional */ }
+  }
 
   function play(files) {
     if (!files || !files.length) return Promise.resolve();
@@ -136,12 +138,13 @@
     if (!c) return;
     var says = (s.autoplay_word_audio && (c.word_audio || []).length) || (s.autoplay_sentence_audio && (c.sentence_audio || []).length);
     if (!says) return;
-    // the blade first, then the word, with the noise around it lowered: at the same instant, one covered the other
+    // the answer's own sound first, then the word, with everything else held down: at the same instant, one covered the other
     try { if (window.Sfx) Sfx.duck(3); } catch (e) { /* audio is optional */ }
     setTimeout(function () {
       if (G.card !== c) return;
       var p = s.autoplay_word_audio ? play(c.word_audio) : Promise.resolve();
-      if (s.autoplay_sentence_audio) p.then(function () { if (G.card === c) play(c.sentence_audio); });
+      if (s.autoplay_sentence_audio) p = p.then(function () { return G.card === c ? play(c.sentence_audio) : null; });
+      p.then(function () { if (G.card === c) sfx("unduck"); });
     }, 320);
   }
 
@@ -185,7 +188,7 @@
       refresh: refreshCamp, go: function (k, side) { renderCamp(true, { at: k, side: side }); }, table: function () { G.view = "table"; renderCamp(true); }, visit: function (k) { G.view = "place"; renderCamp(true, { at: k }); } });
     Stores.use({ G: G, esc: esc, fmt: fmt, btn: btn, kbd: kbd, draw: draw, art: Table.art, sfx: sfx, toast: toast, error: toastError, hotkeys: setHotkeys, overlay: openOverlay, close: closeOverlay,
       call: function (cmd, args) { return Bridge.call(cmd, args); }, camp: function () { renderCamp(true); }, leave: leaveCamp, take: takeStores, redraw: function () { if (G.screen === "encounter" && G.card) renderEncounter(); },
-      ambience: function (kind) { ambience(kind || (G.screen !== "encounter" ? "tent" : G.mode === "studies" ? "tent" : "battle")); }, studyFront: studyFront, studyAnswer: function (c) { return studyAnswerBlock(c); }, ruby: wordRuby });
+      ambience: function (kind) { ambience(kind || (G.screen !== "encounter" ? "tent" : G.mode === "studies" ? "tent" : "halls")); }, studyFront: studyFront, studyAnswer: function (c) { return studyAnswerBlock(c); }, ruby: wordRuby });
     Reflection.init({ call: function (cmd, args) { return Bridge.call(cmd, args); }, report: function (e) { reportError(e, "reflection"); }, clarity: function () { return ((G.camp || {}).clarity || {}).tier || 0; },
       leave: function () { renderCamp(true); }, study: startLanguage, studyLabel: studyLabel });
     G.loadedVersion = String(data.version || "");
@@ -475,7 +478,7 @@
   function atHome() { G.view = G.settings.camp_home === "table" ? "table" : "place"; if (window.Camp) Camp.home(); }
   function renderCamp(skipStory, how) {
     ambience(null); if (!G.view) atHome();
-    G.screen = "camp"; G.mode = null; G.card = null; G.session = null; G.history = []; G.momentum = 0; setMomentum();
+    G.screen = "camp"; G.mode = null; G.card = null; G.session = null; G.history = []; G.momentum = 0; setMomentum(); hallsEnd();
     var inPlace = G.view === "place" && Camp.can();
     if (!inPlace) setLocus("The war table");
     setProgress(null);
@@ -521,10 +524,37 @@
   function lampBeside() {
     var c = G.card, asks = ["prompt", "typo"].indexOf(G.phase) >= 0;
     // a card that asks for the word itself must not have it written on the door
-    if (!G.settings.lamp_beside || !Reflection.can(c.nid) || !Reflection.beside(c.nid, { secret: c.kana_only && asks })) Reflection.close();
+    G.hall = !!(G.settings.lamp_beside && Reflection.can(c.nid) && Reflection.beside(c.nid, { secret: c.kana_only && asks })); if (!G.hall) Reflection.close();
+  }
+
+  // ---------- the halls behind the cards (D108): what an answer in the Siege or the watch does ----------
+  // dread.js decides, reflection.js shows it, halls.js and sfx.js let it be heard. None of it can hold a card up.
+  function sec() { return performance.now() / 1000; }
+  function hallsBegin() {
+    var h = (G.camp || {}).halls || { seen: {}, day: 0 }, s = G.settings || {}; hallsEnd(); if (G.mode === "studies" || !window.Dread) return;
+    document.body.classList.add("on-halls");
+    G.dread = Dread.make({ horror: s.horror_effects || "full", tier: ((G.camp || {}).clarity || {}).tier || 0, day: h.day, seen: h.seen, door: function () { return G.hall; }, still: !!(s.reduce_motion || s.quick_mode),
+      remember: function (id) { h.seen[id] = h.day; Bridge.call("halls.seen", { id: id }).catch(function () { /* it may only come again a little sooner */ }); } });
+    hallMood(true);
+  }
+  function hallsEnd() { G.dread = null; document.body.classList.remove("on-halls"); }
+  /** How it stands now, for everything that shows or sounds it. */
+  function hallMood(fresh) {
+    if (!G.dread) return null; var m = { dread: G.dread.value, warm: (1 - Math.pow(0.8, G.momentum)) * (1 - 0.8 * G.dread.value), arc: G.dread.arc, now: fresh }; Reflection.mood(m); if (window.Halls) Halls.mood(m);
+    document.body.style.setProperty("--dread", m.dread.toFixed(2)); document.body.style.setProperty("--warm", m.warm.toFixed(2)); return m;
+  }
+  function hallMoment(id, wait) { if (id) Reflection.moment(id, { wait: wait, name: ((G.camp || {}).player || {}).name_jp, seen: function (x) { if (G.dread) G.dread.began(x, sec()); } }); }
+  function hallRight() { // relief: the light runs, what pressed lets go
+    flash("warm"); sfx("hit", G.momentum); var r = G.dread && G.dread.right(G.momentum, sec()), m = hallMood(); if (m && window.Halls) { Halls.ease(m); if (r.eased) Halls.release(); }
+    Reflection.show(true, false, r || {}); autoplay();
+  }
+  function hallMiss(held) {
+    var d = G.dread && G.dread.miss({ guess: !!(G.check && G.check.typed), card: G.card.cid }, sec()); flash("dim"); hallMood();
+    sfx(held ? "guard" : G.mode === "siege" ? "fall" : "miss"); Reflection.show(false, G.mode === "siege" && G.card.kind === "review", d || {}); if (d) hallMoment(d.moment, 0.9); autoplay();
   }
   /** The end of a sitting: the lights of the kanji that were answered, then the summary. */
   function sessionEnd(res) {
+    hallsEnd();
     var s = G.session || {};
     if (G.settings.lights_after && !G.settings.quick_mode && s.answered && Reflection.lights(function () { renderDebrief(res); })) {
       ambience(null); if (window.Unease) Unease.stop();
@@ -552,7 +582,7 @@
     G.mode = mode;
     G.session = { answered: 0, right: 0, checked: 0, again: 0, good: 0, met: 0, kept: 0, lost: 0, typos: 0, overrides: 0, timeMs: 0, bestMomentum: 0, slipped: [] };
     G.history = [];
-    G.momentum = 0; setMomentum();
+    G.momentum = 0; setMomentum(); G.hall = false; hallsBegin();
     if (mode === "studies") sfx("book");
     clearTimeout(G.mindWarm); Reflection.forget();
     nextCard(); // before the water is asked for: Python answers in turn, and a card never waits
@@ -575,7 +605,8 @@
       G.shownAt = performance.now();
       G.cardKey = G.card.cid + "." + Math.round(G.shownAt);
       $("#screen").scrollTop = 0; // a long card before this one may have been read to its end
-      renderEncounter();
+      hallMood(); renderEncounter();
+      if (G.dread && G.phase === "prompt") hallMoment(G.dread.next(sec()), 1.2 + Math.random() * 3);
       if (G.phase === "dossier") autoplay();
     }, function (err) { G.busy = false; toastError(err); reloadCamp(); });
   }
@@ -669,7 +700,7 @@
 
   function renderEncounter() {
     G.screen = "encounter";
-    ambience(G.mode === "studies" ? "tent" : "battle");
+    ambience(G.mode === "studies" ? "tent" : "halls");
     if (window.Unease) Unease.stop();
     if (G.mode === "studies") { Reflection.close(); renderStudy(); return; }
     lampBeside();
@@ -700,7 +731,7 @@
   function flash(cls) {
     var p = $("#plate");
     if (!p) return;
-    p.classList.remove("hit", "miss");
+    p.classList.remove("hit", "miss", "warm", "dim");
     void p.offsetWidth;
     p.classList.add(cls);
   }
@@ -718,7 +749,7 @@
     if (res.verdict === "right") {
       G.momentum += 1; setMomentum();
       G.phase = G.card.kana_only ? "final" : "reveal";
-      renderEncounter(); flash("hit"); sfx("hit", G.momentum); Reflection.show(true); autoplay();
+      renderEncounter(); hallRight();
     } else if (res.verdict === "typo") {
       G.phase = "typo"; renderEncounter(); sfx("click");
     } else {
@@ -734,7 +765,7 @@
   }
   function markWrong() {
     var held = breakStreak();
-    G.phase = "wrong"; renderEncounter(); flash("miss"); sfx(held ? "shield" : G.mode === "siege" ? "fall" : "miss"); Reflection.show(false, G.mode === "siege" && G.card.kind === "review"); autoplay();
+    G.phase = "wrong"; renderEncounter(); hallMiss(held);
     Stores.kinAsk();
   }
 
@@ -743,14 +774,14 @@
   function acceptTypo() {
     G.check.typo = true;
     G.phase = G.card.kana_only ? "final" : "reveal";
-    renderEncounter(); flash("hit"); sfx("hit", G.momentum); Reflection.show(true); autoplay();
+    renderEncounter(); hallRight();
   }
 
   function acceptOverride() {
     if (!G.check || !G.check.typed) { toast("There is nothing typed to accept."); return; }
     G.check.override = true;
     G.phase = G.card.kana_only ? "final" : "reveal";
-    renderEncounter(); sfx("click"); Reflection.show(true);
+    renderEncounter(); sfx("click"); if (G.dread) { G.dread.undo(); hallMood(); } Reflection.show(true, false, G.dread ? { reach: 1 } : {}); // the miss is taken back, and so is what it did
     toast("Accepted. <span class='jp'>" + esc(G.check.typed) + "</span> now counts as a reading for this word.");
   }
 
@@ -851,6 +882,7 @@
       if (refund) G.session.paid = Math.max(0, (G.session.paid || 0) - refund);
       if (res && res.today) G.studiesToday = res.today;
       if (res) Reflection.undone(res.light);
+      if (G.dread) G.dread.undo();
       G.history = []; // one step back, like Anki's own reviewer: the game only takes back the latest answer
       toast("Undone. That card is back.");
       nextCard();
@@ -1286,17 +1318,17 @@
         setting("How the camp is drawn", "Smooth, or with fewer pictures a second and a little coarser: easier on the battery.", pickOne("camp_power", [["full", "Smooth"], ["low", "Sparing"]], s.camp_power || "full")),
         setting("Lamp beside the card", "The word's own door in Reflection, next to its card. Its lamp catches when you know the reading.", toggle("lamp_beside")),
         setting("Lights after a session", "The kanji words you answered come on over the water before the summary. Any key goes on.", toggle("lights_after")),
-        setting("Horror effects", "How far the camp, and the places in Reflection, can unsettle you.", pickOne("horror_effects", [["full", "Full"], ["reduced", "Reduced"], ["off", "Off"]], s.horror_effects || "full")),
+        setting("Horror effects", "How far the camp, the places in Reflection and the halls behind the kanji cards can unsettle you.", pickOne("horror_effects", [["full", "Full"], ["reduced", "Reduced"], ["off", "Off"]], s.horror_effects || "full")),
         setting("Quick mode", "Skip animations on tired days.", toggle("quick_mode")),
         setting("Reduce motion", "No embers, no sway.", toggle("reduce_motion")),
         setting("Portraits, names and reading", "Faces for Hoederer and the cast, your name, story text size and speed.", btn("Customize", "", "", "customize")),
       ]) +
       group("Sound", true, [
-        '<div class="setting wide"><div class="vol-set">' + Volume.sliders() + '<p class="desc">Around you: the camp, the fighting under the Siege and the watch, the fire at the medic\'s shelf, the rooms in Reflection. ' + kbd(",") + " and " + kbd(".") + " turn it down and up from anywhere.</p></div></div>",
+        '<div class="setting wide"><div class="vol-set">' + Volume.sliders() + '<p class="desc">Around you: the camp, what is heard behind the cards of the Siege and the watch, the fire at the medic\'s shelf, the rooms in Reflection. ' + kbd(",") + " and " + kbd(".") + " turn it down and up from anywhere.</p></div></div>",
         setting("Play word audio", "When the answer is shown.", toggle("autoplay_word_audio")),
         setting("Play sentence audio", "After the word audio.", toggle("autoplay_sentence_audio")),
-        setting("Sound test", "Each press plays a different take. Press Heal five times to hear a phrase of the shelf's tune.", '<div class="snd-test">' +
-          [["reveal", "Page"], ["heal", "Heal"], ["heal_strong", "Fifth in a row"], ["fizzle", "Missed"], ["crate", "Crate"], ["close", "Shelf done"], ["hit", "Hit"], ["heavy", "Streak"], ["miss", "Wrong"], ["rally", "Tenth in a row"], ["charge", "Bundle"], ["complete", "Victory"]].map(function (k) {
+        setting("Sound test", "Each press plays a different take. The first six belong to the medic's shelf, the rest to the Siege and the watch. Press Heal five times, or Right ten times, to hear their tunes.", '<div class="snd-test">' +
+          [["reveal", "Page"], ["heal", "Heal"], ["heal_strong", "Fifth in a row"], ["fizzle", "Missed"], ["crate", "Crate"], ["close", "Shelf done"], ["hit", "Right"], ["heavy", "Fifth in a row"], ["rally", "Tenth in a row"], ["miss", "Wrong"], ["guard", "Shield"], ["charge", "Bundle"], ["complete", "Session done"]].map(function (k) {
             return '<button class="ep-act" data-action="snd" data-k="' + k[0] + '">' + k[1] + "</button>";
           }).join("") + '<button class="ep-act" data-action="snd-folder">Your sounds…</button></div>'),
       ]) +
@@ -1789,7 +1821,7 @@
       "siege-begin": beginSiege, "close-overlay": closeOverlay, "open-settings": openSettings, "fall-back": fallBack,
       "quit": function () { Bridge.call("quit"); }, "open-portraits": function () { Bridge.call("open_portraits").catch(toastError); },
       "to-camp": reloadCamp, "submit": submit, "dont-know": dontKnow, "typo": acceptTypo, "not-typo": markWrong, "override": acceptOverride,
-      "continue-wrong": function () { finish("again"); }, "meaning-yes": function () { finish("good"); }, "meaning-no": function () { sfx(G.mode === "siege" ? "fall" : "miss"); finish("again"); },
+      "continue-wrong": function () { finish("again"); }, "meaning-yes": function () { finish("good"); }, "meaning-no": function () { sfx("honest"); finish("again"); },
       "continue-right": function () { finish("good"); }, "learn": function () { finish("again", { dossier: true }); },
       "test-now": function () { G.phase = "prompt"; renderEncounter(); },
       "play-word": function () { play(G.card && G.card.word_audio); }, "play-sentence": function () { play(G.card && G.card.sentence_audio); },
@@ -1812,7 +1844,7 @@
       "map-open": function () { closeOverlay(); openMap(); },
       "save-export": saveExport, "save-import": saveImportAsk, "save-import-go": saveImport,
       "snd": function () {
-        try { var k = el.dataset.k; if (k === "charge" || k === "charge_big") Sfx.charge(k === "charge_big"); else if (k === "crate") Sfx.crate(); else if (k === "heal") Sfx.heal(G.testNote = ((G.testNote || 0) % 5) + 1); else Sfx.play(k); } catch (e) { /* audio is optional */ }
+        try { var k = el.dataset.k; if (k === "charge" || k === "charge_big") Sfx.charge(k === "charge_big"); else if (k === "crate") Sfx.crate(); else if (k === "hit") Sfx.hit(1); else if (k === "heal") Sfx.heal(G.testNote = ((G.testNote || 0) % 5) + 1); else Sfx.play(k); } catch (e) { /* audio is optional */ }
       },
       "snd-folder": function () { Bridge.call("open_sounds").catch(toastError); },
       "map-close": function () { renderCamp(true); }, "mind": openMind,
@@ -1920,7 +1952,7 @@
         break;
       case "reveal":
         if (k === "Enter" || k === " " || k === "2") finish("good");
-        else if (k === "1") { sfx(G.mode === "siege" ? "fall" : "miss"); finish("again"); }
+        else if (k === "1") { sfx("honest"); finish("again"); }
         else handled = false;
         break;
       case "final":
