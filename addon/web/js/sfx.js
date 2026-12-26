@@ -298,7 +298,7 @@
     setVolume: function (v) {
       volume = Math.max(0, Math.min(1, Number(v) || 0));
     },
-    /** How loud the surroundings are, 0 to 1: the camp, the fire or the fighting under the cards, the rooms in Reflection. */
+    /** How loud the surroundings are, 0 to 1: the camp, the fire or the halls behind the cards, the rooms in Reflection. */
     setAround: function (v) {
       var was = around; around = Math.max(0, Math.min(1, Number(v) || 0));
       if (amb.gain && ctx) amb.gain.gain.setTargetAtTime(0.75 * loud(around), ctx.currentTime, 0.15);

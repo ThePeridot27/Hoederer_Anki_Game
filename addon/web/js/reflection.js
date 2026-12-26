@@ -590,7 +590,7 @@
   }
   function stepHall(dt) {
     var m = X.m, calm = opt.calm, to = { mist: 0, exp: 1, melt: 0, pitch: 0, away: 0, wide: 1 + (calm ? 0 : .08 * X.d), roll: calm ? 0 : X.d * X.d * .055 * Math.sin(now * .15 + 1) }, k = function (r) { return Math.min(1, dt * r); };
-    X.d += (X.dTo - X.d) * k(X.dTo < X.d ? 3 : .8); X.warm += (X.warmTo - X.warm) * k(X.warmTo < X.warm ? 1.2 : 2.6); X.busy = !!X.wave || !!X.fail || Math.abs(X.dTo - X.d) > .04;
+    X.d += (X.dTo - X.d) * k(X.dTo < X.d ? 3 : .8); X.warm += (X.warmTo - X.warm) * k(X.warmTo < X.warm ? 1.2 : 2.6); X.busy = !!(X.wave && X.wave.t < X.wave.gap * Math.min(16, X.wave.reach) + 1.1) || !!(X.fail && X.fail.t < 2.4) || Math.abs(X.dTo - X.d) > .08; // every frame only while something moves: what slowly fades needs a third of them
     if (side && side.ready) { X.at = side.w.at; if (X.fig && X.fig.next) X.fig = stand(X.fig.next, 1); } if (X.fig && X.fig.go) { X.fig.a = Math.max(0, X.fig.a - dt * 2.6); if (!X.fig.a) X.fig = null; }
     if (m && veil > .9) { m.t += dt; if (m.t > 0) { MOVES[m.id].go(to, m.t, m); if (m.t > 1.1 && !m.seen_) { m.seen_ = true; if (m.seen) m.seen(m.id); } X.busy = X.busy || m.t < 16; } }
     ["mist", "pitch", "away"].forEach(function (n) { X[n] += (to[n] - X[n]) * k(1.8); }); X.roll += (to.roll - X.roll) * k(.8); X.wide += (to.wide - X.wide) * k(1.6); X.exp += (to.exp - X.exp) * k(5);

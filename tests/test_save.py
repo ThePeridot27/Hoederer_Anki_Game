@@ -70,3 +70,14 @@ def test_import_refuses_files_that_are_not_saves(tmp_path):
     with pytest.raises(SaveError):
         st.import_from(str(bad))
     assert st.data["supplies"] == 0
+
+
+def test_what_was_met_behind_the_cards_is_kept_by_name_and_day(tmp_path):
+    st = GameState(str(tmp_path / "save.json"))
+    assert st.data["halls"] == {"seen": {}}
+    st.halls_seen("ink", 7)
+    st.halls_seen("ink", 9)
+    assert GameState(str(tmp_path / "save.json")).data["halls"]["seen"] == {"ink": 9}
+    for bad in ("", "a b", "x" * 17, "<b>"):
+        with pytest.raises(ValueError):
+            st.halls_seen(bad, 9)

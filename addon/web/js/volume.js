@@ -1,4 +1,4 @@
-/* How loud things are: what is around one (the camp, the fire, the fighting under the cards) apart from the game's own sounds
+/* How loud things are: what is around one (the camp, the fire, the halls behind the cards) apart from the game's own sounds
  * (cards, pages, coins), so that music can go on beside it.
  *
  * A button in the top bar opens two sliders; comma and full stop make the surroundings quieter and louder from anywhere, also
