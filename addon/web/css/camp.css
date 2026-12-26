@@ -42,7 +42,7 @@ button.cp-line:hover { color: #fff3df; } button.cp-line:hover .kbd { color: var(
 .cp-way { position: absolute; top: 22%; bottom: 40%; width: 132px; padding: 0 24px; border: 0; background: none; display: flex; align-items: center; cursor: pointer; color: #e2d5bf; opacity: 0; transition: opacity .5s ease; text-shadow: 0 1px 3px #000, 0 0 14px #000; }
 .cp-way span { position: relative; z-index: 0; display: inline-flex; align-items: center; gap: 9px; font-family: var(--font-story); font-size: 21px; font-weight: 600; white-space: nowrap; } .cp-way .kbd { font-family: var(--font-ui); text-shadow: none; background: rgba(8,6,6,.5); }
 .cp-way.l { left: 0; justify-content: flex-start; } .cp-way.r { right: 0; justify-content: flex-end; }
-.cp-seen .cp-way { opacity: .78; } .cp-way:hover { opacity: 1; } .cp-way.l:hover { background: linear-gradient(90deg, rgba(8,6,6,.55), transparent); } .cp-way.r:hover { background: linear-gradient(270deg, rgba(8,6,6,.55), transparent); }
+.cp-seen .cp-way { opacity: .78; } .cp-way:hover { opacity: 1; } .cp-way.l:hover { background: radial-gradient(130px 50% at 0 50%, rgba(8,6,6,.5), rgba(8,6,6,.18) 55%, transparent); } .cp-way.r:hover { background: radial-gradient(130px 50% at 100% 50%, rgba(8,6,6,.5), rgba(8,6,6,.18) 55%, transparent); }
 
 /* what can be gone up to: a glint, and its name while one looks around */
 .cp-spots { position: absolute; inset: 0; pointer-events: none; }
