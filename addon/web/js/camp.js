@@ -24,7 +24,7 @@ window.Camp = (function () {
   // ---------- the world as the save has it ----------
   function world() {
     var p = today(), kit = {}; ((U.G.camp.stores || {}).yours || []).forEach(function (i) { if (i.on) kit[i.id] = 1; });
-    return { at: null, sign: p.sign || "lantern", study: p.study == null ? .4 : p.study, away: p.away || 0, things: p.things || 0, out: !!p.out, kit: Object.keys(kit).sort(), people: true, calm: calm(), cold: 0, dim: 0, horror: U.G.settings.horror_effects || "full", tier: (U.G.camp.clarity || {}).tier || 0 };
+    return { at: null, sign: p.sign || "lantern", study: p.study == null ? .4 : p.study, away: p.away || 0, things: p.things || 0, out: !!p.out, kit: Object.keys(kit).sort(), people: true, calm: calm(), cold: 0, dim: 0, horror: U.G.settings.horror_effects || "full", tier: (U.G.camp.clarity || {}).tier || 0, steady: false };
   }
 
   // ---------- what lies in a place ----------
@@ -153,7 +153,7 @@ window.Camp = (function () {
   function backdrop(host, g, say) {
     var s = ((ART.stages || {})[g] || {})[say.bg] || ((ART.stages || {})["*"] || {})[say.bg]; if (!s || !s.place || !window.Place || Place.dead || !Place.has(s.place)) { still(); return Promise.resolve(false); }
     begin(); on = false; var mine = ++busy, w = world(), fresh = !stage, a = Place.art(s.place); stage = { place: s.place, w: w, again: function () { stage = null; backdrop(host, g, say); } };
-    Object.assign(w, { at: Sky.when(say.hour || "evening"), sign: say.sky || "cloud", study: say.fire == null ? .7 : say.fire, away: 0, out: false, tier: 0 });
+    Object.assign(w, { at: Sky.when(say.hour || "evening"), sign: say.sky || "cloud", study: say.fire == null ? .7 : say.fire, away: 0, out: false, tier: 0, steady: true });
     return Place.show(host, s.place, { cut: true, fresh: fresh, world: w, lean: s.near ? [s.lean, s.near] : null }).then(function (ok) { if (mine !== busy) return false; var v = window.Volume ? Volume.around() : .35; if (ok && window.Around && v > 0) { Around.level(v * .8); Around.start(a.sounds, !!a.indoors, true); } return ok; }).catch(function (e) { U.report(e); return false; });
   }
   function mood(w) { if (stage) { Object.assign(stage.w, w); Place.set(w); } } // also when the place itself is still on its way

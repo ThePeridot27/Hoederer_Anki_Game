@@ -58,11 +58,31 @@
   };
   var BY_NAME = {}; Object.keys(SIGNS).forEach(function (k) { BY_NAME[SIGNS[k].name] = SIGNS[k]; });
   BY_NAME.clear = BY_NAME.frost; BY_NAME.white = { name: "white", cover: 1, wind: 1, snow: 2.2, mist: 1.6, wet: 0 };
-  /** The weather now: the day's sign, a little stronger or weaker as the hours pass. */
-  function weather(sign, date) {
-    var w = typeof sign === "object" ? sign : SIGNS[sign] || BY_NAME[sign] || SIGNS.lantern, h = (date ? date.getTime() : 0) / 3600000, k = .72 + .5 * wander(h * 1.7, 3);
-    return { name: w.name, cover: w.cover, wind: w.wind * (.75 + .5 * wander(h * 2.3, 9)), snow: w.snow * k, mist: w.mist * (.75 + .45 * wander(h * 1.1, 5)), wet: w.wet };
+  /** The weather now: the day's sign, a little stronger or weaker as the hours pass. open: how far the cloud has opened (by
+   * day; Dagmar's sign stays what it is). steady: for the story, whose sky does what the line says and nothing by itself. */
+  function weather(sign, date, steady) {
+    var w = typeof sign === "object" ? sign : SIGNS[sign] || BY_NAME[sign] || SIGNS.lantern, h = (date ? date.getTime() : 0) / 3600000, k = .72 + .5 * wander(h * 1.7, 3), look = LOOK[w.name];
+    return { name: w.name, cover: w.cover, wind: w.wind * (.75 + .5 * wander(h * 2.3, 9)), snow: w.snow * k, mist: w.mist * (.75 + .45 * wander(h * 1.1, 5)), wet: w.wet, open: w.open != null ? w.open : look ? steady ? look.steady : smooth(look.opens[1], look.opens[2], wander(h * look.opens[0], 31)) : 0 };
   }
+
+  // ---------- what a day looks like (D107) ----------
+  // An overcast sky is not the same from everywhere: it is brighter where the sun stands behind it, and that side gives a
+  // winter day its shape. Two numbers are [closed, open]. All of it is gone before dusk: the night is what KEYS say.
+  //   sky    the even light: colour, strength          from   the bright side of the sky: colour, strength
+  //   sun    what gets through of the sun itself       zen, hor, side   the sky overhead, low down, on the sun's side
+  //   clear  how much of the cloud opens               haze   how much of the mist between here and the hills
+  //   flame  what a fire counts for                    lamps  whether somebody lights the lanterns by day
+  //   bulk   how heavy the clouds are                  patch  sun and shadow wandering over the hills
+  //   air    how much of the sun's colour hangs in the air on its side
+  //   rooms  how far eyes open in a room on such a day, so that it doesn't get darker than it was
+  //   opens  how often it opens (an hour), from where, up to where           steady   how open it is in a scene
+  var LOOK = {
+    frost: { sky: [[.74, 1.02, 1.56], .87], from: [[1, .86, .70], .32, .32], sun: [[1, .97, .92], 1.14, 1.14], zen: .96, hor: .92, side: 1.04, clear: 0, haze: .55, flame: 1.4, lamps: 0, bulk: [.70, .60], patch: 0, opens: [1, 0, 1], steady: 1, ex: 1, air: .7, rooms: 1 },
+    cloud: { sky: [[.74, .95, 1.27], .47], from: [[1, .90, .76], .92, 1.05], sun: [[1, .88, .70], .20, .95], zen: .40, hor: .60, side: 1.16, clear: .42, haze: .36, flame: 1.9, lamps: .30, bulk: [.34, 1.25], patch: .60, opens: [1.5, .50, .86], steady: .22, ex: 1.10, air: .95, rooms: 1.45 },
+    snow: { sky: [[.84, .96, 1.16], .50], from: [[1, .92, .80], .62, .74], sun: [[1, .90, .75], .02, .12], zen: .42, hor: .54, side: .76, clear: .05, haze: .8, flame: 2.5, lamps: .85, bulk: [.50, 1.00], patch: 0, opens: [1.1, .4, .9], steady: .2, ex: 1.10, air: .7, rooms: 1.45 },
+    mist: { sky: [[.78, .94, 1.22], .46], from: [[1, .85, .62], 1.15, 1.35], sun: [[1, .82, .56], .30, .75], zen: .48, hor: .56, side: 1.85, clear: .25, haze: .82, flame: 1.9, lamps: .70, bulk: [.62, .75], patch: 0, opens: [.9, .35, .85], steady: .4, ex: 1.06, air: 1, rooms: 1.4 },
+    thaw: { sky: [[.72, .95, 1.28], .42], from: [[1, .86, .66], .85, 1.05], sun: [[1, .82, .54], .22, 1.35], zen: .36, hor: .60, side: 1.45, clear: .66, haze: .40, flame: 1.8, lamps: .20, bulk: [.28, 1.40], patch: .80, opens: [4.2, .42, .74], steady: .5, ex: 1.12, air: 1, rooms: 1.5 }
+  };
 
   // ---------- the light that makes ----------
   // By the sun's height: the open sky, the glow on its side, the sun itself, how the sky looks, how much a flame counts for
@@ -84,18 +104,30 @@
   /** Everything a place needs to be lit. at: {date} or a moment made by when(); w: weather(). */
   function light(date, w) {
     var s = sun(date), m = moon(date), i = 0, a = s.alt; while (i < KEYS.length - 2 && a > KEYS[i + 1][0]) i++;
-    var A = KEYS[i], B = KEYS[i + 1], t = clamp((a - A[0]) / (B[0] - A[0]), 0, 1), c = w.cover, k = function (n) { return Array.isArray(A[n]) ? mix3(A[n], B[n], t) : mix(A[n], B[n], t); };
-    var sky = mul3(k(1), k(2)), glow = mul3(k(3), k(4)), sunl = mul3(k(5), k(6)), zen = k(7), hor = k(8), side = k(9), day = smooth(-7, 3, a);
+    var look = LOOK[w.name], lit = look ? smooth(-3, 5, a) : 0, open = w.open == null ? look ? look.steady : 0 : w.open; // lit: how much of the day's own look there is
+    var A = KEYS[i], B = KEYS[i + 1], t = clamp((a - A[0]) / (B[0] - A[0]), 0, 1), c = w.cover * (1 - lit * open * (look ? look.clear : 0)), k = function (n) { return Array.isArray(A[n]) ? mix3(A[n], B[n], t) : mix(A[n], B[n], t); };
+    var sky = mul3(k(1), k(2)), glow = mul3(k(3), k(4)), sunl = mul3(k(5), k(6)), zen = k(7), hor = k(8), side = k(9), day = smooth(-7, 3, a), bare = lum(sky), full = sunl;
     // under cloud the light comes from everywhere and has little colour; at night it hides moon and stars
     var gs = lum(sky) * mix(1.15, 1.28, day) + lum(glow) * .25 + lum(sunl) * .10, over = mul3(mix3([.66, .88, 1.36], [.92, .98, 1.07], day), gs * mix(1.75, 1, day)), gh = lum(hor) * mix(1.05, .98, day), clear = Math.pow(1 - c, 1.6);
     sky = mix3(sky, over, c); glow = mul3(glow, mix(1, .16, c)); sunl = mul3(sunl, clear);
     zen = mix3(zen, mul3(mix3([.62, .84, 1.40], [.90, .96, 1.06], day), gh * mix(.62, .80, day)), c); hor = mix3(hor, mul3(mix3([.72, .90, 1.28], [.94, .98, 1.05], day), gh), c); side = mix3(side, mix3(mul3(mix3([.80, .92, 1.18], [.96, .98, 1.02], day), gh * 1.05), side, .14 * (1 - day * .6)), c);
     if (w.wet) { zen = mul3(zen, .82); hor = mul3(hor, .86); }
-    if (w.name === "snow" && day > .1) { hor = mix3(hor, mul3([1.04, .99, .86], lum(hor)), .7); zen = mix3(zen, mul3([1.02, .99, .90], lum(zen)), .5); } // low and yellow
+    if (w.name === "snow" && day > .1) { var y = smooth(.1, .4, day); hor = mix3(hor, mul3([1.04, .99, .86], lum(hor)), .7 * y); zen = mix3(zen, mul3([1.02, .99, .90], lum(zen)), .5 * y); } // low and yellow
     var up = smooth(-1, 14, m.alt), dark = 1 - smooth(-9, 0, a), moonl = mul3([.56, .73, 1], .125 * m.lit * up * dark * Math.pow(1 - c, 1.3)); // the moon gives way to the day
     sky = [sky[0] + .010 * m.lit * up * dark * (1 - c * .6), sky[1] + .0145 * m.lit * up * dark * (1 - c * .6), sky[2] + .024 * m.lit * up * dark * (1 - c * .6)];
     zen = [zen[0] + .0016 * m.lit * up * dark * (1 - c), zen[1] + .0030 * m.lit * up * dark * (1 - c), zen[2] + .0065 * m.lit * up * dark * (1 - c)];
-    return { sun: s, moon: m, day: day, dark: dark, sky: sky, glow: glow, sunl: sunl, moonl: moonl, zenith: zen, horizon: hor, side: side, flame: k(10), exposure: k(11), cover: c, stars: dark * dark * Math.pow(1 - c, 2) * (1 - .45 * m.lit * up), evening: s.az > 180 };
+    var out = { sun: s, moon: m, day: day, dark: dark, sky: sky, glow: glow, sunl: sunl, moonl: moonl, zenith: zen, horizon: hor, side: side, flame: k(10), exposure: k(11), cover: c, stars: dark * dark * Math.pow(1 - c, 2) * (1 - .45 * m.lit * up), west: smooth(165, 195, s.az), haze: 1, lamps: 0, bulk: [.70, .60], patch: 0, near: hor, rooms: 1 };
+    return lit > 0 ? byDay(out, look, lit, open, bare, full) : out;
+  }
+  /** The day's own look, over what the sun's height alone would give. */
+  function byDay(L, look, lit, open, bare, full) {
+    var low = smooth(17, 3, L.sun.alt), noon = 1 - low, hue = mix3([1, .97, .92], mix3([1, .74, .60], [1, .66, .40], L.west), low), two = function (p) { return mix(p[1], p[2], open); }, times = function (x, y, q) { return [x[0] * y[0] * q, x[1] * y[1] * q, x[2] * y[2] * q]; };
+    L.sky = mix3(L.sky, mul3(look.sky[0], bare * 1.15 * look.sky[1] * (1 + .14 * noon)), lit); L.glow = mix3(L.glow, times(look.from[0], hue, bare * 2.2 * two(look.from) * (1 + .55 * noon)), lit); L.sunl = mix3(L.sunl, times(full, look.sun[0], two(look.sun)), lit); // rose in the morning, amber before dusk; at noon the sun stands behind the walls, and what lights them comes up from the snow
+    var h = lum(L.horizon), soft = function (x, q) { return mix3(x, [1, 1, 1], q); };
+    L.zenith = mix3(L.zenith, look.clear ? mul3(mix3(look.sky[0], [.36, .74, 1.50], open * look.clear), h * look.zen * (1 + .35 * open * look.clear)) : mul3(L.zenith, look.zen), lit); L.side = mix3(L.side, look.clear ? mul3(soft(hue, .18), h * look.side * (.92 + .16 * open)) : mul3(L.side, look.side), lit); var hor = look.clear ? mul3(soft(look.sky[0], .18), h * look.hor) : mul3(L.horizon, look.hor);
+    L.near = mix3(L.near, mix3(hor, mul3(soft(hue, .12), h * look.side), .66 * look.air), lit); L.horizon = mix3(L.horizon, hor, lit); // near: what hangs in the air on the sun's side
+    L.haze = mix(1, look.haze * (look === LOOK.mist ? 1 - .34 * noon * open : 1), lit); L.flame *= mix(1, look.flame, lit); L.exposure *= mix(1, look.ex, lit); L.rooms = mix(1, look.rooms * (1 - .15 * open), lit); L.lamps = look.lamps * (1 - .6 * open) * lit; L.bulk = [mix(L.bulk[0], look.bulk[0], lit), mix(L.bulk[1], look.bulk[1], lit)]; L.patch = look.patch * lit * (.45 + .55 * open);
+    return L;
   }
 
   // ---------- moments ----------
