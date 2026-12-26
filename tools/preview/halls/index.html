@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Behind the cards, test page</title>
+<meta name="claude:search" content="A private test page for the kanji cards of A Spared Life: a dark corridor drawn live behind a study card, with buttons for a right answer, a wrong one and not knowing. Light and sound answer each press; sliders set the volumes, and switches turn the horror effects and the door off.">
+<style>
+@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+JP:wght@500;600&display=swap");
+:root { color-scheme: dark; --ink: #ede3d2; --ink-2: #b9ab97; --ink-3: #8f8375; --ember: #e5642e; --ember-2: #ff9a5a; --good: #a8c48a; --bad: #e07a62; --line: rgba(236,222,200,.16); --font-ui: "Barlow Condensed", "Segoe UI", sans-serif; --font-story: "Cormorant Garamond", Georgia, serif; --font-jp: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "Noto Serif JP", serif }
+* { box-sizing: border-box; min-width: 0 } html, body { margin: 0; height: 100%; background: #0a0808; color: var(--ink); font: 18px/1.4 var(--font-ui); overflow: hidden } [hidden] { display: none !important }
+@media (prefers-reduced-motion: reduce) { .plate.warm, .plate.dim { animation: none !important } }
+</style>
+<link rel="stylesheet" href="css/reflection.css">
+</head>
+<body>
+<style>
+#app { position: fixed; inset: 0; background: radial-gradient(90% 80% at 30% 40%, #171110, #0a0808 75%); isolation: isolate }
+#desk { position: absolute; inset: 0 0 96px; display: flex; align-items: center; justify-content: center; padding: 24px 40px; overflow: auto } body.on-lamp #desk { justify-content: flex-start }
+.encounter { width: 600px; max-width: 100% } .enc-head { display: flex; justify-content: space-between; gap: 14px; margin-bottom: 8px; padding: 5px 12px; border-radius: 9px; background: rgba(10,9,9,.62); color: #c2b5a2 }
+.plate { position: relative; isolation: isolate; padding: 32px 34px 24px; min-height: 330px; text-align: center; border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(180deg, #1b1615, #141010); box-shadow: 0 18px 50px rgba(0,0,0,.45) }
+.plate::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; z-index: -1; box-shadow: inset 0 0 70px 6px rgba(0,0,0,.62); opacity: var(--dread, 0); transition: opacity 1.4s linear }
+.plate::before { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: radial-gradient(80% 34% at 50% 0%, rgba(255,190,120,.16), transparent 75%); opacity: calc(.25 + var(--warm, 0) * .75); transition: opacity .7s linear }
+.plate.warm { animation: warm 1.1s ease-out } .plate.dim { animation: dim 1.5s ease-out }
+@keyframes warm { 22% { box-shadow: 0 18px 50px rgba(0,0,0,.45), 0 0 0 1px rgba(255,205,140,.45), 0 0 70px rgba(255,180,100,.26) } }
+@keyframes dim { 18% { box-shadow: 0 6px 60px 14px rgba(0,0,0,.85); border-color: rgba(0,0,0,.6) } }
+.word { font: 600 92px/1.15 var(--font-jp); letter-spacing: .06em; margin: 34px 0 20px } .word.small { font-size: 46px; margin: 6px 0 } .read { font: 500 28px/1.3 var(--font-jp); color: var(--ember-2) } .verdict { margin: 10px 0 14px; font-size: 21px } .verdict.good { color: var(--good) } .verdict.bad { color: var(--bad) } .mean { font: 500 32px/1.2 var(--font-story); border-top: 1px solid var(--line); padding-top: 18px }
+body.on-lamp .enc-head { padding: 5px 12px } .ask { color: var(--ink-3) } .acts { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 14px }
+button { font: 600 18px/1 var(--font-ui); color: var(--ink); min-height: 46px; padding: 12px 18px; border: 1px solid var(--line); border-radius: 7px; background: rgba(24,20,19,.90); cursor: pointer } button:hover { border-color: rgba(236,222,200,.45) } button.go { background: var(--ember); border-color: transparent; color: #160b05 } button:focus-visible, input:focus-visible { outline: 2px solid var(--ember-2); outline-offset: 2px } kbd { font: inherit; font-weight: 500; opacity: .75; margin-left: 6px }
+</style>
+<div id="app">
+  <main id="desk"><div class="encounter">
+    <div class="enc-head"><span id="run">0 in a row</span><span id="pace"></span></div>
+    <section class="plate" id="plate" aria-live="polite"></section>
+    <div class="acts" id="acts"></div>
+  </div></main>
+</div>
+<style>
+#panel { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; min-height: 96px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; padding: 12px 24px; background: rgba(12,10,10,.92); border-top: 1px solid var(--line) }
+#panel label { display: grid; gap: 2px; width: 180px } #panel input[type=range] { width: 100%; accent-color: var(--ember); height: 24px; margin: 0 } #panel label span { display: flex; justify-content: space-between } #panel label b { font-weight: 500; color: var(--ink-2) }
+.set { display: flex; gap: 6px } .set button { min-height: 44px; padding: 8px 13px; font-weight: 500 } .set button[aria-pressed=true] { background: rgba(229,100,46,.22); border-color: rgba(255,154,90,.6) } .cap { color: var(--ink-2); margin-right: 4px; align-self: center }
+#open { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; background: #0a0808 } #open h1 { margin: 0; font: 500 46px/1.1 var(--font-story) } #open p { margin: 0; max-width: 560px; font: 500 21px/1.45 var(--font-story); color: var(--ink-2) } #open .go { font-size: 21px; padding: 15px 30px }
+@media (max-width: 860px) { html, body { overflow: auto } #desk { position: relative; inset: auto; min-height: 60vh; padding: 16px } #app { position: relative; min-height: 70vh } #panel { position: static } .word { font-size: 64px } }
+</style>
+<div id="panel">
+  <div class="set" id="horror" role="group" aria-label="Horror effects"><span class="cap">Horror effects</span><button data-v="full" aria-pressed="true">Full</button><button data-v="reduced" aria-pressed="false">Reduced</button><button data-v="off" aria-pressed="false">Off</button></div>
+  <div class="set"><button id="door" aria-pressed="true">Door beside the card</button><button id="voice" aria-pressed="true">Say the word</button></div>
+  <label for="own"><span>Its own sounds <b id="ownT"></b></span><input id="own" type="range" min="0" max="100" value="50"></label>
+  <label for="amb"><span>Around you <b id="ambT"></b></span><input id="amb" type="range" min="0" max="100" value="45"></label>
+  <div class="set" id="more"><span class="cap">Hear</span><button data-k="charge">Bundle</button><button data-k="guard">Shield</button><button data-k="rally">Tenth in a row</button><button data-k="complete">Session done</button></div>
+</div>
+<div id="open"><h1>Behind the cards</h1><p id="note">Real words from the kanji deck, nothing is graded. Say which answer it was, listen, and go on for a while: it depends on how it has been going. Headphones help. Time runs four times as fast as in the game.</p><button class="go" id="start">Begin</button></div>
+<script src="data.js"></script>
+<script src="js/sfx.js"></script>
+<script src="js/hush.js"></script>
+<script src="js/dread.js"></script>
+<script src="js/halls.js"></script>
+<script src="js/reflection_art.js"></script>
+<script src="js/reflection.js"></script>
+<script src="test.js"></script>
+</body>
+</html>
