@@ -18,13 +18,13 @@ from . import camp, chest, effects, portraits, stores
 from .engine import Engine, GameError
 from .lines import Lines, part_of_day
 from .reflection import Reflection
-from .state import GameState, SaveError
+from .state import ANSWER_THEMES, GameState, SaveError
 from .story import StoryBook
 
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.27.0 (Into the White)"
+VERSION = "0.28.0 (Six Ways to Be Right)"
 MIN_SIZE = (820, 520)  # fits a 1366 x 768 laptop at 125% scaling
 DESIGN = (1280, 720)  # the window size the page is laid out for; everything scales from it (D81)
 GEOMETRY_KEY = "hoederer_camp"
@@ -94,6 +94,7 @@ class GameWindow(QDialog):
                 base + "js/bridge.js",
                 base + "js/checker.js",
                 base + "js/sfx.js",
+                base + "js/answers.js",
                 base + "js/volume.js",
                 base + "js/embers.js",
                 base + "js/unease.js",
@@ -240,7 +241,7 @@ class GameWindow(QDialog):
         return {"ok": True}
 
     def _boot_payload(self) -> dict[str, Any]:
-        return {"version": VERSION, "sounds": self._sounds(), **self.cmd_camp()}
+        return {"version": VERSION, "sounds": self._sounds(), "answers": self._answers(), **self.cmd_camp()}
 
     SOUND_KINDS = ("hit", "heavy", "rally", "miss", "fall", "complete", "reveal", "click", "charge", "charge_big",
                    "heal", "heal_strong", "fizzle", "crate", "book", "close", "paper", "seal", "chest", "stamp", "step",
@@ -278,6 +279,15 @@ class GameWindow(QDialog):
 
         out = scan(os.path.join(WEB, "sounds"), "web/sounds")
         out.update(scan(os.path.join(USER_FILES, "sounds"), "user_files/sounds"))
+        return out
+
+    def _answers(self) -> dict[str, dict[str, str]]:
+        """How right and wrong sound, theme by theme: web/sounds/answers/<theme>/<name>.ogg (answers.js, D115)."""
+        out: dict[str, dict[str, str]] = {}
+        for theme in ANSWER_THEMES:
+            folder = os.path.join(WEB, "sounds", "answers", theme)
+            if os.path.isdir(folder):
+                out[theme] = {n[:-4]: f"/_addons/{addon_dir_name()}/web/sounds/answers/{theme}/{n}" for n in sorted(os.listdir(folder)) if n.endswith(".ogg")}
         return out
 
     def cmd_open_sounds(self) -> dict[str, Any]:

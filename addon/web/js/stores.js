@@ -228,8 +228,8 @@
     if (!p) return "";
     var out = "", n = Object.keys(p.satchel || {}).reduce(function (a, k) { return a + p.satchel[k]; }, 0);
     if (p.candle) out += '<span title="The candle: ' + p.candle.left + " minutes of cards left, then +" + p.candle.pay + '">' + icon("candle", 24) + p.candle.left + "′</span>";
-    if (p.sledge) out += '<span title="The sledge: +' + p.sledge.pay + ' on each crate and bundle today">' + icon("sledge", 28) + p.sledge.units + "/" + p.sledge.of + "</span>";
-    if (p.rested) out += '<span title="Rested: the next crate or bundle pays ' + p.rested + ' more">' + icon("tea", 21) + "+" + p.rested + "</span>";
+    if (p.sledge) out += '<span title="The sledge: +' + p.sledge.pay + ' on each crate today">' + icon("sledge", 28) + p.sledge.units + "/" + p.sledge.of + "</span>";
+    if (p.rested) out += '<span title="Rested: the next crate pays ' + p.rested + ' more">' + icon("tea", 21) + "+" + p.rested + "</span>";
     if (p.order) out += '<span title="' + esc(p.order.text) + " Pays " + p.order.pay + '.">' + icon("order", 23) + p.order.done + "/" + p.order.need + "</span>";
     if (n) out += '<span title="The satchel (Tab)">' + icon("satchel", 21) + n + "</span>";
     return out;
@@ -250,7 +250,7 @@
     if (p.order) work.push('<div class="sb-order"><div class="t-eye">The order you opened</div><p>' + esc(p.order.text) + '</p><div class="t-rule"><i class="kept" style="width:' + (100 * p.order.done) / p.order.need + '%"></i></div><p class="t-line"><b>' + p.order.done + "</b> of " + p.order.need + " " + esc(p.order.unit) + " · pays <b>" + p.order.pay + "</b></p></div>");
     if (p.candle) work.push('<p class="t-line">The candle has <b>' + p.candle.left + "</b> minutes of cards left. It pays <b>" + p.candle.pay + "</b> when it goes out.</p>");
     if (p.sledge) work.push('<p class="t-line">On the sledge today: <b>' + p.sledge.units + "</b> of " + p.sledge.of + ", <b>+" + p.sledge.pay + "</b> each.</p>");
-    if (p.rested) work.push('<p class="t-line">You\'re rested. The next crate or bundle pays <b>' + p.rested + "</b> more.</p>");
+    if (p.rested) work.push('<p class="t-line">You\'re rested. The next crate pays <b>' + p.rested + "</b> more.</p>");
     var list = items.map(function (i, k) {
       var burning = (i.id === "candle" && p.candle) || (i.id === "sledge" && p.sledge) || (i.id === "order" && p.order) || (i.id === "tea" && A.G.screen !== "encounter");
       return '<div class="sb-item"><div class="sb-pic">' + icon(i.id, 72) + (i.n > 1 ? "<b>×" + i.n + "</b>" : "") + "</div><div><h3>" + esc(i.name) + "</h3><p>" + esc(i.effect) + "</p></div>" +

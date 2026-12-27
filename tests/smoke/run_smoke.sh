@@ -38,6 +38,7 @@ checks = {"camp rendered": bool(r.get("camp_number")), "the game opens in the ca
           "the sounds are ready in Anki": int(r.get("sound_takes") or 0) >= 30,
           "the recorded sounds load in Anki": int(r.get("sound_recorded") or 0) >= 60,
           "the halls behind the cards are heard in Anki": r.get("halls_takes") == "true,true,true,true",
+          "a theme's sounds are unpacked and played in Anki": r.get("answers_ready") == "26,true,true,true,true,6",
           "what was met behind a card is remembered": r.get("halls_remembered") is True,
           "the window fits the screen": r.get("window_fits") is True and r.get("zoom_set") is True and r.get("zoom_changes") is True,
           "a pinch magnifies the picture and leaves the page's scale alone": float(r.get("pinch_zoom") or 1) > 1.05 and r.get("pinch_factor_kept") is True,

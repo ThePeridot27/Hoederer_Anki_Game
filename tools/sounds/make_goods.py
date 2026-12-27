@@ -7,13 +7,14 @@ He said (27 Dec 2026): both are too much alike, and neither stands out. So here 
 and what is in it. A bundle is something handed over: cloth, paper, keys, small bells. Both are stories of one and a half to three
 seconds with a beginning and an end, and neither is a run of notes like a right answer. Three takes of each.
 """
+import json
 import os
 import sys
 
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from palette import ESC, IDX, MISC, SR, T, V, H, Mix, ah, crush, cut, env, fade, filt, hz, inst, loud, m, noise, notes, opening, pick, r, save, seed, small, speed, sweep, thud, whisper  # noqa: E402
+from palette import ESC, IDX, MISC, SR, USED, T, V, H, Mix, ah, crush, cut, env, fade, filt, hz, inst, loud, m, noise, notes, opening, pick, r, save, seed, small, speed, sweep, thud, whisper  # noqa: E402
 
 RPG, HIT, CAS, SCI, OGA = IDX + "rpg-audio/", IDX + "impact-sounds/", IDX + "casino-audio/", IDX + "sci-fi-sounds/", IDX + "oga-rpg-pack/RPG Sound Pack/"
 STRUCK = V + "Idiophones/Struck Idiophones/"
@@ -500,8 +501,12 @@ def slot(k):
 
 if __name__ == "__main__":
     os.makedirs(sys.argv[1], exist_ok=True)
+    log = os.path.join(sys.argv[1], "used.json")
+    used = json.load(open(log, encoding="utf-8")) if os.path.exists(log) else {}
     for key in (sys.argv[2].split(",") if len(sys.argv) > 2 else GOODS):
         for take in range(3):
             nm = f"{GOODS[key]['kind']}-{key}_{take + 1}"
             seed(nm)
             save(nm, GOODS[key]["make"](take), -15.6)
+            used[nm] = sorted(USED)
+    json.dump(used, open(log, "w", encoding="utf-8"), ensure_ascii=False, indent=0)

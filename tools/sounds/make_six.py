@@ -11,10 +11,14 @@ On top of the libraries of palette.py, SAMPLES holds (each cloned without its hi
     ss14 (space-wizards/space-station-14), tgstation (tgstation/tgstation), cmss13 (cmss13-devs/cmss13),
     Paradise (ParadiseSS13/Paradise): game sounds, CC BY-SA 3.0 unless a file is listed otherwise; Paradise/sound/goonstation
         is CC BY-NC-SA 3.0
+    BeeStation-Hornet (BeeStation/BeeStation-Hornet): its applause, CC BY-SA 3.0
+    salamander (sfzinstruments/SalamanderGrandPiano): Alexander Holm's recordings of a Yamaha C5, CC BY 3.0
+    recital.json, here: two pieces by Chopin as craftonautJP played them (imperfect-piano-performances, CC0): start, end, key, force
     songs/: Kevin MacLeod (incompetech.com), CC BY 4.0, from seanpm2001/Kevin-MacLeod_SoftwareRadioLIBrary
     tools/: VOICEVOX (voicevox_core, its onnxruntime, vvm 0 4 6 15) for the announcers; each voice used has to be credited
 """
 import hashlib
+import json
 import os
 import platform
 import subprocess
@@ -501,11 +505,13 @@ class Clock:
 
 # ================================================================ 4. found tape
 # songs.json: where the beats of the songs lie, in seconds
-import json  # noqa: E402
 _BEATS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "songs.json"), encoding="utf-8"))
 # the beat it starts on (where the band is in), how many beats each right answer goes on, how many it plays, where the best part is
-# and what is on the one that plays when you are right: a slow piano, from chord to chord
-DOCKS = (11.99, 14.83, 17.87, 21.21, 24.76, 27.13, 29.92, 32.50, 34.03, 37.42, 41.34, 43.16, 45.66, 48.68, 51.12, 54.88, 58.32, 61.43)
+# and what is on the one that plays when you are right: somebody's practice, on a real grand piano. The Prelude in A, phrase by phrase, and
+# then the beginning of the Waltz in A minor: where each piece begins
+RECITAL = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "recital.json"), encoding="utf-8"))
+PHRASES = [("prelude", t) for t in (6.45, 13.68, 20.45, 29.08, 32.68, 38.36, 46.74, 49.18, 53.04, 58.84, 61.68, 69.88, 76.18)] + [("waltz", t) for t in (6.38, 10.36, 14.98, 18.74, 31.16)]
+LOWER = 4  # half tones: up there a piano rings like a bell
 TAPES = {"a": ("George Street Shuffle", 16, 8, 7, 88, 13), "b": ("Funky Chunk", 33, 4, 5, 93, 10), "c": ("Sock Hop", 17, 4, 5, 113, 10)}
 
 
@@ -513,6 +519,48 @@ def beats(name, first, k):
     """Where a beat lies, and how long k beats from there are."""
     b = _BEATS[name]["beats"]
     return b[first] - .015, b[first + k] - b[first]
+
+
+_keys = {}
+
+
+def struck(n, force, sec):
+    """One key of the grand, from the recording nearest to it, as hard as it was struck."""
+    if not _keys:
+        import re
+        for f in os.listdir(os.path.join(SAMPLES, "salamander", "Samples")):
+            q = re.match(r"([A-G]#?)(\d)v(5|8|11)\.flac$", f)
+            if q:
+                _keys.setdefault(int(q[3]), {})[("C C# D D# E F F# G G# A A# B".split()).index(q[1]) + 12 * (int(q[2]) + 1)] = "salamander/Samples/" + f
+    those = _keys[5 if force < 54 else 8 if force < 80 else 11]
+    k = min(those, key=lambda q: abs(q - n))
+    x, up = load(those[k]), 2 ** ((n - k) / 12)
+    a = max(0, np.argmax(np.abs(x) > .02) - int(.004 * SR))
+    return speed(x[a:a + int((sec + .1) * up * SR) + 8], up)[:int(sec * SR)]
+
+
+def played(piece, at, sec, down=LOWER, rate=1.0, more=()):
+    """A stretch of the recital, as the pianist played it: every key, how hard, how long, and the wood behind it. more: notes besides."""
+    y = np.zeros((int(sec * SR), 2))
+    for t, e, n, f in [q for q in RECITAL[piece] if at - .03 <= q[0] < at + sec * rate] + [(at + a, at + b, n, f) for a, b, n, f in more]:
+        t0, held = max(0, (t - at) / rate), (e - t) / rate
+        L = min(sec - t0 - .002, max(.3, held + .7))
+        if L < .06:
+            continue
+        x = struck(n - down, f, L)
+        x = x * np.exp(-np.clip(T(len(x)) - held, 0, None) / .14) * (f / 100) ** 1.6
+        q = (np.clip((n - 62) / 60, -.5, .5) + 1) * np.pi / 4
+        for z, at_, w in ((x, t0, 1), (load("salamander/Samples/rel%d.flac" % np.clip(n - down - 20, 1, 88))[:int(.25 * SR)], t0 + held, .05)):
+            i = int(at_ * SR)
+            z = z[:max(0, len(y) - i)]
+            y[i:i + len(z)] += w * np.stack([z * np.cos(q), z * np.sin(q)], axis=1)
+    return y / (np.abs(y).max() + 1e-9)
+
+
+def old_tape(y, top=6000, wow=.0016):
+    """It runs a little unevenly and the very top is gone, but a hammer is still a hammer."""
+    k = 1 + wow * np.sin(2 * np.pi * .8 * T(len(y))) + .3 * wow * np.sin(2 * np.pi * 6.3 * T(len(y)))
+    return both(lambda c: filt(filt(speed(c, k), "high", 70), "low", top, 2), y)
 
 
 def deck(y, good=1.0, wow=.0012):
@@ -539,35 +587,46 @@ def hiss(x, at, sec, v=.02):
 
 
 @theme("tape", "Found tape", "abc", goes_on=18, loud=(-19.0, -15.0, -16.6),
-       right="A soft click, hiss, and somebody plays the piano, slowly, a long time ago, in a room you don’t know. Every right answer lets the same tape run a little further.",
-       tenth="The piano comes out of the tape and into the room, and somewhere at the back a few people clap.",
+       right="A soft click, hiss, and somebody plays a real piano, slowly, a long time ago, in a room you don’t know. Every right answer lets the same tape run a little further.",
+       tenth="The piano sweeps up from its lowest keys to its highest, and a dark hall full of people applauds.",
        wrong="A song, eaten: it drags, it sags, it’s chewed, and the machine stops.")
 class Tape:
     def right(n, v):
-        a = DOCKS[n - 1] - .02
-        x = Mix(3.6)
-        deck_click(x, 0, "play", .30, -2)
-        y = song("Night on the Docks", a, 3.0)
-        y = both(lambda c: fade(filt(c, "low", 2300, 2), .012, 1.5), deck(y, .15, .0032))
+        piece, a = PHRASES[n - 1]
+        x = Mix(3.8)
+        deck_click(x, 0, "play", .25, -2)
+        x.add(cut("salamander/Samples/pedalD1.flac", 0, .4, on=True), .02, .10, 0, .5)
+        y = both(lambda c: fade(c, .002, 1.3), old_tape(played(piece, a, 3.3)))
         put(x, y, .05, 1.0, .5)
-        hiss(x, 0, 2.6, .075)
-        x.add(filt(noise(2.6), "band", [70, 180]) * env(int(2.6 * SR), .1, 1.2), 0, .10, 0, 0)  # the room it was made in
+        hiss(x, 0, 2.6, .045)
+        x.add(filt(noise(2.6), "band", [70, 180]) * env(int(2.6 * SR), .1, 1.2), 0, .06, 0, 0)  # the room it was made in
         if n in (5, 11, 16):  # and somebody in it, who says something
             w = filt(say("正解。", 21, .85, -.08, .5)[::-1], "low", 900)
             x.add(w, .75, .09, -.5, 1.5)
-        return x.out(.16, "near", .8)
+        return x.out(.10, "near", .8)
 
     def tenth(v):
-        x = Mix(7.0)
-        deck_click(x, 0, "play", .30, -2)
-        y = song("Night on the Docks", 63.66, 6.4)
-        near = both(lambda c: fade(c, .012, 2.2), deck(y, 1.0, .001))
-        away = both(lambda c: filt(c, "low", 1400, 2), near)
-        u = np.clip((T(len(near)) - .1) / 1.2, 0, 1)[:, None]
-        put(x, away * (1 - u) + near * u, .05, 1.0, .5)
-        hiss(x, 0, 5, .05)
-        x.add(filt(crowd(3.6, CROWD, .6, 1.8), "low", 2200), 1.7, .20 if v != "b" else .16, -.4 if v == "a" else .4, 2)
-        return x.out(.20, "long", 1.6)
+        x = Mix(8.0)
+        deck_click(x, 0, "play", .25, -2)
+        a, top = (71.76, 2.86) if v == "b" else (49.58, 3.12)  # the waltz goes up there twice; top: when it comes down on its lowest notes
+        rate = 1.12
+        run = [q for q in RECITAL["waltz"] if a - .03 <= q[0] < a + top - .1]
+        more = [(q[0] - a, q[1] - a + .5, q[2] - 12, min(127, q[3] + 6)) for q in run if q[2] > 50]  # the same sweep an octave lower with it
+        more += [(0, 2.6, 40 - 12, 84), (top, top + 4.5, 45 - 12, 96), (top, top + 4.5, 45, 88), (top + .02, top + 4, 52, 70)]
+        y = played("waltz", a, 6.6, LOWER, rate, more)
+        t = T(len(y))
+        y = y * np.interp(t, [0, top / rate, 6.6], [.62, 1.0, .9])[:, None]
+        near = both(lambda c: fade(c, .002, 2.4), old_tape(y, 9500, .0008))
+        thin = both(lambda c: filt(filt(c, "high", 220), "low", 2600), near).mean(axis=1, keepdims=True)
+        u = np.clip((t[:len(near)] - .15) / (top / rate * .8), 0, 1)[:, None]  # out of the little machine and into the hall
+        put(x, thin * (1 - u) + near * u, .05, 1.0, .55)
+        hiss(x, 0, 4, .03)
+        c = cut("BeeStation-Hornet/sound/effects/applause.ogg", .12, None, pitch=-1.5 if v != "c" else -2.5, out=1.6)  # a real audience, a little too slow
+        c = filt(c, "low", 4200)
+        at = top / rate - .25
+        x.add(c, at, .50, -.35, .9)
+        x.add(filt(c[int(.21 * SR):], "low", 2600), at + .06, .34, .45, .9)
+        return x.out(.22, "long", 1.0)
 
     def wrong(k, v):
         name, first, step = TAPES[v][:3]
@@ -894,6 +953,8 @@ if __name__ == "__main__":
     import inspect
     import traceback
     os.makedirs(sys.argv[1], exist_ok=True)
+    log = os.path.join(sys.argv[1], "used.json")  # build_answers.py writes the credits from it
+    used = json.load(open(log, encoding="utf-8")) if os.path.exists(log) else {}
     for key_ in (sys.argv[2].split(",") if len(sys.argv) > 2 else THEMES):
         c = THEMES[key_]
         R, X, W = c.loud
@@ -908,6 +969,8 @@ if __name__ == "__main__":
             seed(nm)
             try:
                 save(nm, make(), level)
+                used[nm] = sorted(USED)
             except Exception as e:  # say all that is wrong at once
                 q = [z for z in traceback.extract_tb(e.__traceback__) if "make_" in z.filename][-1]
                 print("BROKEN", nm, q.lineno, repr(e)[:140], (q.line or "")[:110], flush=True)
+    json.dump(used, open(log, "w", encoding="utf-8"), ensure_ascii=False, indent=0)

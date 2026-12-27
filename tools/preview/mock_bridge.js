@@ -148,7 +148,7 @@
   }
   function dayLedger() { return { answered: 172, supplies_earned: 48, bundles: 5, siege_kept: S.siege.kept, siege_lost: S.siege.lost }; }
   var sidx = 0, studiesDone = 0;
-  window.__mockBoot = function () { return Object.assign({ version: params.get("pyversion") || D.version || "preview", sounds: params.get("sound") ? D.sounds : {} }, camp()); };
+  window.__mockBoot = function () { return Object.assign({ version: params.get("pyversion") || D.version || "preview", sounds: params.get("sound") ? D.sounds : {}, answers: params.get("sound") ? D.answers : {} }, camp()); };
   function G_MODE() { return window.Game && Game._state.mode; }
   window.__mockBridge = function (cmd, a) {
     switch (cmd) {

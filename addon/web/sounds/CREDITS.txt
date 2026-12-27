@@ -1,4 +1,6 @@
-What is heard behind the cards of the Siege and the watch (hit, heavy, rally, miss, fall, guard, charge, charge_big,
+How right and wrong sound (the folder answers/) and the kanji crate (charge_01 to 09): see CREDITS_answers.txt.
+
+What else is heard behind the cards of the Siege and the watch (hit, heavy, rally, miss, fall, guard, charge_big,
 complete, far, deep, halls_music, halls_weight, ambience_halls; v0.25) is made from nothing by a script,
 tools/sounds/make_halls.py: no recordings are in it. It is this add-on's own, music included.
 

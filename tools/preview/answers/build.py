@@ -3,7 +3,7 @@
     SAMPLES=/path/to/libraries python tools/preview/answers/build.py OUT [MADE]
 
 MADE keeps the rendered sounds (about five minutes of work); a folder that is already in it isn't made again.
-Nothing of it goes into the add-on. The spoken words are made by Open JTalk (pip install pyopenjtalk; voice "Mei" of the
+What is in the add-on comes from tools/sounds/build_answers.py. The spoken words are made by Open JTalk (pip install pyopenjtalk; voice "Mei" of the
 MMDAgent project, CC BY 3.0) and stand in for his cards' recordings."""
 import base64
 import json
@@ -45,11 +45,10 @@ def main(out: str, made: str) -> None:
     for key, t in THEMES.items():
         themes.append(dict(id=key, name=t.name, versions=t.versions, goes=t.goes_on, **t.says))
         write(os.path.join(out, "packs", key + ".json"), {n[len(key) + 1:-4]: b64(os.path.join(made, "six", n)) for n in sorted(os.listdir(os.path.join(made, "six"))) if n.startswith(key + "_")})
-    themes.append(dict(id="now", name="As it is now", versions="", right="What the game plays today, to compare.", wrong="The same."))
+    themes.append(dict(id="now", name="The lamps of before", versions="", right="The lamps of before, still in Settings, to compare.", wrong="The same."))
     write(os.path.join(out, "packs", "now.json"), {n: b64(os.path.join(game, n + ".ogg")) for n in NOW})
 
-    goods = [dict(id="now", name="As it is now", about="To compare.")]  # all of them for one thing: the crate of the Siege
-    pack = {f"now_{i}": b64(os.path.join(game, f"charge_0{i}.ogg")) for i in (1, 2, 3)}
+    goods, pack = [], {}  # all of them for one thing: the crate of the Siege (he picked winch, drag and drop, D117)
     for key, g in GOODS.items():
         goods.append(dict(id=key, name=g["name"], about=g["about"]))
         pack.update({f"{key}_{i}": b64(os.path.join(made, "goods", f"{g['kind']}-{key}_{i}.ogg")) for i in (1, 2, 3)})

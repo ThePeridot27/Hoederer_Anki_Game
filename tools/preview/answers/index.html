@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Right and wrong, by ear</title>
-<meta name="claude:search" content="A private listening page for a study game: six themes for right and wrong answers and the tenth in a row (a door, a flooded hall, clocks, a found tape, a radio station, sirens), a session that draws one of them by lot, and twenty-five sounds for the crate of the Siege.">
+<meta name="claude:search" content="A private listening page for a study game: six themes for right and wrong answers and the tenth in a row (a door, a flooded hall, clocks, a found tape, a radio station, sirens), a session that draws one of them by lot, and the sounds for the crate of the Siege.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&family=Cormorant+Garamond:wght@500;600&family=Noto+Serif+JP:wght@500&display=swap">
 <style>
 :root { color-scheme: dark; --bg: #14100f; --slab: #1f1917; --slab2: #2a221f; --ink: #f0e6d6; --ink2: #c4b7a3; --lamp: #ffc27a; --yes: #a9cf86; --no: #ee927b; --line: #43372f; --ui: "Barlow Condensed", "Segoe UI", sans-serif; --story: "Cormorant Garamond", Georgia, serif; --jp: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif }
@@ -40,7 +40,7 @@ label { display: flex; gap: 8px; align-items: center; min-height: 44px } input[t
 </head>
 <body>
 <main>
-<div class="top"><h1>Right and wrong, by ear</h1><p>Your six themes after your last notes. New: doors that creak only when they open, breathing in the flooded hall, a darker church, a quiet piano on the tape, a fainter station, and sirens that are softer and skip. The station’s tenth and the wrong answers of the tape are the ones you liked, untouched. What you choose here is saved with this page, so Claude can read it.</p></div>
+<div class="top"><h1>Right and wrong, by ear</h1><p>New on the found tape: a real grand piano for the right answers, and a tenth that sweeps across the whole keyboard into real applause in a big, empty hall. The other five are as you approved them. All six themes and your three crates are in the game from version 0.28.0 on; this page is for listening to them apart.</p></div>
 <div id="stage">
   <div id="now"><div id="what" aria-live="polite">Press anything to begin.</div><div id="word" lang="ja" aria-hidden="true"></div><div id="lamps" aria-hidden="true"></div></div>
   <div id="bar"><div id="tabs"><button data-tab="answers" aria-pressed="true">The six themes</button><button data-tab="session" aria-pressed="false">A session</button><button data-tab="crate" aria-pressed="false">Siege crate</button><button data-tab="mine" aria-pressed="false">My choice</button></div>
@@ -50,7 +50,7 @@ label { display: flex; gap: 8px; align-items: center; min-height: 44px } input[t
 <div data-page="session" hidden><section id="play"><div><h2 id="drawn">A session</h2><p id="about">Answer with the arrow keys or the buttons. The theme stays until you start the next session.</p></div><div class="two"><button class="play w" data-say="wrong">Wrong<kbd>←</kbd></button><button class="play r" data-say="right">Right<kbd>→</kbd></button></div><button id="again">Next session, another theme</button></section></div>
 <div data-page="crate" hidden><section class="group"><div class="ghead"><h2>The crate of the Siege</h2><label><input type="checkbox" class="inplace">After a right answer and its word</label></div><p class="lead">One sound for every ten kanji. Pick your favourite, or a few that take turns. Each has three versions, and pressing again plays the next one.</p><div class="cards goods" id="crates"></div></section></div>
 <div data-page="mine" hidden><div id="list"></div></div>
-<p class="small">Nearly everything here is a recording. Public domain: the Versilian Community Sample Library, VSCO 2, Kenney, artisticdude, and clips of ESC-50. CC BY-SA 3.0: the sound libraries of Space Station 14, tgstation, CM-SS13 and Paradise and their contributors (a few of them, first made for Goonstation, CC BY-NC-SA 3.0). Music: Kevin MacLeod (incompetech.com), CC BY 4.0. Announcers: VOICEVOX:青山龍星, VOICEVOX:No.7, VOICEVOX:玄野武宏, VOICEVOX:剣崎雌雄. The words said after an answer: Open JTalk, voice “Mei”, MMDAgent project, CC BY 3.0. In the game the word is your card’s own recording, and no key ever waits for a sound.</p>
+<p class="small">Nearly everything here is a recording. Public domain: the Versilian Community Sample Library, VSCO 2, Kenney, artisticdude, clips of ESC-50, and craftonautJP’s recital of Chopin. CC BY-SA 3.0: the sound libraries of Space Station 14, tgstation, CM-SS13 and Paradise and their contributors (a few of them, first made for Goonstation, CC BY-NC-SA 3.0). The applause: BeeStation, CC BY-SA 3.0. The piano: Salamander Grand Piano by Alexander Holm, CC BY 3.0. Music: Kevin MacLeod (incompetech.com), CC BY 4.0. Announcers: VOICEVOX:青山龍星, VOICEVOX:No.7, VOICEVOX:剣崎雌雄. The words said after an answer: Open JTalk, voice “Mei”, MMDAgent project, CC BY 3.0. In the game the word is your card’s own recording, and no key ever waits for a sound.</p>
 </main>
 <script>
 {
@@ -129,7 +129,7 @@ label { display: flex; gap: 8px; align-items: center; min-height: 44px } input[t
     [...$("#lamps").children].forEach((x, j) => x.classList.toggle("on", !quiet && k !== "wrong" && j < (k === "tenth" ? 10 : n)));
     if (!quiet) $("#what").textContent = names[id] + (k === "wrong" ? ": wrong" : k === "tenth" ? ": the tenth in a row" : n === 1 ? ": right" : `: right, ${n} in a row`);
     $("#word").textContent = ""; if (!w) return Math.min(1.6, b.duration);
-    const at = id === "now" ? .32 : k === "tenth" ? 1.6 : .85; hold.gain.setTargetAtTime(.12, t + at - .12, .035); hold.gain.setTargetAtTime(1, t + at + w.duration + .05, .3); playing.push(sound(w, out, t + at, 1.15));
+    const at = id === "now" ? .32 : k === "tenth" ? 1.2 : .6; hold.gain.setTargetAtTime(.12, t + at - .12, .035); hold.gain.setTargetAtTime(1, t + at + w.duration + .05, .3); playing.push(sound(w, out, t + at, 1.15));
     setTimeout(() => { if (busy === mine && !quiet) $("#word").textContent = WORDS[i][0]; }, at * 1000); return at + w.duration;
   }
   function right(id) { run[id] = run[id] % 10 + 1; return answer(id, run[id] === 10 ? "tenth" : "right", run[id]); }

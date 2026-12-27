@@ -36,6 +36,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "sfx_volume": 0.5,
     "ambience": True,  # the camp around you; empty halls (Siege, watch) or a fire (medic's shelf) under the cards
     "amb_volume": 0.35,  # how loud that is, apart from the game's own sounds (sfx_volume)
+    "answer_theme": "lot",  # how right and wrong sound in the Siege and the watch: lot | one of ANSWER_THEMES | lamps (D115)
+    "answers_last": [],  # the themes of the last two sessions
     "quick_mode": False,
     "reduce_motion": False,
     "field_overrides": {},  # note type name -> {role: field}
@@ -77,6 +79,7 @@ STUDY_MINUTES = 30  # a day's work: 30 minutes of answers on any deck (D67)
 FACED_DAYS = 3  # a frayed shelf card met on this many days earns Respect, whatever the grade (D74)
 MARGIN_DAYS = 3  # shelf days for each of Ilse's margin notes (D76)
 SHELF_DAY_CARDS = 10  # a shelf day: at least one crate's worth of cards
+ANSWER_THEMES = ("door", "pool", "clock", "tape", "signal", "siren")  # answers.js; folders in web/sounds/answers
 UI_ZOOMS = (90, 100, 110, 125)
 STUDIES_ROLES = ("question", "label", "badge", "hide")
 
@@ -497,6 +500,10 @@ class GameState:
             raise ValueError("Unknown way to draw the camp")
         if key == "horror_effects" and value not in ("full", "reduced", "off"):
             raise ValueError("Unknown horror setting")
+        if key == "answer_theme" and value not in ("lot", "lamps", *ANSWER_THEMES):
+            raise ValueError("Unknown sound theme")
+        if key == "answers_last":
+            value = [t for t in value if t in ANSWER_THEMES][-2:]
         if key == "studies_commit" and value not in ("think", "short", "type"):
             raise ValueError("Unknown answer style")
         if key == "studies_goal":

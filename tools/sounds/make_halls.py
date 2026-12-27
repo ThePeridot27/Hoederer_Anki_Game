@@ -15,7 +15,6 @@ soft, and sfx.js holds it down while the word is spoken. tests/test_sounds.py me
   rally        every tenth: the breakers of the whole hall, one behind the other
   miss, fall   a lamp goes; and a word lost in the Siege, where something below gives a little too
   guard        the shield: the light falters and holds
-  charge       a bundle: a door opens on a lit room, and closes again
   charge_big   the Siege broken: every door
   complete     the end of a session: out into the open air
   ambience_halls, halls_music, halls_weight   loops: the air, music from a room one never finds, and what presses
@@ -425,32 +424,6 @@ if want("halls_weight"):
     write("halls_weight", y / np.abs(y).max() * .50, 2)
 
 # ---------------------------------------------------------------- larger things
-if want("charge"):
-    for i, bars in enumerate((SONG[0:2], SONG[4:6], SONG[8:10], SONG[12:14])):
-        tune = play(bars, lambda f, s, v: key(f, s, v, .8), 1.0)
-        x = zeros(4.3)
-        put(x, tune[:int(3.9 * SR)], .30)
-        for f, v in ((B, .10), (2 * D, .075), (2 * F, .07), (4 * B, .04)):  # and the warmth of a room with people in it: there from the first crack
-            put(x, swell(f, 3.9, v, .16), .16)
-        n = len(x)
-        t = T(n)
-        wet = room(x, .35, "near")[:n]
-        shut, open_ = filt(wet, "low", 260), filt(wet, "low", 5200)
-        k = np.clip((t - .16) / .5, 0, 1) ** 1.5 * np.clip((3.15 - t) / .55, 0, 1) ** 1.2  # how far the door stands open
-        y = shut * (.35 * np.clip(t / .1, 0, 1) * np.clip((4.2 - t) / .8, 0, 1))[:, None] + open_ * k[:, None]
-        z = zeros(4.6)
-        put(z, tick(980, .40, .8), 0)
-        put(z, filt(clunk(.60), "low", 2400), .055)
-        put(z, air(1.1, 260, 1500) * np.sin(np.linspace(0, np.pi, int(1.1 * SR))) ** 2, .10, .10)
-        put(z, filt(clunk(.55), "low", 900), 3.18)
-        put(z, tick(760, .18, .4), 3.24)
-        z = room(z, .35, "long", .15, 1.5)
-        m = max(len(z), n)
-        o = np.zeros((m, 2))
-        o[:len(z)] += z
-        o[:n] += y / np.abs(y).max() * .75
-        done("charge", i + 1, o[:int(5.2 * SR)], .62)
-
 if want("charge_big"):
     x = zeros(13)
     y = np.zeros((int(15 * SR), 2))

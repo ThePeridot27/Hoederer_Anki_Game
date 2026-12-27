@@ -4,7 +4,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.27.0"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.28.0"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -139,13 +139,14 @@
     var says = (s.autoplay_word_audio && (c.word_audio || []).length) || (s.autoplay_sentence_audio && (c.sentence_audio || []).length);
     if (!says) return;
     // the answer's own sound first, then the word, with everything else held down: at the same instant, one covered the other
-    try { if (window.Sfx) Sfx.duck(3); } catch (e) { /* audio is optional */ }
+    var at = 0.32;
+    try { if (window.Answers) at = Math.max(at, Answers.wait()); if (window.Sfx) Sfx.duck(3 + at, at); } catch (e) { /* audio is optional */ }
     setTimeout(function () {
       if (G.card !== c) return;
       var p = s.autoplay_word_audio ? play(c.word_audio) : Promise.resolve();
       if (s.autoplay_sentence_audio) p = p.then(function () { return G.card === c ? play(c.sentence_audio) : null; });
       p.then(function () { if (G.card === c) sfx("unduck"); });
-    }, 320);
+    }, at * 1000);
   }
 
   // ---------- boot & camp ----------
@@ -195,7 +196,7 @@
     G.loadedVersion = String(data.version || "");
     G.restart = G.loadedVersion.split(" ")[0] !== APP_VERSION;
     applyCamp(data);
-    try { if (window.Sfx) { Sfx.setOverrides(data.sounds || {}); Sfx.prepare(); } } catch (e) { /* audio is optional */ }
+    try { if (window.Sfx) { Sfx.setOverrides(data.sounds || {}); Sfx.prepare(); if (window.Answers) Answers.init(data.answers, data.sounds); } } catch (e) { /* audio is optional */ }
     if (window.Embers) Embers.start($("#embers"));
     if (window.Stage) Stage.init($("#app"), function (z) { toast(Math.round(z * 100) + "%" + (z > 1 ? " · Ctrl+0 to go back" : ""), 900); });
     Volume.begin({ G: G, kbd: kbd, heard: heard, save: function (k, v) { return saveSetting(k, v); } });
@@ -535,12 +536,16 @@
   function hallsBegin() {
     var h = (G.camp || {}).halls || { seen: {}, day: 0 }, s = G.settings || {}; hallsEnd(); if (G.mode === "studies" || !window.Dread) return;
     document.body.classList.add("on-halls");
+    try { // how right and wrong sound today: by lot, unlike the last two sessions
+      var theme = window.Answers && s.sfx_volume !== 0 && Answers.begin({ want: s.answer_theme || "lot", before: s.answers_last || [] });
+      if (theme) { s.answers_last = (s.answers_last || []).concat(theme).slice(-2); Bridge.call("settings.set", { key: "answers_last", value: s.answers_last }).catch(function () { /* it may only come again a little sooner */ }); }
+    } catch (e) { /* audio is optional */ }
     Reflection.deep(h.deep); G.touched = sec(); G.rhythm = []; G.hallClock = setInterval(hallTick, 1000);
     G.dread = Dread.make({ horror: s.horror_effects || "full", tier: ((G.camp || {}).clarity || {}).tier || 0, depth: h.deep, day: h.day, seen: h.seen, door: function () { return G.hall; }, still: !!(s.reduce_motion || s.quick_mode),
       remember: function (id) { h.seen[id] = h.day; Bridge.call("halls.seen", { id: id }).catch(function () { /* it may only come again a little sooner */ }); } });
     hallMood(true);
   }
-  function hallsEnd() { G.dread = null; clearInterval(G.hallClock); document.body.classList.remove("on-halls"); }
+  function hallsEnd() { try { if (window.Answers) Answers.end(); } catch (e) { /* audio is optional */ } G.dread = null; clearInterval(G.hallClock); document.body.classList.remove("on-halls"); }
   /** How it stands now, for everything that shows or sounds it. */
   function hallMood(fresh) {
     if (!G.dread) return null; var m = { dread: G.dread.value, warm: (1 - Math.pow(0.8, G.momentum)) * (1 - 0.8 * G.dread.value), arc: G.dread.arc, now: fresh }; Reflection.mood(m); if (window.Halls) Halls.mood(m);
@@ -564,13 +569,15 @@
     G.touched = t; Reflection.flinch();
   }
   window.addEventListener("keydown", looked, { capture: true, passive: true }); window.addEventListener("pointermove", looked, { capture: true, passive: true });
+  /** The theme of this session says it (answers.js), if it can. */
+  function answered(what, a, b) { try { return !!(window.Answers && Answers[what](a, b)); } catch (e) { return false; } }
   function hallRight() { // relief: the light runs, what pressed lets go
-    flash("warm"); sfx("hit", G.momentum); var r = G.dread && G.dread.right(G.momentum, sec()), m = hallMood(); if (m && window.Halls) { Halls.ease(m); if (r.eased) Halls.release(); }
+    flash("warm"); if (!answered("right", G.momentum)) sfx("hit", G.momentum); var r = G.dread && G.dread.right(G.momentum, sec()), m = hallMood(); if (m && window.Halls) { Halls.ease(m); if (r.eased) Halls.release(); }
     Reflection.show(true, false, r || {}); autoplay();
   }
   function hallMiss(held) {
     var d = G.dread && G.dread.miss({ guess: !!(G.check && G.check.typed), card: G.card.cid }, sec()); flash("dim"); hallMood();
-    sfx(held ? "guard" : G.mode === "siege" ? "fall" : "miss"); Reflection.show(false, G.mode === "siege" && G.card.kind === "review", d || {}); autoplay();
+    if (!answered("wrong", held, G.mode === "siege")) sfx(held ? "guard" : G.mode === "siege" ? "fall" : "miss"); Reflection.show(false, G.mode === "siege" && G.card.kind === "review", d || {}); autoplay();
   }
   /** The end of a sitting: the lights of the kanji that were answered, then the summary. */
   function sessionEnd(res) {
@@ -624,6 +631,7 @@
       else G.phase = G.mode === "contract" && G.card.kind === "new" ? "dossier" : "prompt";
       G.shownAt = performance.now();
       G.cardKey = G.card.cid + "." + Math.round(G.shownAt);
+      if (window.Answers) Answers.settle();
       $("#screen").scrollTop = 0; // a long card before this one may have been read to its end
       var on = G.dread && G.phase === "prompt" ? G.dread.next(sec()) : {}; G.otherPlace = !!on.other;
       hallMood(); renderEncounter(); if (on.moment) hallMoment(on.moment, 1.2 + Math.random() * 3);
@@ -845,7 +853,7 @@
         if (res.paid) {
           G.supplies += res.paid; setSupplies();
           s.paid = (s.paid || 0) + res.paid;
-          var bundle = payLine(res, "A bundle of supplies");
+          var bundle = payLine(res, "A crate of supplies");
           toast(bundle.text, 2200);
           sfx(bundle.sound || "charge");
         }
@@ -871,7 +879,7 @@
     });
   }
 
-  // What an answer brought: its crate or bundle, and what the stall's things added (D86).
+  // What an answer brought: its crate, and what the stall's things added (D86).
   var EXTRA = { sledge: "on the sledge", tea: "after the tea", pot: "from the warm pot", baskets: "for both baskets", whetstone: "for a frayed card", candle: "The candle is out", order: "The order is done" };
   function payLine(res, what) {
     var extras = res.extras || [], more = extras.reduce(function (a, e) { return a + e.n; }, 0), base = res.paid - more;
@@ -962,7 +970,7 @@
     if (wb) { G.supplies += wb; setSupplies(); }
     var dl = res.day_ledger || {};
     extra += '<div class="facts">Supplies today: <b>' + fmt(dl.supplies_earned || 0) + "</b>" +
-      (dl.bundles ? " · " + fmt(dl.bundles) + " bundle" + (dl.bundles === 1 ? "" : "s") : "") +
+      (dl.bundles ? " · " + fmt(dl.bundles) + " crate" + (dl.bundles === 1 ? "" : "s") : "") +
       (wb ? " · <b>+" + wb + "</b> for finishing the " + (siege ? "day's share" : "watch") : "") +
       (res.siege_bonus ? " · <b>+" + res.siege_bonus + "</b> for " + (G.camp.past_siege ? "finishing the count" : "breaking the Siege") : "") + "</div>";
     if (res.siege_bonus) { G.supplies += res.siege_bonus; setSupplies(); }
@@ -1347,8 +1355,9 @@
         '<div class="setting wide"><div class="vol-set">' + Volume.sliders() + '<p class="desc">Around you: the camp, what is heard behind the cards of the Siege and the watch, the fire at the medic\'s shelf, the rooms in Reflection. ' + kbd(",") + " and " + kbd(".") + " turn it down and up from anywhere.</p></div></div>",
         setting("Play word audio", "When the answer is shown.", toggle("autoplay_word_audio")),
         setting("Play sentence audio", "After the word audio.", toggle("autoplay_sentence_audio")),
-        setting("Sound test", "Each press plays a different take. The first six belong to the medic's shelf, the rest to the Siege and the watch. Press Heal five times, or Right ten times, to hear their tunes.", '<div class="snd-test">' +
-          [["reveal", "Page"], ["heal", "Heal"], ["heal_strong", "Fifth in a row"], ["fizzle", "Missed"], ["crate", "Crate"], ["close", "Shelf done"], ["hit", "Right"], ["heavy", "Fifth in a row"], ["rally", "Tenth in a row"], ["miss", "Wrong"], ["guard", "Shield"], ["charge", "Bundle"], ["complete", "Session done"]].map(function (k) {
+        setting("Right and wrong", "How your answers sound in the Siege and at the watch.", pickOne("answer_theme", [["lot", "A new theme each session"]].concat(window.Answers ? Answers.ORDER.map(function (t) { return [t, "Always: " + Answers.NAMES[t]]; }) : [], [["lamps", "Lamps, as it was"]]), s.answer_theme || "lot")),
+        setting("Sound test", "Each press plays a different take. The first six belong to the medic's shelf, the rest to the Siege and the watch. The lamps are for when you choose them above; press Heal five times, or Lamp ten times, to hear their tunes.", '<div class="snd-test">' +
+          [["reveal", "Page"], ["heal", "Heal"], ["heal_strong", "Fifth in a row"], ["fizzle", "Missed"], ["crate", "Crate"], ["close", "Shelf done"], ["charge", "Kanji crate"], ["hit", "Lamp"], ["heavy", "Fifth lamp"], ["rally", "Tenth lamp"], ["miss", "Lamp out"], ["guard", "Shield"], ["complete", "Session done"]].map(function (k) {
             return '<button class="ep-act" data-action="snd" data-k="' + k[0] + '">' + k[1] + "</button>";
           }).join("") + '<button class="ep-act" data-action="snd-folder">Your sounds…</button></div>'),
       ]) +

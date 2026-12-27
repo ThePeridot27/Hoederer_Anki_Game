@@ -54,7 +54,7 @@
   }
   function supplies(c, word) {
     var t = c.lang_today || {};
-    return '<p class="t-line">Today <b>' + U.fmt(t.cards || 0) + "</b> " + word + (t.bundles ? " · " + plural(t.bundles, "bundle") : "") + " · next bundle in <b>" + (t.to_next_bundle || 10) + "</b>" +
+    return '<p class="t-line">Today <b>' + U.fmt(t.cards || 0) + "</b> " + word + (t.bundles ? " · " + plural(t.bundles, "crate") : "") + " · next crate in <b>" + (t.to_next_bundle || 10) + "</b>" +
       (t.watch_done ? ' · <b class="good">done for today</b>' : " · finishing pays <b>+" + (t.watch_bonus || 10) + "</b>") + "</p>";
   }
   function siege(c) {

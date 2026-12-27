@@ -274,6 +274,37 @@ def main() -> int:
         check("the halls end with the session", ev(pg, "!Halls.on && !Game._state.dread && !document.body.classList.contains('on-halls') && !LK.hall.m"))
         pg.close()
 
+        # ---- how right and wrong sound: a theme for the session (answers.js, D115)
+        pg = page("state=siege&endless=1&sound=1")
+        pg.keyboard.press("Enter")
+        pg.wait_for_timeout(400)
+        for _ in range(80):
+            if ev(pg, "Answers._state().ready >= (Answers.theme === 'tape' ? 26 : Answers._state().of)"):
+                break
+            pg.wait_for_timeout(100)
+        first = ev(pg, "Answers.theme")
+        check("a session has a theme, and its sounds are unpacked", first and ev(pg, "Answers._state().ready >= 23"), ev(pg, "Answers._state()"))
+        answer(pg)
+        at = ev(pg, "[Answers._state().now, Answers.wait(), Sfx.lastHit()[0]]")
+        check("a right answer is said by the theme, and the word waits for it", at[0].startswith("right_1") and at[1] == .6 and at[2] == "answers", at)
+        pg.keyboard.press("Enter")
+        pg.wait_for_timeout(250)
+        check("on the next card it lets go", ev(pg, "Answers._state().now") is None)
+        answer(pg, "ちがいます")
+        check("so is a wrong one", str(ev(pg, "Answers._state().now")).startswith("wrong_"), ev(pg, "Answers._state()"))
+        pg.keyboard.press("Enter")
+        pg.wait_for_timeout(250)
+        pg.evaluate("Game._state.momentum = 9")
+        answer(pg)
+        check("and the tenth in a row", str(ev(pg, "Answers._state().now")).startswith("tenth_") and ev(pg, "Answers.wait()") == 1.2, ev(pg, "Answers._state()"))
+        check("three crates take turns", ev(pg, "(() => { const k = []; for (let i = 0; i < 40; i++) { Sfx.charge(); k.push(Sfx._crate()); } return k.every((x, i) => !i || x !== k[i - 1]) && new Set(k).size === 3; })()"))
+        pg.keyboard.press("Escape")
+        pg.wait_for_timeout(200)
+        pg.click("[data-action=fall-back]")
+        pg.wait_for_timeout(300)
+        check("the theme ends with the session, and is remembered", ev(pg, "!Answers.theme && Game._state.settings.answers_last.slice(-1)[0]") == first, ev(pg, "Game._state.settings.answers_last"))
+        pg.close()
+
         # ---- beyond the cards: Reflection, the lights after a session, the camp
         pg = page("state=siege&lamp=1&lights=1&endless=1&deep=.9")
         pg.evaluate("window.__steps = []; Hush.tread = (v, back) => { __steps.push(!!back); }; Game._state.settings.horror_effects = 'full'; Reflection.options(Game._state.settings); Reflection.deep(.9)")

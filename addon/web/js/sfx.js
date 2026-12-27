@@ -2,14 +2,17 @@
  * code, and stand in for any recording that can't load.
  *
  * The Siege and the watch (D108) have one set, all of it made by tools/sounds/make_halls.py: empty halls, not a battle.
+ * How right and wrong sound is answers.js now: six themes, one a session. hit to guard are the lamps of before; they are played
+ * when that is chosen in the settings, and when a theme isn't unpacked in time.
  *   hit, heavy, rally      right answers: a lamp catches (in order, the ten make a tune), a chord every fifth, every tenth
  *                          the breakers of the whole hall
  *   miss, fall             a lamp goes; a word lost in the Siege
  *   guard                  the shield takes a miss: the light falters and holds
- *   charge, charge_big     a bundle: a door opens on a lit room; the Siege broken
+ *   charge                 the crate of every tenth kanji: down on chains, dragged up to you, or set down hard (D117)
+ *   charge_big             the Siege broken
  *   complete               a session done: out into the open air
  *   far, deep              now and then, seldom (halls.js)
- * What answers a card there is held down while the word is spoken (hold, duck): its first third of a second says it all.
+ * What answers a card there is held down while the word is spoken (hold, duck): what comes before the word says it all.
  *   heal, heal_strong      right answers on the medic's shelf: one written tune, a note at a time, a chord every fifth
  *   fizzle, shield         a card missed on the shelf: two low plucked notes; the shield takes it
  *   reveal, book, close    a page turned, the shelf opened, the shelf closed
@@ -32,6 +35,7 @@
   var bank = {}; // kind -> [AudioBuffer]
   var melody = null; // the medic's shelf: where the tune is
   var note = -1; // the halls: where theirs is
+  var crateKind = null; // which of the three crates came last
   var last = {}; // kind -> index played last
   var overrides = {}; // kind -> [url]
   var ready = null;
@@ -233,7 +237,9 @@
   }
 
   /** A recorded take or loop that somebody else plays (halls.js): fetched when it is wanted, and not kept. */
-  function take(name, i) { var u = (overrides[name] || [])[i || 0]; return u ? decodeUrl(u).catch(function () { return null; }) : Promise.resolve(null); }
+  function take(name, i) {
+    if (name === "answers") return Promise.resolve(window.Answers ? Answers.sound(i) : null); var u = (overrides[name] || [])[i || 0]; return u ? decodeUrl(u).catch(function () { return null; }) : Promise.resolve(null);
+  }
 
   // made only when first heard: rendering it takes a slow laptop a moment
   function prepareAmbience(k) {
@@ -318,13 +324,14 @@
       }
     },
     setOverrides: function (map) { overrides = map || {}; ready = null; bank = {}; ambReady = {}; },
-    /** A word is about to be spoken by Anki's own player: step back from it for a moment. */
-    duck: function (seconds) {
+    /** A word is about to be spoken by Anki's own player, so many seconds from now (at): step back from it for a moment. */
+    duck: function (seconds, at) {
+      at = at || 0.32;
       if (!ctx || !ambOut) return;
       var t = ctx.currentTime, g = ambOut.gain;
       g.cancelScheduledValues(t); g.setTargetAtTime(0.35, t, 0.08); g.setTargetAtTime(1, t + (seconds || 2.2), 0.5);
-      // what answered the card has said it by the time the word begins (0.32 s): what still rings steps far back
-      var h = hold.gain; h.cancelScheduledValues(t); h.setValueAtTime(1, t); h.setTargetAtTime(0.12, t + 0.2, 0.035); h.setTargetAtTime(1, t + (seconds || 2.2), 0.4); speaking = t + (seconds || 2.2);
+      // what answered the card has said it by the time the word begins: what still rings steps far back
+      var h = hold.gain; h.cancelScheduledValues(t); h.setValueAtTime(1, t); h.setTargetAtTime(0.12, t + at - 0.12, 0.035); h.setTargetAtTime(1, t + (seconds || 2.2), 0.4); speaking = t + (seconds || 2.2);
     },
     /** The word has been spoken: everything may come back. */
     unduck: function () {
@@ -333,9 +340,9 @@
     },
     /** Whether a word is being spoken now. */
     get speaking() { return !!ctx && speaking > ctx.currentTime; },
-    /** The last note a right answer played: [kind, take]. */
-    lastHit: function () { return last.hit == null ? null : ["hit", last.hit]; },
-    take: take, takes: function (name) { return (overrides[name] || []).length; }, get volume() { return volume; }, get wanted() { return ambienceOn && around > 0; },
+    /** What the last right answer sounded like: [kind, take]. */
+    lastHit: function () { if (window.Answers && Answers.last) return ["answers", Answers.last]; return last.hit == null ? null : ["hit", last.hit]; },
+    decode: decodeUrl, take: take, takes: function (name) { return (overrides[name] || []).length; }, get volume() { return volume; }, get wanted() { return ambienceOn && around > 0; },
     /** The game's own outputs, for sounds made elsewhere (hush.js): out is limited, amb is ducked under a spoken word. */
     bus: function () { var c = ac(); return c ? { ctx: c, out: out, amb: ambOut, hold: hold } : null; },
     prepare: prepare,
@@ -352,8 +359,11 @@
     guard: function () { play("guard"); },
     /** "I didn't know what it means" is an honest answer: a page, nothing more. */
     honest: function () { play("click", { gain: 0.6 }); },
-    // a bundle of kanji; the big one when the Siege breaks
-    charge: function (big) { play(big ? "charge_big" : "charge"); },
+    // a crate for ten kanji: three kinds take turns, in three takes each; the big one when the Siege breaks
+    charge: function (big) {
+      var n = (bank.charge || []).length; if (big || n !== 9) { play(big ? "charge_big" : "charge"); return; }
+      crateKind = crateKind == null ? Math.floor(Math.random() * 3) : (crateKind + 1 + Math.floor(Math.random() * 2)) % 3; play("charge", { take: crateKind * 3 + Math.floor(Math.random() * 3) });
+    },
     // the medic's shelf: a tune, one note to a card. Every fifth in a row closes the phrase with a chord. A miss ends the
     // phrase early; the next card begins the next one, so a bad patch never plays the same opening over and over.
     heal: function (run) {
@@ -390,7 +400,7 @@
     complete: function () { play("complete"); },
     _output: function () { return { state: ctx && ctx.state, latency: ctx && ctx.baseLatency, busy: !!(ctx && out) }; },
     _count: function () { var n = 0; for (var k in bank) n += bank[k].length; return n; },
-    _decoded: function () { return decoded; },
+    _decoded: function () { return decoded; }, _crate: function () { return crateKind; },
     // for checks: render every kind offline and return the buffers
     _renderAll: function () {
       var out = {};

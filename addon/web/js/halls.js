@@ -9,7 +9,7 @@ window.Halls = (function () {
   "use strict";
   var bus = null, ctx = null, all = null, on = false, opt = { horror: "full" }, now = { warm: 0, dread: 0 }, L = {}, asked = 0, farAt = 0, clock = 0, held = [], still = 0, lastFar = -1;
   var smooth = function (a, b, x) { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
-  function loud() { return 0.75 * (window.Sfx && Sfx.loud ? Sfx.loud(window.Volume ? Volume.around() : .35) : .1); }
+  function loud() { return 0.75 * (window.Answers ? Answers.calm : 1) * (window.Sfx && Sfx.loud ? Sfx.loud(window.Volume ? Volume.around() : .35) : .1); }
   function layer(name, make) { // a loop with its own gain, playing from somewhere in the middle
     var mine = asked; return Sfx.take(name).then(function (b) {
       if (!b || mine !== asked || !on) return; var s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; make(s, g); s.start(ctx.currentTime, Math.random() * b.duration); L[name] = { s: s, g: g, f: make.filter }; mood();
