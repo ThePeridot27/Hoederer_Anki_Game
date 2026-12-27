@@ -31,7 +31,7 @@ label { display: flex; gap: 8px; align-items: center; min-height: 44px } input[t
 .ten { font-weight: 500; font-size: 17px; color: var(--ink2); background: none; border: 0; text-align: left; padding: 6px 0; text-decoration: underline; text-decoration-color: #6d5b4c; text-underline-offset: 4px } .ten:hover { color: var(--ink) }
 
 [data-page=answers] { margin-top: 26px } #play { display: grid; gap: 22px; margin-top: 34px; padding: 26px 28px; background: var(--slab); border-radius: 10px } #play p { margin-top: 8px; max-width: 74ch; min-height: 2.8em } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px } .two .play { min-height: 120px; font-size: 28px } #again { justify-self: start }
-#list { display: grid; gap: 22px; margin-top: 28px } .kept { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 10px 20px; align-items: center } .chips { display: flex; flex-wrap: wrap; gap: 8px } .chip { display: flex } .chip button:first-child { border-radius: 7px 0 0 7px } .chip button:last-child { border-radius: 0 7px 7px 0; border-left: 0; font-weight: 400; color: var(--ink2) } .actions { display: flex; flex-wrap: wrap; gap: 10px } #copy { background: var(--lamp); border-color: var(--lamp); color: #23170c }
+#list { display: grid; gap: 22px; margin-top: 28px } .kept { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 10px 20px; align-items: center } .chips { display: flex; flex-wrap: wrap; gap: 8px } .chip { display: flex } .chip button:first-child { border-radius: 7px 0 0 7px } .chip button:last-child { border-radius: 0 7px 7px 0; border-left: 0; font-weight: 400; color: var(--ink2) } .actions { display: flex; flex-wrap: wrap; gap: 10px } #saved { align-self: center; color: var(--ink2) } #copy { background: var(--lamp); border-color: var(--lamp); color: #23170c }
 #test { padding: 16px 18px; background: #30251e; border-radius: 10px } #test div:last-child { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px } #test button { min-width: 150px; min-height: 56px } kbd { font: inherit; font-weight: 400; opacity: .8; margin-left: 6px }
 .small { font-size: 16px; margin-top: 34px; max-width: 90ch }
 @media (max-width: 1040px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
@@ -40,7 +40,7 @@ label { display: flex; gap: 8px; align-items: center; min-height: 44px } input[t
 </head>
 <body>
 <main>
-<div class="top"><h1>Right and wrong, by ear</h1><p>Your six themes, made anew from real recordings: right, the tenth in a row, and now wrong as well. Right is always something that opens, starts or rises. Wrong is the same thing shutting, stopping or sinking. Under “A session” one theme is drawn by lot, as it will be in the game.</p></div>
+<div class="top"><h1>Right and wrong, by ear</h1><p>Your six themes after your last notes. New: doors that creak only when they open, breathing in the flooded hall, a darker church, a quiet piano on the tape, a fainter station, and sirens that are softer and skip. The station’s tenth and the wrong answers of the tape are the ones you liked, untouched. What you choose here is saved with this page, so Claude can read it.</p></div>
 <div id="stage">
   <div id="now"><div id="what" aria-live="polite">Press anything to begin.</div><div id="word" lang="ja" aria-hidden="true"></div><div id="lamps" aria-hidden="true"></div></div>
   <div id="bar"><div id="tabs"><button data-tab="answers" aria-pressed="true">The six themes</button><button data-tab="session" aria-pressed="false">A session</button><button data-tab="crate" aria-pressed="false">Siege crate</button><button data-tab="mine" aria-pressed="false">My choice</button></div>
@@ -57,7 +57,8 @@ label { display: flex; gap: 8px; align-items: center; min-height: 44px } input[t
   const WORDS = /*WORDS*/[], THEMES = /*THEMES*/[], GOODS = /*GOODS*/[];
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], wait = ms => new Promise(r => setTimeout(r, ms)), any = a => a[Math.floor(Math.random() * a.length)];
   const KINDS = { theme: "In the draw", crate: "Siege crate" }, thing = k => k === "crate", SIX = THEMES.filter(t => t.id !== "now");
-  const kept = { theme: SIX.map(t => t.id), crate: [] }, run = {}, take = {}, side = {}, raw = {}, bank = new Map(), names = {}, by = {};
+  const kept = { theme: SIX.map(t => t.id), crate: [] }, run = {}, take = {}, raw = {}, bank = new Map(), names = {}, by = {};
+  const place = { tape: 0, signal: 0 };
   let ctx, out, hold, airGain, playing = [], busy = 0, said = 0, over = 0, T = null, drawn = null;
   for (const t of THEMES) { names[t.id] = t.name; by[t.id] = t; run[t.id] = 0; } for (const g of GOODS) names["crate/" + g.id] = g.name;
   const nameOf = (k, id) => names[thing(k) ? k + "/" + id : id];
@@ -73,12 +74,25 @@ label { display: flex; gap: 8px; align-items: center; min-height: 44px } input[t
     `<article class="card" id="t-${t.id}"><h3>${t.name}</h3><p><b>Right.</b> ${t.right}</p>${t.tenth ? `<p><b class="x">Tenth.</b> ${t.tenth}</p>` : ""}<p><b class="n">Wrong.</b> ${t.wrong}</p><div class="row">` + [["right", "r", "Right"], ["tenth", "t", "Tenth"], ["wrong", "w", "Wrong"]].map(([k, c, n]) => `<button class="play ${c}" data-play="${k}" data-id="${t.id}">${n}</button>`).join("") +
     `</div><div class="foot"><button class="ten" data-ten="${t.id}">Ten in a row, by itself</button>${t.id === "now" ? "" : keep("theme", t.id)}</div></article>`).join("");
   $("#crates").innerHTML = GOODS.map(g => `<article class="card" id="crate-${g.id}"><h3>${g.name}</h3><p>${g.about}</p><div class="row"><button class="play t" data-goods="crate" data-id="${g.id}">Play</button>${keep("crate", g.id)}</div></article>`).join("");
+  const savedNote = () => { const e = $("#saved"); return e ? e.textContent : ""; };
   function show() {
     for (const b of $$("[data-keep]")) { const on = kept[b.dataset.keep].includes(b.dataset.id); b.setAttribute("aria-pressed", on); b.textContent = thing(b.dataset.keep) ? on ? "Kept" : "Keep" : on ? "In the draw" : "Left out"; }
     $("#list").innerHTML = Object.keys(kept).map(k => `<div class="kept"><h3>${k === "theme" ? "Themes in the draw" : KINDS[k]}</h3><div class="chips">` + (kept[k].map(id => `<span class="chip"><button ${thing(k) ? "data-goods" : "data-play"}="${thing(k) ? k : "right"}" data-id="${id}">${nameOf(k, id)}</button><button data-drop="${k}" data-id="${id}" aria-label="Take ${nameOf(k, id)} off the list">✕</button></span>`).join("") || "<p>None yet.</p>") + "</div></div>").join("") +
-      `<div class="actions"><button id="copy">Copy my choice</button><button id="mixTest">Test my ears: right or wrong?</button></div><section id="test" hidden><div id="ask" aria-live="polite"></div><div><button class="w" id="saysNo">Wrong<kbd>←</kbd></button><button class="r" id="saysYes">Right<kbd>→</kbd></button><button id="stopTest">Stop</button></div></section>`;
+      `<div class="actions"><button id="copy">Copy my choice</button><button id="mixTest">Test my ears: right or wrong?</button><span id="saved" aria-live="polite">${savedNote()}</span></div><section id="test" hidden><div id="ask" aria-live="polite"></div><div><button class="w" id="saysNo">Wrong<kbd>←</kbd></button><button class="r" id="saysYes">Right<kbd>→</kbd></button><button id="stopTest">Stop</button></div></section>`;
     try { localStorage.setItem("kept3", JSON.stringify(kept)); } catch (e) { /* no storage here */ }
+    save();
   }
+  /* The choice also goes into this page's own store, which only its owner and his Claude can open: one small document, written when it has changed. */
+  let store = null, sent = "", sending = null;
+  function save() {
+    clearTimeout(sending); if (!store) return;
+    sending = setTimeout(async () => {
+      const now = JSON.stringify(kept); if (now === sent) return; $("#saved").textContent = "Saving…";
+      try { await store.set({ themes: kept.theme.map(id => names[id]), crates: kept.crate.map(id => nameOf("crate", id)), crateIds: kept.crate, at: new Date().toISOString() }); sent = now; $("#saved").textContent = "Saved. Claude can read it now."; }
+      catch (e) { $("#saved").textContent = "Couldn’t save it here. Press “Copy my choice” and paste it to Claude."; }
+    }, 500);
+  }
+  (async () => { try { const db = window.claude && await window.claude.use("db"); if (!db) return; store = db.doc("choice/mine"); if (kept.crate.length || kept.theme.length < SIX.length) save(); /* a browser that knows of no choice must not wipe the one that is there */ } catch (e) { /* not opened from claude.ai: the button still copies it */ } })();
   function tab(name) { for (const b of $$("[data-tab]")) b.setAttribute("aria-pressed", b.dataset.tab === name); for (const p of $$("[data-page]")) p.hidden = p.dataset.page !== name; over++; T = null; const top = $(".top").offsetHeight + 16; if (scrollY > top) scrollTo(0, top + 24); if (thing(name)) pack(name).catch(() => 0); if (name === "session" && !drawn) draw(); }
   function mark(id) { for (const c of $$(".card.on")) c.classList.remove("on"); const c = document.getElementById(id); if (c) c.classList.add("on"); return c; }
 
@@ -99,12 +113,12 @@ label { display: flex; gap: 8px; align-items: center; min-height: 44px } input[t
   function level() { if (ctx) out.gain.setTargetAtTime(($("#vol").value / 100) ** 1.4 * 1.7, ctx.currentTime, .02); }
   function sound(b, to, at, gain) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.value = gain; s.connect(g); g.connect(to); s.start(at); return { s, g }; }
   function hush(fast) { const t = ctx.currentTime; for (const p of playing) { p.g.gain.cancelScheduledValues(t); p.g.gain.setTargetAtTime(0, t, fast ? .02 : .09); } playing = []; }
-  /** Which of a theme's sounds: right goes on from step to step, in one of its versions. A tape stays in for the whole row. */
+  /** Which of a theme's sounds: right goes from step to step, in one of its versions. The tape and the station play on from where they were, whatever came in between. */
   function which(id, k, n) {
     if (id === "now") return k === "wrong" ? any(["fall_01", "fall_04", "fall_06", "miss_01"]) : k === "tenth" ? any(["rally_01", "rally_02"]) : n === 5 ? "heavy_01" : "hit_" + String(n).padStart(2, "0");
-    const v = [...by[id].versions], tape = id === "tape", t = take[id + k] = (take[id + k] == null ? Math.floor(Math.random() * 5) : take[id + k] + 1);
-    if (!side[id]) side[id] = any(v); else if (!tape) side[id] = k === "tenth" ? v[t % v.length] : any(v);
-    return k === "wrong" ? "wrong_" + (1 + t * 2 % 5) + (tape ? side[id] : "") : k === "tenth" ? "tenth_" + side[id] : `right_${n}${side[id]}`;
+    const v = [...by[id].versions], t = take[id + k] = (take[id + k] == null ? Math.floor(Math.random() * 5) : take[id + k] + 1);
+    if (k === "right" && by[id].goes) { place[id] = place[id] % by[id].goes + 1; return "right_" + place[id]; }
+    return k === "wrong" ? "wrong_" + (1 + t * 2 % 5) + (id === "tape" ? any(v) : "") : k === "tenth" ? "tenth_" + v[t % v.length] : `right_${n}${any(v)}`;
   }
   const failed = () => { $("#what").textContent = "That sound didn’t load. Press it again."; return 0; };
   /** What the game does: the answer's own sound, held down while the word is spoken, and back after. */
@@ -118,7 +132,7 @@ label { display: flex; gap: 8px; align-items: center; min-height: 44px } input[t
     const at = id === "now" ? .32 : k === "tenth" ? 1.6 : .85; hold.gain.setTargetAtTime(.12, t + at - .12, .035); hold.gain.setTargetAtTime(1, t + at + w.duration + .05, .3); playing.push(sound(w, out, t + at, 1.15));
     setTimeout(() => { if (busy === mine && !quiet) $("#word").textContent = WORDS[i][0]; }, at * 1000); return at + w.duration;
   }
-  function right(id) { if (id === "tape" && $("[data-page=session]").hidden && run[id] % 10 === 0) { const v = by.tape.versions; side.tape = side.tape ? v[(v.indexOf(side.tape) + 1) % v.length] : any([...v]); } run[id] = run[id] % 10 + 1; return answer(id, run[id] === 10 ? "tenth" : "right", run[id]); }
+  function right(id) { run[id] = run[id] % 10 + 1; return answer(id, run[id] === 10 ? "tenth" : "right", run[id]); }
   function play(id, k) { mark("t-" + id); if (k === "right") return right(id); run[id] = 0; return answer(id, k, k === "tenth" ? 10 : 0); }
   async function goods(kind, id) {
     const me = ++over, t = take[kind + id] = (take[kind + id] || 0) % 3 + 1; audio(); mark(kind + "-" + id); const ready = get(kind, id + "_" + t).catch(() => null);
@@ -126,11 +140,11 @@ label { display: flex; gap: 8px; align-items: center; min-height: 44px } input[t
     const b = await ready; if (me !== over) return; if (!b) return failed();
     hold.gain.cancelScheduledValues(ctx.currentTime); hold.gain.setTargetAtTime(1, ctx.currentTime, .02); playing.push(sound(b, hold, ctx.currentTime + .005, .9)); $("#what").textContent = `${KINDS[kind]}: ${nameOf(kind, id)}`; for (const x of $("#lamps").children) x.classList.add("on");
   }
-  async function tenInRow(id) { const me = ++over; run[id] = 0; mark("t-" + id); for (let i = 0; i < 10 && me === over; i++) { right(id); await wait($("#speak").checked ? 2300 : id === "tape" ? 2150 : 1900); } }
+  async function tenInRow(id) { const me = ++over; run[id] = 0; mark("t-" + id); for (let i = 0; i < 10 && me === over; i++) { right(id); await wait({ pool: 3400, tape: 2600, siren: 2600 }[id] || 2200); } }
 
   /* ---------- a session: one theme by lot, never the same twice running */
   function draw() {
-    const a = (kept.theme.length ? kept.theme : SIX.map(t => t.id)).filter((id, i, all) => all.length < 2 || id !== drawn); drawn = any(a); run[drawn] = 0; side[drawn] = null; pack(drawn).catch(() => 0);
+    const a = (kept.theme.length ? kept.theme : SIX.map(t => t.id)).filter((id, i, all) => all.length < 2 || id !== drawn); drawn = any(a); run[drawn] = 0; pack(drawn).catch(() => 0);
     $("#drawn").textContent = by[drawn].name; for (const x of $("#lamps").children) x.classList.remove("on"); $("#word").textContent = ""; $("#what").textContent = "A new session: " + by[drawn].name;
   }
   function say(k) { if (k === "right") return right(drawn); run[drawn] = 0; return answer(drawn, "wrong", 0); }

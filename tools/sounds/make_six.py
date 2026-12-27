@@ -1,4 +1,4 @@
-"""The six themes he chose (D115), each worked out: right (nine steps, in versions), the tenth in a row, and wrong (five ways).
+"""The six themes he chose (D115, D116), each worked out: right (nine steps, in versions), the tenth in a row, and wrong (five ways).
 
     SAMPLES=/path/to/libraries python tools/sounds/make_six.py OUT [theme,theme]
 
@@ -32,9 +32,11 @@ RPG, HIT, STRUCK = IDX + "rpg-audio/", IDX + "impact-sounds/", V + "Idiophones/S
 THEMES = {}
 
 
-def theme(key, name, versions, **says):
+def theme(key, name, versions, goes_on=0, loud=(-14.6, -12.2, -16.6), **says):
+    """versions: how many of each right answer. goes_on: right is one thing that plays on, a piece further with every right answer
+    of the session, whatever comes in between; so many pieces. loud: right, the tenth, wrong, in LUFS as weigh() counts."""
     def keep(c):
-        c.key, c.name, c.versions, c.says = key, name, versions, says
+        c.key, c.name, c.versions, c.goes_on, c.loud, c.says = key, name, versions, goes_on, loud, says
         THEMES[key] = c
         return c
     return keep
@@ -123,10 +125,22 @@ def leaf(x, kind, at, v=1.0, pan=0.0, pitch=0, wet=.6):
     x.add(cut(f, a, b, pitch=pitch, out=.12), at, v, pan, wet)
 
 
+def hinge(x, at, v=.8, pan=0.0, pitch=1.0):
+    """The long creak of a door that swings open. Every right answer has it and no wrong one does: that is how one tells them apart."""
+    y = cut(ESC + "1-51805-A-33.wav", .72, 1.75, out=.15)
+    x.add(speed(y, 2 ** ((pitch + np.linspace(-1, 2, int(.85 * SR))) / 12)), at, v, pan, .4)
+
+
+def locked(x, at, v=1.0, pitch=0.0, dead=.6):
+    """The handle goes down, and the door stays where it is."""
+    x.add(cut(CM + "machines/door_locked.ogg", .07, .50, pitch=pitch), at, v, .1, .3)
+    x.add(cut(HIT + "impactWood_medium_*.ogg", on=True, b=.15, pitch=pitch - 5, lp=1300), at + .17, dead * v, .1, .3)
+
+
 @theme("door", "The right door", "ab",
-       right="Only the door: the handle, a key, a bolt, a chain, and it swings open. Further up two doors, then the locks of the whole corridor.",
+       right="It opens, every time: the handle, a key, a bolt, a chain, and then the long creak of the hinges. Further up two doors, then the locks of the whole corridor.",
        tenth="Now it opens onto somewhere else: the sea in summer, or a different place behind every door.",
-       wrong="Locked. Or it slams, the bolt goes home, and somebody beats on it from the inside.")
+       wrong="It doesn’t open, and it never creaks. The handle rattles, the key sticks, your shoulder bounces off, a bolt goes home on the other side, or it slams in your face.")
 class Door:
     def right(n, v):
         x = Mix(2.4)
@@ -134,9 +148,11 @@ class Door:
         if n == 1:
             x.add(cut(RPG + "metalLatch.ogg", on=True), 0, .5, .1, .4)
             leaf(x, "wood" if a else "room", .05)
+            hinge(x, .30, .7, 0, 1 if a else 2)
         elif n == 2:
             key(x, 0)
             leaf(x, "room" if a else "wood", .24, 1, 0, 1)
+            hinge(x, .46, .7, 0, 2 if a else 1)
         elif n == 3:  # hinges
             x.add(cut(RPG + "metalLatch.ogg", on=True, pitch=1), 0, .5, .1, .4)
             leaf(x, "old", .02, 1, 0, 0 if a else 1.5)
@@ -144,6 +160,7 @@ class Door:
             x.move(cut(MISC + "chain_loop.wav", .2, .50, pitch=5), 0, .40, -.4, .2, .4)
             x.add(cut(TG + "machines/closet/closet_unlock.ogg", .14, .40), .24, .8)
             leaf(x, "wood" if a else "steel", .36, 1, 0, 1)
+            hinge(x, .58, .7, 0, 1.5)
         elif n == 5:  # a bolt, and then a heavy one
             x.add(cut(TG + "machines/airlock/boltsup.ogg", .34, .80, pitch=2), 0, .8, 0, .6)
             leaf(x, "steel" if a else "hatch", .26, 1, 0, 0)
@@ -163,6 +180,7 @@ class Door:
             x.add(cut(TG + "machines/airlock/boltsup.ogg", .34, .80), 0, .8, 0, .8)
             for j, (k, p) in enumerate((("steel", -.4), ("hatch", .4), ("steel" if a else "wood", 0))):
                 leaf(x, k, .20 + .24 * j, 1, p, j, .6)
+            hinge(x, .84, .7, 0, 0)
         else:  # every lock in the corridor lets go, one after another, and they swing open
             for j in range(5):
                 key(x, .085 * j, .9 - .06 * j, -.8 + .4 * j, j * .7, .5)
@@ -194,30 +212,29 @@ class Door:
 
     def wrong(k):
         x = Mix(2.2)
-        if k == 1:  # the handle, twice. Locked.
-            for j, t0 in enumerate((0, .27)):
-                x.add(cut(CM + "machines/door_locked.ogg", .07, .50, pitch=-1 - j), t0, 1 - .1 * j, .1, .3)
-                x.add(cut(HIT + "impactWood_medium_*.ogg", on=True, b=.15, pitch=-5, lp=1200), t0 + .02, .4, .1, .3)
-        elif k == 2:  # slammed, and the bolt
+        if k == 1:  # the handle, twice, and it stays shut
+            locked(x, 0, 1, 0, .3)
+            locked(x, .43, 1, -1, .8)
+        elif k == 2:  # the key turns halfway, and sticks
+            x.add(cut(TG + "machines/closet/closet_lock.ogg", .05, .20, pitch=-1), 0, .8, .1, .3)
+            x.add(cut(HIT + "impactMetal_medium_*.ogg", on=True, b=.12, pitch=-7, lp=2000), .13, .5, .1, .3)
+            locked(x, .30, 1, -2, .5)
+            locked(x, .72, .9, -3, .8)
+        elif k == 3:  # your shoulder against it, twice; it holds
+            locked(x, 0, .8, 0, .3)
+            for j, t0 in enumerate((.26, .60)):
+                x.add(cut(HIT + "impactWood_heavy_*.ogg", on=True, b=.35, pitch=-6 - j, lp=1500), t0, 1.15, 0, .5)
+                x.add(cut(HIT + "impactSoft_heavy_*.ogg", on=True, b=.2, pitch=-3), t0, .8, 0, .4)
+                x.add(cut(CM + "machines/door_locked.ogg", .24, .48, pitch=-4 - j), t0 + .03, .5, .1, .3)
+        elif k == 4:  # somebody bolts it from the other side
+            x.add(cut(TG + "machines/airlock/boltsdown.ogg", .48, .94, pitch=-3, lp=3000), 0, 1, .1, .5)
+            x.add(cut(HIT + "impactMetal_heavy_*.ogg", on=True, b=.25, pitch=-7, lp=1800), .23, .7, .1, .5)
+            locked(x, .46, .95, -2, .9)
+        else:  # in your face, and the lock turns, twice
             x.add(cut(PA + "machines/airlockforcedclose.ogg", 1.29, 2.3, pitch=-2, out=.3), 0, 1.1)
             x.add(cut(RPG + "doorClose_4.ogg", .09, None, pitch=-3), 0, .7)
-            x.add(cut(TG + "machines/airlock/boltsdown.ogg", .48, .94, pitch=-3), .34, .7, .2, .5)
-        elif k == 3:  # further down the corridor
-            x.add(cut(PA + "machines/airlock_close.ogg", .70, None, pitch=-4, lp=1900), 0, 1, -.3, 2)
-            x.add(cut(RPG + "doorClose_3.ogg", .14, None, pitch=-4, lp=1700), 0, .8, -.3, 2)
-            x.add(cut(TG + "machines/closet/closet_lock.ogg", .05, None, pitch=-4, lp=2600), .46, .7, -.3, 2)
-            return x.out(.07, "long", .5)
-        elif k == 4:  # somebody is in there
-            for j, t0 in enumerate((0, .15, .30, .52)):
-                x.add(cut(HIT + "impactWood_heavy_*.ogg", on=True, b=.2, pitch=-6, lp=1300), t0, (.8, .9, 1, .8)[j], 0, .5)
-                x.add(cut(TG + "effects/magic/hereticknock.ogg", .66, .88, pitch=-4, lp=1500), t0, .7, 0, .5)
-            x.add(cut(CM + "machines/door_locked.ogg", .24, .5, pitch=-3), .33, .6, .2, .3)
-        else:  # it shuts by itself, on its hinges
-            y = cut(ESC + "1-51805-A-33.wav", .72, 1.75)[::-1]
-            y = speed(y, 2 ** (np.linspace(1, -6, int(.55 * SR)) / 12))
-            x.add(fade(y, .01, .06), 0, .9, -.1, .4)
-            x.add(cut(PA + "machines/airlock_close.ogg", .70, None, pitch=-3), .52, 1, 0, .5)
-            x.add(cut(TG + "machines/closet/closet_lock.ogg", .05, None, pitch=-3), .74, .7, .1, .3)
+            for j in range(2):
+                x.add(cut(TG + "machines/closet/closet_lock.ogg", .05, None, pitch=-2 - 2 * j), .42 + .24 * j, 1, .1, .3)
         return x.out(.04, "near", .4)
 
 
@@ -250,13 +267,23 @@ def up_for_air(x, how, at, v=1.0, who=None, pan=0.0, pitch=0, after="plips"):
         x.add(cut(SS + "Effects/Gasp/gasp_%s.ogg" % who), at + .15, .6 * v, pan, .9)
 
 
+def breathing(x, at, v=.55, slow=False, sec=3.2, wet=.7):
+    """In, and out, and in: somebody who has all the air they want."""
+    f, a, p = (ESC + "4-205526-B-23.wav", .66, 0) if slow else (ESC + "1-30709-B-23.wav", .16, -1.5)
+    y = filt(load(f)[int(a * SR):], "high", 160)
+    y = speed(y, 2 ** (p / 12))[:int(sec * SR)]
+    e = np.sqrt(np.convolve(y ** 2, np.ones(6000) / 6000, "same"))
+    y = y / (e + .30 * e.max()) ** .6  # breath in and breath out about as clear as each other
+    x.add(fade(loud(y), .10, 1.1), at, v, -.05, wet)
+
+
 @theme("pool", "The flooded hall", "ab",
-       right="Up. Your head breaks the water, you get air, and the big tiled room is all around you.",
+       right="Up. Your head breaks the water, and you breathe: in, out, steady, in a big tiled room.",
        tenth="A run along the edge, a dive, quiet, and up again with a whole pool cheering.",
        wrong="Down. The water closes over it, everything goes dull, and only bubbles are left.")
 class Pool:
     def right(n, v):
-        x = Mix(2.7)
+        x = Mix(4.6)
         a = v == "a"
         who = GASPS[(n + 2 * (not a)) % 5]
         if n == 1:
@@ -286,6 +313,7 @@ class Pool:
             x.add(cut(ESC + "4-174797-A-*.wav", .85, 1.45, pitch=-1), 0, .8, -.3)
             up_for_air(x, "big" if a else "wide", .45, 1.1, who, .1, 1)
             x.add(cut(ESC + "3-118487-A-*.wav", .95, 2.0, out=.3), 1.05, .4, .2, 1.8)
+        breathing(x, {1: .55, 4: 1.05, 6: 1.15, 7: 1.35, 8: 1.05, 9: 1.7}.get(n, .70), .95, a, 3.3)
         return x.out(.05 + .004 * n, "long" if n > 6 else "near", 1.0)
 
     def tenth(v):
@@ -365,10 +393,38 @@ def strike(x, at, v=1.0, pan=0.0, pitch=0, sec=1.8):
     x.add(cut(HIT + "impactWood_light_*.ogg", on=True, b=.06, pitch=-4), at, .5 * v, pan, .5)
 
 
+def church(x, at, v=1.0, pitch=0.0, pan=.6):
+    """The bell of a church that is far too large, and the town giving it back."""
+    y = cut(SS + "Effects/church_bell%d.ogg" % pick(1, 2, 3), out=.8, pitch=pitch - 10)
+    low = cut(ESC + "3-87936-A-46.wav", 0, 3.0, on=True, out=1.2, pitch=pitch - 9)
+    n = max(len(y), len(low))
+    y = filt(np.pad(y, (0, n - len(y))) + .8 * np.pad(low, (0, n - len(low))), "low", 1500, 2)
+    room = H.ROOMS["long"].mean(axis=1)
+    far = H.fftconvolve(np.pad(y, (0, int(1.5 * SR))), room)[:n + int(1.5 * SR)]
+    far = filt(far, "low", 1100, 2)
+    x.add(loud(y), at, .55 * v, pan, 0)
+    for d, g, p in ((.05, .60, pan), (.48, .38, -pan), (.95, .24, pan), (1.45, .14, -pan)):
+        x.add(loud(far), at + d, g * v, p, 0)
+
+
+def breaks(x, at, v=1.0):
+    """Something inside gives way: two gong rods that were never meant to sound together, bent, and a wheel that comes off."""
+    n = int(.9 * SR)
+    bend = 2 ** (np.linspace(0, -3.5, n) / 12)
+    for note, w in ((45.0, 1), (46.35, .9), (51.5, .45)):
+        y = inst("tubular", note, 1.4, .9, 0, .001, .4)
+        x.add(np.tanh(1.5 * speed(y, bend)) * env(len(speed(y, bend)), .001, .22), at, .55 * v * w, 0, .3)
+    x.add(cut(MISC + "metal_hit7.wav", on=True, b=.4, pitch=-6), at, .45 * v, .1, .3)
+    y = cut(STRUCK + "Ratchet/Ratchet2_Crank_v1_rr1_Mid.wav", 0, .45, on=True)
+    x.add(fade(speed(y, 2 ** (np.linspace(5, -9, int(.35 * SR)) / 12)), .002, .08), at + .05, .40 * v, -.1, .3)
+    for j in range(3):
+        x.add(cut(HIT + "impactMetal_light_*.ogg", on=True, b=.09, pitch=-4 - 2 * j), at + .30 + .11 * j, .30 * v, .2 * (-1) ** j, .3)
+
+
 @theme("clock", "The clock starts again", "ab",
        right="Tick, tock, tick, tock. A real clock that goes, a different one each time. Some have to be wound first. Further up a second one joins in, and a third.",
-       tenth="All of them, and then it strikes: the tall clock, the cuckoos, and the church outside.",
-       wrong="The ticking drags and stops. Or it sticks on one tooth, or the spring lets go and the inside falls out.")
+       tenth="All of them, and then it strikes: the tall clock, the cuckoos, and from outside a church bell, deep and dark, that echoes over the whole town.",
+       wrong="The ticking drags, and something in there breaks, off key. Or it sticks on one tooth, or the spring lets go and the inside falls out.")
 class Clock:
     def right(n, v):
         x = Mix(3.0)
@@ -387,21 +443,23 @@ class Clock:
         return x.out(.02 + .002 * n, "near", .4)
 
     def tenth(v):
-        x = Mix(6.4)
+        x = Mix(8.2)
         for c, w, p in (("watch", .9, 0), ("kitchen", .5, -.6), ("mantel", .5, .6), ("wall", .4, -.9), ("tall", .5, .9)):
             f, a, up = CLOCKS[c]
             going(x, c, .02, min(5.0, (4.9 - a) / 2 ** (up / 12)), w, p)
         if v == "a":
             for j in range(4):
-                strike(x, 1.0 + .95 * j, .8, -.3)
-                cuckoo(x, 1.35 + .95 * j, .4, .5, (0, 2, 0, -3)[j])
+                strike(x, 1.0 + .95 * j, .7, -.3, -3)
+                cuckoo(x, 1.35 + .95 * j, .35, .5, (0, 2, 0, -3)[j])
             for j in range(3):
-                x.add(cut(SS + "Effects/church_bell%d.ogg" % (1 + j), out=.5, pitch=-5), 1.6 + .95 * j, .5, .8, 2.5)
+                church(x, 1.5 + 1.25 * j, 1.0, -.5 * j)
         else:  # it strikes ten, and can't wait to
             for j in range(10):
-                strike(x, 1.0 + .34 * j, .8, .3 * (-1) ** j, 0 if j < 9 else -5, 1.6)
-            cuckoo(x, 4.5, .45, .4)
-        return x.out(.08, "near", 1.2)
+                strike(x, 1.0 + .34 * j, .7, .3 * (-1) ** j, -3 if j < 9 else -8, 1.6)
+            cuckoo(x, 4.5, .4, .4)
+            for j in range(2):
+                church(x, 1.3 + 1.9 * j, .9, -1.0 * j)
+        return x.out(.08, "near", 1.6)
 
     def wrong(k):
         x = Mix(2.4)
@@ -414,6 +472,7 @@ class Clock:
             for j, d in enumerate((.24, .34, .50, 0)):
                 one(j, t0, 1 - .1 * j, 2 - 2 * j)
                 t0 += d
+            breaks(x, 1.16, .55)
         elif k == 2:  # the spring lets go
             one(0, 0)
             y = np.concatenate([cut(STRUCK + "Ratchet/Ratchet2_Crank_v1_rr1_Mid.wav", 0, .5, on=True)] * 2)
@@ -436,6 +495,7 @@ class Clock:
             y = load(ESC + "1-48413-A-38.wav")[int(.575 * SR):]
             y = speed(y, 2 ** (np.linspace(3, -22, int(1.5 * SR)) / 12))
             x.add(fade(np.tanh(2 * y / np.abs(y).max()), .001, .15), 0, 1, 0, .3)
+            breaks(x, 1.36, .55)
         return x.out(.04, "near", .4)
 
 
@@ -444,6 +504,8 @@ class Clock:
 import json  # noqa: E402
 _BEATS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "songs.json"), encoding="utf-8"))
 # the beat it starts on (where the band is in), how many beats each right answer goes on, how many it plays, where the best part is
+# and what is on the one that plays when you are right: a slow piano, from chord to chord
+DOCKS = (11.99, 14.83, 17.87, 21.21, 24.76, 27.13, 29.92, 32.50, 34.03, 37.42, 41.34, 43.16, 45.66, 48.68, 51.12, 54.88, 58.32, 61.43)
 TAPES = {"a": ("George Street Shuffle", 16, 8, 7, 88, 13), "b": ("Funky Chunk", 33, 4, 5, 93, 10), "c": ("Sock Hop", 17, 4, 5, 113, 10)}
 
 
@@ -476,31 +538,36 @@ def hiss(x, at, sec, v=.02):
     x.add(filt(noise(sec), "band", [2500, 9000]) * env(int(sec * SR), .03, sec / 2), at, v, 0, 0)
 
 
-@theme("tape", "Found tape", "abc",
-       right="Click, and it plays: a good song, warm, right on the beat. The next right answer plays the next bar of it. There are three tapes: swing, funk and rock and roll.",
-       tenth="The best part of the song, loud, and a hall full of people who like it.",
-       wrong="The same song, eaten: it drags, it sags, it’s chewed, and the machine stops.")
+@theme("tape", "Found tape", "abc", goes_on=18, loud=(-19.0, -15.0, -16.6),
+       right="A soft click, hiss, and somebody plays the piano, slowly, a long time ago, in a room you don’t know. Every right answer lets the same tape run a little further.",
+       tenth="The piano comes out of the tape and into the room, and somewhere at the back a few people clap.",
+       wrong="A song, eaten: it drags, it sags, it’s chewed, and the machine stops.")
 class Tape:
     def right(n, v):
-        name, first, step, k, _, _ = TAPES[v]
-        a, sec = beats(name, first + step * (n - 1), k)
-        x = Mix(sec + .6)
-        deck_click(x, 0, "play", .75)
-        y = deck(song(name, a, sec + .25), .25 + .75 * (n - 1) / 8)
-        y = both(lambda c: fade(c, .004, .55), y)
-        put(x, y, .06, 1.0, .10)
-        hiss(x, 0, sec, .02)
-        return x.out(.10, "near", .4)
+        a = DOCKS[n - 1] - .02
+        x = Mix(3.6)
+        deck_click(x, 0, "play", .30, -2)
+        y = song("Night on the Docks", a, 3.0)
+        y = both(lambda c: fade(filt(c, "low", 2300, 2), .012, 1.5), deck(y, .15, .0032))
+        put(x, y, .05, 1.0, .5)
+        hiss(x, 0, 2.6, .075)
+        x.add(filt(noise(2.6), "band", [70, 180]) * env(int(2.6 * SR), .1, 1.2), 0, .10, 0, 0)  # the room it was made in
+        if n in (5, 11, 16):  # and somebody in it, who says something
+            w = filt(say("正解。", 21, .85, -.08, .5)[::-1], "low", 900)
+            x.add(w, .75, .09, -.5, 1.5)
+        return x.out(.16, "near", .8)
 
     def tenth(v):
-        name, _, _, _, best, k = TAPES[v]
-        a, sec = beats(name, best, k)
-        x = Mix(sec + 1.6)
-        deck_click(x, 0, "play", .75)
-        put(x, both(lambda c: fade(c, .004, 1.2), deck(song(name, a, sec + .8), 1.0)), .06, 1.0, .15)
-        x.add(crowd(sec + .9, CROWD, .3, 1.8), .5, .42, -.3, .8)
-        x.add(crowd(2.2, CHEER, .1, 1.2), .3, .40, .4, .8)
-        return x.out(.14, "near", 1.0)
+        x = Mix(7.0)
+        deck_click(x, 0, "play", .30, -2)
+        y = song("Night on the Docks", 63.66, 6.4)
+        near = both(lambda c: fade(c, .012, 2.2), deck(y, 1.0, .001))
+        away = both(lambda c: filt(c, "low", 1400, 2), near)
+        u = np.clip((T(len(near)) - .1) / 1.2, 0, 1)[:, None]
+        put(x, away * (1 - u) + near * u, .05, 1.0, .5)
+        hiss(x, 0, 5, .05)
+        x.add(filt(crowd(3.6, CROWD, .6, 1.8), "low", 2200), 1.7, .20 if v != "b" else .16, -.4 if v == "a" else .4, 2)
+        return x.out(.20, "long", 1.6)
 
     def wrong(k, v):
         name, first, step = TAPES[v][:3]
@@ -590,33 +657,29 @@ def pips(sec, gap=.21):
     return y
 
 
-SHOWS = {  # what comes in at each step, in two versions; made when it is asked for
-    "1a": lambda: programme(2.1, "NewsSting", .44), "1b": lambda: programme(2.1, "Olde Timey", .05),
-    "2a": lambda: programme(2.2, "Local Forecast", .05, ((.12, say("正解です。", 30, 1.0)),)), "2b": lambda: programme(2.2, "Radio Martini", 1.05, ((.10, say("はい、正解！", 11, 1.05)),)),
-    "3a": lambda: programme(2.2, "Hep Cats", .05), "3b": lambda: programme(2.2, "Ultra Polka", .05),
-    "4a": lambda: pips(2.0), "4b": lambda: programme(2.2, "Tango de Manzana", 20.05),
-    "5a": lambda: programme(2.7, "Local Forecast", 9.4, ((.10, say("明日は、よく晴れるでしょう。", 30, 1.15)),)), "5b": lambda: programme(2.4, "Waltz - Tschikovsky Op. 40", 60.0),
-    "6a": lambda: programme(2.6, words=((.05, say("入りました！ゴール！", 81, 1.15, .02, 1.5)),), people=CHEER, pv=.55), "6b": lambda: programme(2.8, words=((.05, say("打ちました！これは大きい！", 81, 1.2, .02, 1.5)),), people=CROWD, pv=.5),
-    "7a": lambda: programme(2.6, "Happy Happy Gameshow", .05, ((.12, say("大正解！", 81, 1.1, .03, 1.5)),), people=CLAPS, pv=.35), "7b": lambda: programme(2.8, "Malt Shop Bop", .37, ((.12, say("いい調子ですね。", 11, 1.1)),)),
-    "8a": lambda: programme(2.8, "News Theme", .05, ((.45, say("よいニュースです。", 30, 1.1)),)), "8b": lambda: programme(2.6, "The Show Must Be Go", .84, ((.10, say("いち、に、さん、し！", 11, 1.25, .02, 1.3)),)),
-    "9a": lambda: programme(3.2, "Radio Martini", 9.2, ((.10, say("こちらは、地図にない放送局です。", 13, 1.15)),)), "9b": lambda: programme(3.0, "Fast Talkin", 1.34, (), people=CROWD, pv=.35),
-}
+# one quiet dance band, all evening, and now and then the woman who reads between the pieces
+READS = {2: "正解です。", 6: "その調子です。", 8: "明日は、よく晴れるでしょう。", 10: "はい、正解です。", 14: "よくできました。", 16: "続けて、お聴きください。", 18: "こちらは、地図にない放送局です。"}
 
 
-@theme("signal", "A station on no map", "ab",
-       right="A turn of the dial, and a station comes in, clear: the news, dance music, the weather, a goal, a quiz show, the time signal. Every step is another programme.",
+@theme("signal", "A station on no map", "ab", goes_on=18, loud=(-18.6, -12.2, -16.6),
+       right="The static clears, and there it is again, faint: the same late dance band, a little further into its evening. Now and then a woman reads a line, or the time signal sounds.",
        tenth="They’ve broken off the programme for you: ten in a row, and the whole hall cheers.",
        wrong="The station slips away into static. Or somebody reads that it was wrong, and the set goes dead.")
 class Station:
     def right(n, v):
-        x = Mix(3.6)
-        d = .13 + .01 * (n % 3)
-        tuning(x, d)
-        y = SHOWS[f"{n}{v}"]()
-        y = am(fade(y, .015, .6), .3 + .08 * n)
-        x.add(y, d, 1.0, 0, .3)
-        x.add(filt(noise(2.4), "band", [900, 3200]) * env(int(2.4 * SR), .05, .8), d, .035)
-        return x.out(.05, "near", .4)
+        x = Mix(3.4)
+        y = cut(STATIC, 1.0 + .5 * n, None)[:int(.34 * SR)]
+        x.add(filt(fade(y, .006, .26), "low", 3400), 0, .30)
+        words = ((.10, say(READS[n], 30, 1.0, -.02, .9)),) if n in READS else ()
+        sec = 1.9 + (len(words[0][1]) / SR * .55 if words else 0)
+        b = programme(sec, "Crinoline Dreams", .915 + 2.045 * (n - 1), words, under=.30)
+        if n in (4, 12):  # the time signal, as if from the next room
+            p = filt(pips(sec), "low", 1300)
+            b = loud(.55 * b + .38 * p[:len(b)])
+        y = fade(small(b, 230, 3300, 1.3), .05, .95)
+        x.add(y, .10, 1.0, 0, .5)
+        x.add(filt(noise(2.2), "band", [900, 3000]) * env(int(2.2 * SR), .05, .9), .1, .05)
+        return x.out(.07, "near", .5)
 
     def tenth(v):
         x = Mix(6.4)
@@ -711,6 +774,31 @@ def speak(x, at, y, v=1.3, pan=0.0, far=.7, under=.34):
     field(x, at, y, v, pan, far)
 
 
+def soften(y, top=1500):
+    """A siren at the other end of the town: what cuts is gone, what calls stays."""
+    y = filt(y, "low", top, 2)
+    return loud(y + .25 * filt(y, "low", 500))
+
+
+def skips(y, at, L, times, step=0.0, gap=.012):
+    """The recording catches: the same moment over and over, each time step half tones higher or lower, and then it goes on."""
+    a, k = int(at * SR), int(L * SR)
+    bit = y[a:a + k]
+    out = [fade(y[:a].copy(), .001, .003)]
+    for j in range(times):
+        b = speed(bit, 2 ** (step * j / 12)) if step else bit.copy()
+        b = crushed(b) if j % 3 == 1 else b
+        out += [fade(b, .002, .004), np.zeros(int(gap * SR))]
+    out.append(fade(y[a:].copy(), .003, .001))
+    return np.concatenate(out)
+
+
+def crushed(y, bits=5, rate=5200):
+    k = int(SR / rate)
+    z = np.repeat(np.round(y[::k] * 2 ** bits) / 2 ** bits, k)[:len(y)]
+    return filt(np.pad(z, (0, len(y) - len(z))), "low", 3000)
+
+
 def field(x, at, y, v=1.0, pan=0.0, far=1.0):
     """Over open ground: it comes back from the houses."""
     x.add(y, at, v, pan, far)
@@ -718,33 +806,43 @@ def field(x, at, y, v=1.0, pan=0.0, far=1.0):
         x.add(filt(y, "low", 1800), at + d, v * g, p, far)
 
 
-@theme("siren", "The sirens", "ab",
-       right="A siren on a pole runs up to its full note. With every one in a row another one answers from across the town, and the loudspeakers begin to talk.",
+@theme("siren", "The sirens", "ab", loud=(-20.0, -16.4, -20.0),
+       right="A siren far off runs up to its note, and the recording skips on the way: up, up, up, and there. Further in a row another answers from across the town, and the loudspeakers begin to talk.",
        tenth="All of them at once, and over the fields a voice: 警報、解除. The alarm is lifted.",
-       wrong="It runs down and dies with a growl. Or the horn blares, low, and the voice in it is broken.")
+       wrong="It catches, stutters and sinks. Or a horn sounds, low, and the voice in it is broken.")
 class Sirens:
     def right(n, v):
-        x = Mix(3.2)
+        x = Mix(3.4)
         a = ("yard", "hill", "roof", "street", "yard", "roof", "hill", "yard", "roof")
         b = ("hill", "yard", "street", "roof", "roof", "yard", "works", "roof", "yard")
         a, b = (a[n - 1], b[n - 1]) if v == "a" else (b[n - 1], a[n - 1])
-        field(x, 0, runs_up(a, 1.5 + .07 * n, .3 * n), 1, 0, .6)
+        def one(which, up, first=True):
+            y = soften(runs_up(which, 1.25 + .05 * n, up), 1500 if first else 1000)
+            y = y * np.exp(-np.clip(T(len(y)) - .75, 0, None) / .45)  # it is said, and it goes
+            y = skips(y, r(.16, .26), r(.055, .085), int(r(3, 5)), r(.5, 1.1))
+            if n > 3:
+                y = skips(y, r(.70, .85), r(.045, .07), int(r(2, 5)), 0)
+            return fade(y, .07, .2)
+        field(x, 0, one(a, .3 * n - 2), 1, 0, 1.0)
         if n > 2:
-            field(x, .22, runs_up(b, 1.5 + .05 * n, .3 * n - 1), .50, -.8, 1.4)
+            field(x, .26, one(b, .3 * n - 3, False), .45, -.8, 2.0)
         if n > 5:
-            field(x, .40, runs_up("mill" if n % 2 else "works", 1.6, .3 * n), .50, .8, 1.8)
+            field(x, .46, one("mill" if n % 2 else "works", .3 * n - 2, False), .45, .8, 2.4)
         if n in (4, 5, 7, 8, 9):
             w = {4: "はい。", 5: "正解。", 7: "正解。", 8: "そのまま、進みなさい。", 9: "正解。"}[n]
-            speak(x, .48, horn_voice(say(w, 13, .95, -.03, 1.1)), 1.3, .1)
+            q = say(w, 13, .95, -.03, 1.1)
+            # it catches on the last syllable, so that the word itself stays clear
+            speak(x, .50, horn_voice(skips(q, len(q) / SR - .17, .055, 4, -.4)), 1.0, .1)
         return x.out(.05 + .005 * n, "far", 1.2)
 
     def tenth(v):
-        x = Mix(7.2)
+        x = Mix(7.6)
         for j, (h, p) in enumerate((("yard", 0), ("roof", -.7), ("street", .7), ("mill", -.4))):  # one after another, over the town
-            field(x, .30 * j, runs_up(h, 2.6, j), (1, .7, .65, .6)[j], p, .5 + .5 * j)
-        for j, (h, f1, p) in enumerate((("dock", 389, .2), ("old", 574, -.6), ("town", 773, .6))):  # and they hold, until they may run down
+            y = skips(soften(runs_up(h, 2.4, j - 2), 1600 - 200 * j), .22, .075, 4, .8)
+            field(x, .30 * j, fade(y, .06, .8), (1, .6, .55, .5)[j], p, 1 + .5 * j)
+        for j, (h, f1, p) in enumerate((("dock", 389, .2), ("old", 519, -.6))):  # and they hold, until they may run down
             sec = 5.0 - .3 * j
-            field(x, .9 + .3 * j, siren(h, sec, f1 * .5, f1, .6, sec - 2.0, .9, .3), (.8, .75, .55)[j], p, 1.2)
+            field(x, .9 + .3 * j, soften(siren(h, sec, f1 * .5, f1, .6, sec - 2.4, 1.1, .3), 1100), (.6, .5)[j], p, 1.6)
         if v == "a":
             speak(x, 1.9, horn_voice(say("警報、解除。", 13, .85, -.03, 1.1)), 1.7)
         else:
@@ -758,7 +856,9 @@ class Sirens:
             y = cut(ESC + "2-70938-A-42.wav", .25, 3.0, lp=2200)
             y = speed(y, np.linspace(1.9, .55, int(1.15 * SR)))
             y = y * np.linspace(1, .15, len(y))
-            field(x, 0, fade(np.tanh(1.5 * y), .01, .2), 1, 0, .6)
+            y = skips(soften(np.tanh(1.5 * y), 1500), .14, .075, 4, -1.4)
+            y = skips(y, .85, .11, 3, -2.0)
+            field(x, 0, fade(y, .03, .3), 1, 0, .8)
         elif k == 2:  # the low one
             y = cut(PA + "items/teri_horn.ogg", 0, 1.2, pitch=-11, inn=.01, out=.2)
             z = cut(TG + "items/airhorn/airhorn.ogg", 0, .8, pitch=-14, inn=.01, out=.2)
@@ -766,12 +866,13 @@ class Sirens:
             y[:len(z)] += .7 * z
             y = np.tanh(1.8 * loud(y))
             y = speed(y, 2 ** (np.interp(T(int(1.15 * SR)), [0, .75, 1.15], [0, 0, -4]) / 12))
-            field(x, 0, fade(y, .01, .3), 1, 0, .8)
+            y = skips(soften(y, 900), .30, .10, 3, -1.0)
+            field(x, 0, fade(y, .05, .35), 1, 0, 1.0)
         elif k == 3:  # 違います, and it breaks up
             y = say("違います。", 13, .85, -.12, .4)
             y = speed(y, 2 ** (np.linspace(-2, -9, int(len(y) / .72 / 1)) / 12))
             y = y * (np.sin(2 * np.pi * 13 * T(len(y))) > -.75)
-            field(x, .02, horn_voice(y, 4, 420, 2900), 1, 0, .8)
+            field(x, .02, horn_voice(skips(y, .03, .10, 3, -.6), 3, 380, 2600), 1, 0, .8)
             x.add(cut(STATIC, 2, 2.9, lp=2500) * np.linspace(.8, .1, int(.9 * SR))[:len(cut(STATIC, 2, 2.9))], 0, .22)
         elif k == 4:  # something talks backwards in it, and it sinks
             y = np.concatenate([say("進みなさい。", 21, 1.1, -.08, .8)[::-1][:int(.5 * SR)], say("違います。", 13, 1.1, -.1, .5)[::-1][:int(.4 * SR)]])
@@ -783,7 +884,8 @@ class Sirens:
             y = load(f)[int(a * SR):int(b * SR)]
             c = np.interp(T(int(1.25 * SR)), [0, .35, .55, 1.25], [.75, .85, .60, .16])
             y = speed(y, c)
-            field(x, 0, fade(np.tanh(1.6 * loud(y)), .01, .3), 1, 0, .6)
+            y = skips(soften(np.tanh(1.6 * loud(y)), 1400), .34, .065, 5, -.9)
+            field(x, 0, fade(y, .04, .3), 1, 0, .8)
             x.add(cut(HIT + "impactMetal_heavy_*.ogg", on=True, b=.4, pitch=-9), .95, .5, 0, .8)
         return x.out(.06, "far", .7)
 
@@ -794,10 +896,14 @@ if __name__ == "__main__":
     os.makedirs(sys.argv[1], exist_ok=True)
     for key_ in (sys.argv[2].split(",") if len(sys.argv) > 2 else THEMES):
         c = THEMES[key_]
-        jobs = [(f"{key_}_right_{n}{v}", -14.8 + .25 * n, lambda n=n, v=v: c.right(n, v)) for n in range(1, 10) for v in c.versions]
-        jobs += [(f"{key_}_tenth_{v}", -12.2, lambda v=v: c.tenth(v)) for v in c.versions]
+        R, X, W = c.loud
+        if c.goes_on:
+            jobs = [(f"{key_}_right_{n}", R, lambda n=n: c.right(n, "")) for n in range(1, c.goes_on + 1)]
+        else:
+            jobs = [(f"{key_}_right_{n}{v}", R - .2 + .25 * n, lambda n=n, v=v: c.right(n, v)) for n in range(1, 10) for v in c.versions]
+        jobs += [(f"{key_}_tenth_{v}", X, lambda v=v: c.tenth(v)) for v in c.versions]
         own = len(inspect.signature(c.wrong).parameters) == 2  # wrong in the voice of the version that is playing
-        jobs += [(f"{key_}_wrong_{k}{v}", -16.6, (lambda k=k, v=v: c.wrong(k, v)) if own else (lambda k=k: c.wrong(k))) for k in range(1, 6) for v in (c.versions if own else ("",))]
+        jobs += [(f"{key_}_wrong_{k}{v}", W, (lambda k=k, v=v: c.wrong(k, v)) if own else (lambda k=k: c.wrong(k))) for k in range(1, 6) for v in (c.versions if own else ("",))]
         for nm, level, make in jobs:
             seed(nm)
             try:

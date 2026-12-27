@@ -1,4 +1,4 @@
-"""Lays together the page on which the player hears the six themes for right and wrong (D115) and picks the crate of the Siege:
+"""Lays together the page on which the player hears the six themes for right and wrong (D115, D116) and picks the crate of the Siege:
 
     SAMPLES=/path/to/libraries python tools/preview/answers/build.py OUT [MADE]
 
@@ -43,7 +43,7 @@ def main(out: str, made: str) -> None:
 
     themes = []
     for key, t in THEMES.items():
-        themes.append(dict(id=key, name=t.name, versions=t.versions, **t.says))
+        themes.append(dict(id=key, name=t.name, versions=t.versions, goes=t.goes_on, **t.says))
         write(os.path.join(out, "packs", key + ".json"), {n[len(key) + 1:-4]: b64(os.path.join(made, "six", n)) for n in sorted(os.listdir(os.path.join(made, "six"))) if n.startswith(key + "_")})
     themes.append(dict(id="now", name="As it is now", versions="", right="What the game plays today, to compare.", wrong="The same."))
     write(os.path.join(out, "packs", "now.json"), {n: b64(os.path.join(game, n + ".ogg")) for n in NOW})
