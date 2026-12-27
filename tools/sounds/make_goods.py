@@ -1,5 +1,5 @@
 """What it could sound like when a crate comes (every ten cards at the shelf) and when a bundle does (every ten kanji at the
-Siege and the watch). For the player's ear to choose from, on the same page as make_themes.py; nothing here is in the game yet.
+Siege and the watch). For the player's ear to choose from, on the same page as make_six.py; nothing here is in the game yet.
 
     SAMPLES=/path/to/libraries python tools/sounds/make_goods.py OUT [name,name]
 

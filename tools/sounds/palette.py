@@ -1,6 +1,6 @@
-"""What the sounds of make_themes.py are made of: public domain recordings, a few things made from nothing, and a desk to mix them on.
+"""What the sounds of make_six.py and make_goods.py are made of: free recordings, a few things made from nothing, and a desk to mix them on.
 
-SAMPLES (an environment variable) is a folder with four public libraries side by side; see addon/web/sounds/CREDITS.txt:
+SAMPLES (an environment variable) is a folder with four public domain libraries side by side (make_six.py names a few more):
     VCSL, VSCO-2-CE (sgossner), open-game-sfx-index (Mcamento8), ESC-50 (karolpiczak; only its CC0 clips are used here)
 instruments.json says which file of an instrument holds which note, measured, because every library counts octaves its own way.
 """
