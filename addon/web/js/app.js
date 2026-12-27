@@ -4,7 +4,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.25.0"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.26.0"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -190,6 +190,7 @@
       call: function (cmd, args) { return Bridge.call(cmd, args); }, camp: function () { renderCamp(true); }, leave: leaveCamp, take: takeStores, redraw: function () { if (G.screen === "encounter" && G.card) renderEncounter(); },
       ambience: function (kind) { ambience(kind || (G.screen !== "encounter" ? "tent" : G.mode === "studies" ? "tent" : "halls")); }, studyFront: studyFront, studyAnswer: function (c) { return studyAnswerBlock(c); }, ruby: wordRuby });
     Reflection.init({ call: function (cmd, args) { return Bridge.call(cmd, args); }, report: function (e) { reportError(e, "reflection"); }, clarity: function () { return ((G.camp || {}).clarity || {}).tier || 0; },
+      crossed: function (side) { var c = document.body.classList; c.remove("crossed", "from-left"); void document.body.offsetWidth; c.toggle("from-left", side < 0); c.add("crossed"); setTimeout(function () { c.remove("crossed", "from-left"); }, 1900); },
       leave: function () { renderCamp(true); }, study: startLanguage, studyLabel: studyLabel });
     G.loadedVersion = String(data.version || "");
     G.restart = G.loadedVersion.split(" ")[0] !== APP_VERSION;
@@ -524,33 +525,52 @@
   function lampBeside() {
     var c = G.card, asks = ["prompt", "typo"].indexOf(G.phase) >= 0;
     // a card that asks for the word itself must not have it written on the door
-    G.hall = !!(G.settings.lamp_beside && Reflection.can(c.nid) && Reflection.beside(c.nid, { secret: c.kana_only && asks })); if (!G.hall) Reflection.close();
+    G.hall = !!(G.settings.lamp_beside && Reflection.can(c.nid) && Reflection.beside(c.nid, { secret: c.kana_only && asks, other: !!G.otherPlace })); if (!G.hall) Reflection.close();
   }
 
-  // ---------- the halls behind the cards (D108): what an answer in the Siege or the watch does ----------
-  // dread.js decides, reflection.js shows it, halls.js and sfx.js let it be heard. None of it can hold a card up.
+  // ---------- the halls behind the cards (D108, D109) ----------
+  // dread.js decides, reflection.js shows it, halls.js and sfx.js let it be heard. None of it can hold a card up, and nothing
+  // but the lamp of its own word hangs on an answer: the rest comes by a clock of its own (hallTick).
   function sec() { return performance.now() / 1000; }
   function hallsBegin() {
     var h = (G.camp || {}).halls || { seen: {}, day: 0 }, s = G.settings || {}; hallsEnd(); if (G.mode === "studies" || !window.Dread) return;
     document.body.classList.add("on-halls");
-    G.dread = Dread.make({ horror: s.horror_effects || "full", tier: ((G.camp || {}).clarity || {}).tier || 0, day: h.day, seen: h.seen, door: function () { return G.hall; }, still: !!(s.reduce_motion || s.quick_mode),
+    Reflection.deep(h.deep); G.touched = sec(); G.rhythm = []; G.hallClock = setInterval(hallTick, 1000);
+    G.dread = Dread.make({ horror: s.horror_effects || "full", tier: ((G.camp || {}).clarity || {}).tier || 0, depth: h.deep, day: h.day, seen: h.seen, door: function () { return G.hall; }, still: !!(s.reduce_motion || s.quick_mode),
       remember: function (id) { h.seen[id] = h.day; Bridge.call("halls.seen", { id: id }).catch(function () { /* it may only come again a little sooner */ }); } });
     hallMood(true);
   }
-  function hallsEnd() { G.dread = null; document.body.classList.remove("on-halls"); }
+  function hallsEnd() { G.dread = null; clearInterval(G.hallClock); document.body.classList.remove("on-halls"); }
   /** How it stands now, for everything that shows or sounds it. */
   function hallMood(fresh) {
     if (!G.dread) return null; var m = { dread: G.dread.value, warm: (1 - Math.pow(0.8, G.momentum)) * (1 - 0.8 * G.dread.value), arc: G.dread.arc, now: fresh }; Reflection.mood(m); if (window.Halls) Halls.mood(m);
     document.body.style.setProperty("--dread", m.dread.toFixed(2)); document.body.style.setProperty("--warm", m.warm.toFixed(2)); return m;
   }
-  function hallMoment(id, wait) { if (id) Reflection.moment(id, { wait: wait, name: ((G.camp || {}).player || {}).name_jp, seen: function (x) { if (G.dread) G.dread.began(x, sec()); } }); }
+  function began(x) { if (G.dread) G.dread.began(x, sec()); }
+  function hallMoment(id, wait) { if (id) Reflection.moment(id, { wait: wait, name: ((G.camp || {}).player || {}).name_jp, voice: ((G.card || {}).word_audio || [])[0], seen: began }); }
+  /** Once a second behind a card: what presses comes and goes, and sometimes something is there. */
+  function hallTick() {
+    if (!G.dread || G.screen !== "encounter" || G.overlay || !G.card || document.visibilityState !== "visible") return;
+    var asks = G.phase === "prompt" || G.phase === "typo", at = G.hall && Reflection.scene() || {}, before = G.dread.value;
+    var e = G.dread.tick(sec(), { idle: sec() - G.touched, asks: asks, dark: at.dark, pane: at.pane, own: at.own, busy: at.busy || !!G.busy || !!(window.Sfx && Sfx.speaking), mute: !(window.Halls && Halls.on), typed: G.rhythm.length > 4, note: !!(window.Sfx && Sfx.lastHit && Sfx.lastHit()), voice: !!(G.phase === "right" && (G.card.word_audio || []).length && G.settings.autoplay_word_audio) });
+    if (Math.abs(G.dread.value - before) > 0.004) hallMood();
+    if (!e) return; if (e.kind === "moment") { hallMoment(e.id, e.id === "repeats" ? 1.5 : 0.4); return; }
+    e.rhythm = G.rhythm; e.seen = began; if (window.Halls && Halls.HEARD[e.id]) { if (Halls.trace(e.id, e)) began(e.id); } else Reflection.trace(e.id, e);
+  }
+  /** A key or the mouse: somebody is there, and looks. It only listens. */
+  function looked(e) {
+    if (!G.dread) return; var t = sec(); if (e.type === "keydown") { if (e.repeat) return; if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && e.target && e.target.id === "answer") { if (t - (G.typedAt || 0) > 2.5) G.rhythm = []; else G.rhythm.push((t - G.typedAt) * 1000); G.typedAt = t; if (G.rhythm.length > 16) G.rhythm.shift(); } }
+    else if (Math.abs(e.movementX) + Math.abs(e.movementY) < 3) return;
+    G.touched = t; Reflection.flinch();
+  }
+  window.addEventListener("keydown", looked, { capture: true, passive: true }); window.addEventListener("pointermove", looked, { capture: true, passive: true });
   function hallRight() { // relief: the light runs, what pressed lets go
     flash("warm"); sfx("hit", G.momentum); var r = G.dread && G.dread.right(G.momentum, sec()), m = hallMood(); if (m && window.Halls) { Halls.ease(m); if (r.eased) Halls.release(); }
     Reflection.show(true, false, r || {}); autoplay();
   }
   function hallMiss(held) {
     var d = G.dread && G.dread.miss({ guess: !!(G.check && G.check.typed), card: G.card.cid }, sec()); flash("dim"); hallMood();
-    sfx(held ? "guard" : G.mode === "siege" ? "fall" : "miss"); Reflection.show(false, G.mode === "siege" && G.card.kind === "review", d || {}); if (d) hallMoment(d.moment, 0.9); autoplay();
+    sfx(held ? "guard" : G.mode === "siege" ? "fall" : "miss"); Reflection.show(false, G.mode === "siege" && G.card.kind === "review", d || {}); autoplay();
   }
   /** The end of a sitting: the lights of the kanji that were answered, then the summary. */
   function sessionEnd(res) {
@@ -605,8 +625,8 @@
       G.shownAt = performance.now();
       G.cardKey = G.card.cid + "." + Math.round(G.shownAt);
       $("#screen").scrollTop = 0; // a long card before this one may have been read to its end
-      hallMood(); renderEncounter();
-      if (G.dread && G.phase === "prompt") hallMoment(G.dread.next(sec()), 1.2 + Math.random() * 3);
+      var on = G.dread && G.phase === "prompt" ? G.dread.next(sec()) : {}; G.otherPlace = !!on.other;
+      hallMood(); renderEncounter(); if (on.moment) hallMoment(on.moment, 1.2 + Math.random() * 3);
       if (G.phase === "dossier") autoplay();
     }, function (err) { G.busy = false; toastError(err); reloadCamp(); });
   }
@@ -1978,5 +1998,5 @@
   // The save couldn't be written just now (bridge.js passes this on): nothing is lost, and the next answer writes it.
   function saveWarning() { toast("Your save couldn't be written just now. Nothing is lost: it's kept, and written with your next answer.", 5200); }
 
-  window.Game = { boot: boot, saveWarning: saveWarning, _state: G, _playScene: playScene, _reload: reloadCamp };
+  window.Game = { boot: boot, saveWarning: saveWarning, _state: G, _tick: hallTick, _playScene: playScene, _reload: reloadCamp };
 })();

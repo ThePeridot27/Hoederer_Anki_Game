@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 import os
 import shutil
 import time
@@ -938,9 +939,15 @@ class GameState:
         if not (0 < len(what) <= 16 and what.isalpha()):
             raise ValueError("Unknown name.")
         seen = self.data["halls"]["seen"]
-        if what in seen or len(seen) < 40:
+        if what in seen or len(seen) < 90:
             seen[what] = int(today)
             self.save()
+
+    def halls_deep(self, today: int, episodes: int) -> float:
+        """How far in one is, 0 to 1: the days on which kanji were answered so far, and the episodes seen (D109). It only grows,
+        slowly, and never goes by how the answers were."""
+        days = sum(1 for k, d in self.data["days"].items() if int(k) <= today and self.track_day(d)["language"]["answers"] > 0)
+        return round(0.55 * (1 - math.exp(-days / 14)) + 0.45 * min(1.0, episodes / 45), 3)
 
     def add_alt_reading(self, note_id: int, reading: str) -> None:
         bucket = self.data["alt_readings"].setdefault(str(note_id), [])

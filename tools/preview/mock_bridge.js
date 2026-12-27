@@ -79,7 +79,7 @@
       first: params.get("first") || "language", chest: CHEST, stores: STORES, hasty: Number(params.get("hasty") || 0), history: { kanji: stats(hist(11, 150, 0.12)), studies: stats(hist(5, 240, 0.08)) },
       place: { ground: params.get("ground") || "toll", study: Number(params.get("study") || .4), away: Number(params.get("away") || 0), sign: params.get("sign") || "lantern", things: Number(params.get("things") || 3), out: params.get("stores") === "out" }, // ?home=fire opens the camp itself
       clarity: { value: 100, tier: Number(params.get("clarity") || 0), missed: 0 },
-      studies: studiesInfo(), mind: litNow(), halls: { day: 100, seen: S.hallsSeen = S.hallsSeen || {} },
+      studies: studiesInfo(), mind: litNow(), halls: { day: 100, seen: S.hallsSeen = S.hallsSeen || {}, deep: +(new URLSearchParams(location.search).get("deep") || .4) },
       portraits: PORTRAITS, player: PLAYER, stage: 1, story: storyPayload(),
       study_decks: ["Default", "KANJI::Core 2000 kanji vocab", "KANJI::Reading vocab", "Psihologija", "Psiho izpit (filtered)"],
       save: { episodes: 2, latest: "Who's in the House", latest_part: "The Siege", mirror: true, restored: false },

@@ -1,7 +1,8 @@
-/* What is heard behind the cards of the Siege and the watch (D108), over the air that sfx.js plays: music from a room one
- * never finds, which comes nearer the better it goes; something that presses, which grows with the dread; and things a long
- * way off, now and then. All of it belongs to the surroundings: their volume, their switch, and the hush while a word is
- * spoken. The seldom things (deep) wait until the word has been said.
+/* What is heard behind the cards of the Siege and the watch (D108, D109), over the air that sfx.js plays: music from a room
+ * one never finds, which comes nearer the better it goes; something that presses, which grows with the dread; things a long
+ * way off, now and then; and small things, each from where it is, which may be behind one (HEARD). All of it belongs to the
+ * surroundings: their volume, their switch, and the hush while a word is spoken. The seldom things (deep) wait until the
+ * word has been said.
  *
  * Player: some of what is heard down there is written in here. */
 window.Halls = (function () {
@@ -23,7 +24,7 @@ window.Halls = (function () {
     farAt = 18 + Math.random() * 30; clearInterval(clock); clock = setInterval(tick, 1000);
   }
   function stop() {
-    if (!on) return; on = false; asked++; clearInterval(clock); var t = ctx.currentTime, old = all, l = L; L = {}; quiet(); old.gain.cancelScheduledValues(t); old.gain.setTargetAtTime(0, t, .4); Object.keys(l).forEach(function (k) { l[k].s.stop(t + 3); }); setTimeout(function () { old.disconnect(); }, 3300);
+    if (!on) return; on = false; asked++; seq = stopper = null; echo_ = null; clearInterval(clock); var t = ctx.currentTime, old = all, l = L; L = {}; quiet(); old.gain.cancelScheduledValues(t); old.gain.setTargetAtTime(0, t, .4); Object.keys(l).forEach(function (k) { l[k].s.stop(t + 3); }); setTimeout(function () { old.disconnect(); }, 3300);
   }
   function level() { if (on) all.gain.setTargetAtTime(loud(), ctx.currentTime, .3); }
   /** warm: how well it goes, 0 to 1. dread: how much presses, 0 to 1. */
@@ -56,5 +57,53 @@ window.Halls = (function () {
   function quiet(over) { held.splice(0).forEach(function (m) { m.off = true; if (m.h) m.h.stop(over); }); }
   /** It lets go: whatever was there is gone. */
   function release() { quiet(.05); deep(6, { now: true, gain: .8 }); }
-  return { start: start, stop: stop, level: level, mood: mood, ease: ease, silence: silence, deep: deep, quiet: quiet, release: release, get on() { return on; }, _now: function () { return { on: on, warm: now.warm, dread: now.dread, layers: Object.keys(L), held: held.length }; } };
+  // ---------- small things, each from where it is (dread.js chooses them) ----------
+  // at: metres to the right, metres ahead; behind is negative. Headphones put it there; loudspeakers at least left or right
+  var echo_ = null, seq = null;
+  function room() { // a long hall, for what has none of its own
+    if (echo_) return echo_; var n = Math.floor(ctx.sampleRate * 2.6), b = ctx.createBuffer(2, n, ctx.sampleRate); for (var c = 0; c < 2; c++) { var d = b.getChannelData(c), lp = 0; for (var i = 0; i < n; i++) { var u = i / n; lp += ((Math.random() * 2 - 1) - lp) * (.34 - .28 * u); d[i] = lp * Math.pow(1 - u, 3) * (i < 900 ? i / 900 : 1); } }
+    echo_ = ctx.createConvolver(); echo_.buffer = b; echo_.connect(all); return echo_;
+  }
+  function spot(at, dull) {
+    var d = Math.hypot(at[0], at[1]), g = ctx.createGain(), f = ctx.createBiquadFilter(), p; f.type = "lowpass"; f.Q.value = .3; f.frequency.value = Math.min(dull || 9000, 9000 / (1 + d * .16)) * (at[1] < 0 ? .72 : 1); g.gain.value = 1 / (1 + d * .13);
+    try { p = ctx.createPanner(); p.panningModel = "HRTF"; p.distanceModel = "linear"; p.rolloffFactor = 0; if (p.positionX) { p.positionX.value = at[0]; p.positionY.value = .1; p.positionZ.value = -at[1]; } else p.setPosition(at[0], .1, -at[1]); } catch (e) { p = ctx.createGain(); }
+    f.connect(g); g.connect(p); p.connect(all); return { into: f, end: p };
+  }
+  function put(b, at, gain, o) {
+    o = o || {}; var s = ctx.createBufferSource(), g = ctx.createGain(), c = spot(at, o.dull); s.buffer = b; s.playbackRate.value = o.rate || 1; g.gain.value = gain; s.connect(g); g.connect(c.into); if (o.wet) { var w = ctx.createGain(); w.gain.value = o.wet; c.end.connect(w); w.connect(room()); }
+    s.start(ctx.currentTime + .02 + (o.in || 0)); s.onended = function () { setTimeout(function () { c.end.disconnect(); }, 3000); };
+    return function (over) { var t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, over || .1); try { s.stop(t + (over || .1) * 6); } catch (e) { /* over */ } };
+  }
+  /** One small sound, from somewhere. */
+  function one(kind, i, at, gain, o) { if (!on || Sfx.speaking) return Promise.resolve(null); var mine = asked; return Sfx.take(kind, i).then(function (b) { return b && on && mine === asked ? put(b, at, gain, o) : null; }); }
+  /** Steps: one after the other, so that they can stop. next(i): where the next one falls, or nothing. */
+  function steps(next, pace, gain) {
+    var q = seq = { i: 0, left: null, off: false }, foot = Math.floor(Math.random() * 4);
+    (function go() {
+      if (seq !== q || !on || q.off) return; if (q.left != null && q.left-- <= 0) { seq = null; return; } var at = next(q.i); if (!at) { seq = null; return; }
+      if (!Sfx.speaking) one("tread", (foot + q.i * 3) % 4, at, gain * (.82 + Math.random() * .3), { rate: .93 + Math.random() * .1 }); q.i++; q.timer = setTimeout(go, pace(q.i) * (.94 + Math.random() * .12) * 1000);
+    })(); return q;
+  }
+  var stopper = null; // what a look ends
+  // Each says how it is heard. o: {far: how far off he is, 1 to 10, side: -1 or 1, n: 0 to 1, depth, rhythm, voice}
+  var HEARD = {
+    behind: function (o) { var z = -(1.8 + o.far * .75), x = o.side * (.5 + o.n), many = 4 + Math.floor(o.n * 5); steps(function (i) { return i < many ? [x, Math.min(-1.3, z + i * .55)] : null; }, function () { return .68; }, .95); stopper = function () { if (seq) seq.left = 1; }; },
+    latch: function (o) { one("latch", Math.floor(o.n * 3), [o.side * 2.4, (o.n * 7 % 1 < .6 ? -1 : 1) * (1.5 + o.far * 1.1)], 1.1); },
+    home: function (o) { var i = Math.floor(o.n * (o.depth > .4 ? 6 : 4)); one("home", i, [o.side * 1.9, (o.n * 9 % 1 < .4 ? -1 : 1) * (.8 + o.far * .5)], .95, { dull: 1500 }).then(function (s) { stopper = s; }); },
+    tune: function (o) { var m = o.depth > .8 ? 5 : o.depth > .6 ? 4 : o.depth > .4 ? 3 : 2, i = o.n > .84 ? 5 : Math.floor(o.n / .84 * m); one("tune", i, [o.side * 2.2, (o.n * 11 % 1 < .5 ? -1 : 1) * (3 + o.far * 1.2)], 1.15).then(function (s) { stopper = s && function () { s(.35); }; }); },
+    mutter: function (o) { one("mutter", Math.floor(o.n * 3), [o.side * 2.6, -1.4 - o.far * .3], 1.2).then(function (s) { stopper = s && function () { s(.05); }; }); },
+    echo: function (o) { var k = Sfx.lastHit && Sfx.lastHit(); if (k) one(k[0], k[1], [o.side * 2, 9 + o.far], 1.5, { rate: .966, dull: 1100, wet: .9 }); },
+    taps: function (o) { var r = (o.rhythm || []).slice(0, 11), at = [o.side * 2.1, 1.2 + o.far * .35], t = 0; r.forEach(function (ms, i) { t += Math.max(.07, Math.min(.65, ms / 1000)); one("tap", i % 3, at, .8 * (.75 + Math.random() * .4), { in: t, rate: .95 + Math.random() * .1 }); }); },
+    sough: function (o) { one("sough", Math.floor(o.n * 2), [o.side * .45, -.35], .8); },
+    mute: function (o) { silence(2 + 2.4 * o.n); }
+  };
+  function trace(id, o) { if (!on || !HEARD[id] || Sfx.speaking) return false; stopper = null; HEARD[id](o); return true; }
+  /** Somebody looked up, or pressed a key: what only goes on unwatched stops. */
+  function flinch() { var s = stopper; stopper = null; if (s) s(); }
+  /** They come, from behind, and don't stop. begins(): when the last one has been set down. */
+  function walkup(side, done) { var n = 13; steps(function (i) { if (i === n) { one("sough", 0, [side * .3, -.3], .95); if (done) done(); silence(5); } return i < n ? [side * .5, -(10.5 - i * .78)] : null; }, function (i) { return .74 - .006 * i; }, 1.15); }
+  /** What the word's own recording just said, once more, from somewhere down the hall. */
+  function repeats(url, side) { if (!on || !url) return; fetch(url).then(function (r) { return r.arrayBuffer(); }).then(function (b) { return new Promise(function (ok, no) { new OfflineAudioContext(1, 44100, 44100).decodeAudioData(b, ok, no); }); }).then(function (b) { if (on && b.duration < 4) put(b, [side * 1.4, -7], 1.7, { rate: .93, dull: 1300, wet: 1.2 }); }).catch(function () { /* then nobody does */ }); }
+  function spark(k, v) { one("spark", Math.floor(Math.random() * 3), [.3, k * 3.4 + .8], v); }
+  return { start: start, stop: stop, level: level, mood: mood, ease: ease, silence: silence, deep: deep, quiet: quiet, release: release, trace: trace, flinch: flinch, walkup: walkup, repeats: repeats, spark: spark, one: one, HEARD: HEARD, get on() { return on; }, _now: function () { return { on: on, warm: now.warm, dread: now.dread, layers: Object.keys(L), held: held.length }; } };
 })();

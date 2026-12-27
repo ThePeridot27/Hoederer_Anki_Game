@@ -333,6 +333,8 @@
     },
     /** Whether a word is being spoken now. */
     get speaking() { return !!ctx && speaking > ctx.currentTime; },
+    /** The last note a right answer played: [kind, take]. */
+    lastHit: function () { return last.hit == null ? null : ["hit", last.hit]; },
     take: take, takes: function (name) { return (overrides[name] || []).length; }, get volume() { return volume; }, get wanted() { return ambienceOn && around > 0; },
     /** The game's own outputs, for sounds made elsewhere (hush.js): out is limited, amb is ducked under a spoken word. */
     bus: function () { var c = ac(); return c ? { ctx: c, out: out, amb: ambOut, hold: hold } : null; },

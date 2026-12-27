@@ -81,3 +81,20 @@ def test_what_was_met_behind_the_cards_is_kept_by_name_and_day(tmp_path):
     for bad in ("", "a b", "x" * 17, "<b>"):
         with pytest.raises(ValueError):
             st.halls_seen(bad, 9)
+
+
+def test_the_halls_only_ever_go_deeper_with_days_and_story(tmp_path):
+    """D109: how far in one is goes by days with kanji and by episodes, never by how the answers were."""
+    st = GameState(str(tmp_path / "save.json"))
+    last = st.halls_deep(0, 0)
+    assert last == 0
+    for day in range(1, 40):
+        for n in range(3):
+            st.record_answer(day, rating="again" if day % 2 else "good", reading_right=not day % 2, typo=False, override=False, time_ms=4000, momentum=0, track="language", cid=day * 10 + n)
+        now = st.halls_deep(day, day // 3)
+        assert last <= now <= 1
+        last = now
+    assert 0.5 < last < 0.7
+    st.record_answer(41, rating="good", reading_right=True, typo=False, override=False, time_ms=4000, momentum=0, track="studies", cid=1)
+    assert st.halls_deep(41, 13) == last  # the medic's shelf has nothing to do with it
+    assert st.halls_deep(41, 60) > last

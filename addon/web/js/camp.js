@@ -24,7 +24,7 @@ window.Camp = (function () {
   // ---------- the world as the save has it ----------
   function world() {
     var p = today(), kit = {}; ((U.G.camp.stores || {}).yours || []).forEach(function (i) { if (i.on) kit[i.id] = 1; });
-    return { at: null, sign: p.sign || "lantern", study: p.study == null ? .4 : p.study, away: p.away || 0, things: p.things || 0, out: !!p.out, kit: Object.keys(kit).sort(), people: true, calm: calm(), cold: 0, dim: 0, horror: U.G.settings.horror_effects || "full", tier: (U.G.camp.clarity || {}).tier || 0, steady: false };
+    return { at: null, sign: p.sign || "lantern", study: p.study == null ? .4 : p.study, away: p.away || 0, things: p.things || 0, out: !!p.out, kit: Object.keys(kit).sort(), people: true, calm: calm(), cold: 0, dim: 0, horror: U.G.settings.horror_effects || "full", tier: (U.G.camp.clarity || {}).tier || 0, deep: (U.G.camp.halls || {}).deep || 0, steady: false };
   }
 
   // ---------- what lies in a place ----------

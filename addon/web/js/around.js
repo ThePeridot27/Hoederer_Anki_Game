@@ -43,6 +43,11 @@ window.Around = (function () {
       if (day && w.name !== "white" && chance("chop", 95, dt)) for (var i = 0, n = 2 + Math.floor(Math.random() * 4); i < n; i++) once(name("chop"), S.chop || [-9, 15], pow(.30) * wall, { in: i * (1.7 + Math.random() * .5), dull: inside ? 600 : 2600 });
     }
     if (day && w.name !== "snow" && chance("crow", 80, dt)) once(name("crow"), [Math.random() * 60 - 30, 45], .24 * wall, { dull: inside ? 700 : 2800 });
+    // something of the other place comes along (D109): a tube that catches where there are none, a tune, steps that stop behind one
+    if (P.world.horror === "full" && !alone && P.world.deep > .2 && chance("stray", 520 / (.4 + P.world.deep), dt) && !(from.talk && from.talk.until > t)) {
+      var which = Math.random(), sd = Math.random() < .5 ? -1 : 1; if (which < .3) once("../spark_0" + (1 + Math.floor(Math.random() * 3)), [sd * 4, inside ? -2 : -6], .16, { dull: 1500, rate: 1 });
+      else if (which < .55) once("../tune_0" + (1 + Math.floor(Math.random() * (P.world.deep > .5 ? 3 : 2))), [sd * 7, inside ? 5 : -4], .20, { dull: 760, rate: 1 }); else for (var j = 0, m = 3 + Math.floor(Math.random() * 3); j < m; j++) once("step_" + (5 + j % 4), [sd * .8, -5.5 + j * .7], .17, { in: j * .74, dull: 1700, rate: .86 });
+    }
     if (night && S.far && w.name !== "snow" && chance("dog", 260, dt)) once("dog", S.far, .12, { dull: 900 });
     if (S.well && !inside && !alone && chance("drop", 48, dt)) once(name("drop"), S.well, .16);
   }

@@ -17,7 +17,7 @@ if not shutil.which("ffmpeg"):
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOLDER = os.path.join(ROOT, "addon", "web", "sounds")
 SR = 44100
-TAKES = {"hit": 10, "heavy": 4, "rally": 3, "miss": 8, "fall": 6, "guard": 2, "charge": 4, "charge_big": 1, "complete": 3, "far": 6, "deep": 7}
+TAKES = {"hit": 10, "heavy": 4, "rally": 3, "miss": 8, "fall": 6, "guard": 2, "charge": 4, "charge_big": 1, "complete": 3, "far": 6, "deep": 7, "tread": 4, "latch": 3, "home": 6, "mutter": 3, "tune": 6, "sough": 3, "tap": 3, "spark": 3}
 
 
 def load(path):
@@ -76,3 +76,14 @@ def test_the_loops_have_no_seam(name):
     assert jump <= 3 * usual + 0.004, (jump, usual)
     a, b = db(x[: SR // 2]), db(x[-SR // 2:])
     assert abs(a - b) < 9, (a, b)
+
+
+@pytest.mark.parametrize("kind", ["far", "deep", "tread", "latch", "home", "mutter", "tune", "sough", "tap", "spark"])
+def test_nothing_that_comes_by_itself_is_loud(kind):
+    """D96, D109: no sudden loud sounds. What answers a card may be loud; what is only there never comes near it."""
+    answer = max(db(load(p)[: int(0.5 * SR)]) for p in takes("hit"))
+    for path in takes(kind):
+        x = load(path)
+        n = int(0.1 * SR)
+        loudest = max(db(x[i: i + n]) for i in range(0, max(1, len(x) - n), n // 2))
+        assert loudest < answer + 1, (os.path.basename(path), loudest, answer)

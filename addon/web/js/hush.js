@@ -46,6 +46,12 @@ window.Hush = (function () {
     out: function (v) { if (!start()) return; var t = when(); tick(t, .5 * v, 620); ping(t, 170, 90, .16 * v, .35); },
     drop: function (v) { if (!start()) return; var t = when(), f = 620 + Math.random() * 700; ping(t, f, f * 1.7, .10 * (v || 1), .12); ping(t + .07, f * 1.3, f * 2, .04 * (v || 1), .10); },
     note: function (k) { if (!start()) return; var t = when(), s = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22], f = 196 * Math.pow(2, s[k % 10] / 12); ping(t, f, f, .13, 2.4); ping(t, f * 2.005, f * 2.005, .035, 1.5); },
+    /** One's own step in Reflection. back: it isn't one's own. */
+    tread: function (v, back) {
+      if (!start() || !window.Sfx || !Sfx.take) return; Sfx.take("tread", Math.floor(Math.random() * 4)).then(function (b) {
+        if (!b) return; var s = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter(), p = ctx.createStereoPanner(); s.buffer = b; s.playbackRate.value = .93 + Math.random() * .1; g.gain.value = v; f.type = "lowpass"; f.frequency.value = back ? 1100 : 2600; p.pan.value = back ? (Math.random() < .5 ? -.55 : .55) : Math.random() * .2 - .1;
+        s.connect(f); f.connect(g); g.connect(p); p.connect(hits); p.connect(verb); s.start(); });
+    },
     plunge: function (up) { if (!start()) return; var t = when(), s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise(2.4, true); f.type = "lowpass"; f.frequency.setValueAtTime(up ? 160 : 1400, t); f.frequency.exponentialRampToValueAtTime(up ? 1200 : 110, t + 1.7); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.8, t + .5); g.gain.linearRampToValueAtTime(0, t + 2.2); s.connect(f); f.connect(g); g.connect(hits); g.connect(verb); s.start(t); }
   };
 })();

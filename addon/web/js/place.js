@@ -24,7 +24,7 @@
   var A = {}, canvas = null, gl = null, dead = false, P = null, half = null; // P: the place on show
   var near_ = null, coming = null, over = null, frozen = false; // the one before it, kept for the way back; the one on its way; the last picture of what one leaves; nothing moves until the next is there
   // the world as it is: at (a Date), sign (weather), study 0..1, away 0..1, lamps 0..1, horror, calm, things
-  var world = { at: null, sign: "lantern", study: .4, away: 0, things: 0, calm: false, people: true, kit: [], out: false, cold: 0, dim: 0, horror: "off", tier: 0, steady: false };
+  var world = { at: null, sign: "lantern", study: .4, away: 0, things: 0, calm: false, people: true, kit: [], out: false, cold: 0, dim: 0, horror: "off", tier: 0, deep: 0, steady: false };
   var now = 0, eye = { x: 0, y: 0, tx: 0, ty: 0, z: 1, tz: 1, cx: .5, cy: .5, tcx: .5, tcy: .5 }, veil = 0, veilTo = 1, gust = 0;
 
   // ---------- GL ----------
@@ -347,7 +347,7 @@
     if (pl.fixed == null) { var there = world.people && world.away < .3 && burn && burn.tent > .25 && wander(now / 70 + 3, 77) > .34 ? 1 : 0; pl.someone = (pl.someone || 0) + clamp(there - (pl.someone || 0), -dt / 2.2, dt / 2.8); } // whoever keeps the stores comes and goes
     drift(pl); win = windowOf(pl); var s = calm ? 0 : 1; move = [(eye.x * .060 + Math.sin(now * .31) * .006) * s, (-eye.y * .03 + Math.sin(now * .43 + 1) * .004) * s, .115];
     // the shadow counts, and rests; at some hours, watched and not disturbed, it only stands
-    var stands = world.horror === "full" && (burn.late > .3 || world.tier > 0) && performance.now() - touched > 9000 && wander(now / 40, 91) > .6; pl.film = (pl.film == null ? now : pl.film) + (stands ? 0 : dt); flared = Math.max(0, flared - dt / 3.2);
+    var stands = world.horror === "full" && (burn.late > .3 || world.tier > 0 || world.deep > .35) && performance.now() - touched > 9000 && wander(now / 40, 91) > (burn.late > .3 || world.tier > 0 ? .6 : .74); pl.film = (pl.film == null ? now : pl.film) + (stands ? 0 : dt); flared = Math.max(0, flared - dt / 3.2);
     ["cold", "dim"].forEach(function (n) { pl[n] = pl[n] == null ? world[n] : pl[n] + (world[n] - pl[n]) * Math.min(1, dt * 1.6); });
     if (over && !over.wait) { over.k = Math.min(1, (over.k || 0) + dt / (over.side ? .75 : .6)); }
     draw(pl); if (over && over.k >= 1) { gl.deleteTexture(over.t); over = null; } if (A.moved) A.moved();

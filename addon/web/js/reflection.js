@@ -159,7 +159,7 @@
     "  float bl = (1. - w) * .010; vec3 r = texture(uRef, q + rip).rgb * .4 + texture(uRef, q + rip + vec2(0., bl)).rgb * .3 + texture(uRef, q + rip - vec2(0., bl)).rgb * .3;\n" +
     "  c = mix(c, c * .34, w) + r * mix(uGloss * (.10 + .75 * fr), .14 + .82 * fr, w); }\n" +
     " c = mix(uFog, c, exp(-max(0., d - 1.) * uThick)); c *= uExp; o = uRefl > .5 ? vec4(c / uExp, 1.) : vec4(finish(c, gl_FragCoord.xy), 1.); }";
-  var pWater, pLight, pGlyph, pFly, pBay, pGlass, pLamp, pHalo, pFig, figTex, quadVao, glassVao, flyBuf, flyVao, blank, half, aniso;
+  var pWater, pLight, pGlyph, pFly, pBay, pGlass, pLamp, pHalo, pFig, pSole, shapes = {}, quadVao, glassVao, flyBuf, flyVao, blank, half, aniso;
   /** The programs and fixed shapes, made once. Throws where WebGL2 isn't what it claims to be. */
   function build() {
     pending = []; async_ = gl.getExtension("KHR_parallel_shader_compile"); aniso = gl.getExtension("EXT_texture_filter_anisotropic"); half = gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float");
@@ -195,9 +195,10 @@
     pBay = program("layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 uv; uniform mat4 uVP; uniform vec4 uBay; out vec2 vUv; out vec3 vP, vN, vW; out float vT;\n" +
     "void main() { vec3 b = p / 4000.; vP = b; vN = n; vUv = uv; vT = b.y / (2. * uBay.z) + .5; vW = vec3(b.x * uBay.x, b.z, -(b.y + uBay.y)); gl_Position = uVP * vec4(vW.x, vW.y * uBay.w, vW.z, 1.); }", BAYFS);
     pGlass = program("layout(location=0) in vec4 a; uniform mat4 uVP; uniform vec4 uG, uBay; uniform vec4 uCell; out vec2 v, vC; out vec3 vW; void main() { v = a.xy; vC = mix(uCell.xy, uCell.zw, vec2(a.x * .5 + .5, .5 - a.y * .5)); vW = vec3(uG.x * uBay.x, uG.y + a.y * uG.w, -(uBay.y - a.x * uG.z * uBay.x)); gl_Position = uVP * vec4(vW.x, vW.y * uBay.w, vW.z, 1.); }",
-    FINISH + "in vec2 v, vC; in vec3 vW; out vec4 o; uniform sampler2D uTex; uniform vec3 uLit, uGlow, uCamP, uFog; uniform float uInk, uExp, uThick, uRefl, uMelt; uniform vec4 uShade, uG, uCell; float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }\n" +
+    FINISH + "in vec2 v, vC; in vec3 vW; out vec4 o; uniform sampler2D uTex; uniform vec3 uLit, uGlow, uCamP, uFog; uniform float uInk, uExp, uThick, uRefl, uMelt, uFrost; uniform vec4 uShade, uG, uCell; float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }\n" +
     "void main() { vec2 g = floor((v + 2.) * vec2(46., 70.)); float gr = .92 + .08 * h(g); float e = smoothstep(1., .82, abs(v.x)) * smoothstep(1., .88, abs(v.y)); vec3 c = (uLit * vec3(.72, .78, .75) + uGlow * (.45 + .55 * exp(-dot(v, v) * .9))) * gr * mix(.45, 1., e);\n" +
     " if (uShade.z > 0.) { vec2 q = vec2(v.x * uG.z - uShade.x, vW.y - 1.47) / uShade.y; float k = uShade.w, hd = (length((q - vec2(.012, .125)) / vec2(.088, .118)) - 1.) * .1, nk = max(abs(q.x) - .052, abs(q.y + .02) - .09), sh = (length((q - vec2(0., -.42)) / vec2(.245, .375)) - 1.) * .27, d = -log(exp(-hd * 26.) + exp(-nk * 26.) + exp(-sh * 26.)) / 26.; c *= 1. - .94 * smoothstep(k, -k, d) * uShade.z; } // somebody, in metres\n" +
+    " if (uFrost > 0.) { vec2 q = vec2(v.x * uG.z - .03, vW.y - 1.40) / vec2(.15, .12); float r = length(q) + .16 * sin(q.x * 7. + 1.) * sin(q.y * 6.); c = mix(c, uLit * vec3(1.25, 1.35, 1.32) + vec3(.006, .008, .008), uFrost * smoothstep(1.15, .25, r)); } // a breath, from the other side\n" +
     " if (uInk > 0.) { float a = texture(uTex, vC).a; if (uMelt > 0.) { float r = h(vec2(floor((v.x + 1.) * 21.), 3.)), len = uMelt * (.04 + .62 * r * r) * (uCell.y - uCell.w); for (int i = 1; i < 9; i++) { float f = float(i) / 8.; a = max(a, texture(uTex, vec2(vC.x, min(vC.y + len * f, uCell.y))).a * (1. - f * .75)); } a *= 1. - uMelt * .25 * step(.5, h(vec2(floor((v.x + 1.) * 21.), 9.))); } c = mix(c, c * .06, a * uInk); }\n" +
     " float d = length(uCamP - vW); c = mix(uFog, c, exp(-max(0., d - 1.) * uThick)); o = uRefl > .5 ? vec4(c, 1.) : vec4(finish(c * uExp, gl_FragCoord.xy), 1.); }");
     pLamp = program("layout(location=0) in vec4 a; uniform mat4 uVP; uniform vec4 uAt; uniform vec3 uCamP; out float vK; out vec3 vN, vW; void main() { vK = a.w; vW = a.xyz + uAt.xyz; vN = normalize(a.xyz * vec3(1., 1.2, 1.) + vec3(0., 1e-4, 0.)); gl_Position = uVP * vec4(vW.x, vW.y * uAt.w, vW.z, 1.); }",
@@ -205,13 +206,15 @@
     " float d = length(uCamP - vW); c = mix(uFog, c, exp(-max(0., d - 1.) * uThick * .8)); o = uRefl > .5 ? vec4(c, 1.) : vec4(finish(c * uExp, gl_FragCoord.xy), 1.); }");
     pHalo = program("layout(location=0) in vec4 a; uniform mat4 uVP; uniform vec4 uAt; uniform vec3 uR, uU; uniform float uSize; out vec2 v; void main() { v = a.xy; vec3 w = uAt.xyz + (uR * a.x + uU * a.y) * uSize; gl_Position = uVP * vec4(w.x, w.y * uAt.w, w.z, 1.); gl_Position.z -= .9 * (gl_Position.w > 1.5 ? 1. : 0.) * .02; }",
     "in vec2 v; out vec4 o; uniform vec3 uOn; void main() { float r = dot(v, v); if (r > 1.) discard; o = vec4(uOn * (exp(-r * 9.) * .55 + pow(1. - sqrt(r), 2.) * .20), 1.); }");
-    pFig = program("layout(location=0) in vec4 a; uniform mat4 uVP; uniform vec4 uAt, uSz; out vec2 v; out vec3 vW; void main() { v = a.xy * .5 + .5; vW = vec3(uAt.x + a.x * uSz.x * uSz.z, v.y * uSz.y, uAt.z + a.x * uSz.x * uSz.w); gl_Position = uVP * vec4(vW.x, vW.y * uAt.w, vW.z, 1.); }",
+    pFig = program("layout(location=0) in vec4 a; uniform mat4 uVP; uniform vec4 uAt, uSz; out vec2 v; out vec3 vW; void main() { v = a.xy * .5 + .5; vW = vec3(uAt.x + a.x * uSz.x * uSz.z, uAt.y + v.y * uSz.y, uAt.z + a.x * uSz.x * uSz.w); gl_Position = uVP * vec4(vW.x, vW.y * uAt.w, vW.z, 1.); }",
     FINISH + "in vec2 v; in vec3 vW; out vec4 o; uniform sampler2D uTex; uniform vec3 uCamP, uFog; uniform float uExp, uThick, uRefl, uA; void main() { float a = texture(uTex, v).a * uA; if (a < .01) discard; vec3 c = mix(uFog, vec3(.0007, .0008, .0010), exp(-max(0., length(uCamP - vW) - 1.) * uThick)); o = vec4(uRefl > .5 ? c : finish(c * uExp, gl_FragCoord.xy), a); }");
+    pSole = program("layout(location=0) in vec4 a; uniform mat4 uVP; uniform vec4 uP; uniform vec2 uS; out vec2 v; out vec3 vW; void main() { v = a.xy * .5 + .5; vec2 q = a.xy * uS; float c = cos(uP.z), s = sin(uP.z); vW = vec3(uP.x + c * q.x - s * q.y, .004, uP.y - s * q.x - c * q.y); gl_Position = uVP * vec4(vW, 1.); gl_Position.z -= .0016 * gl_Position.w; }",
+    FINISH + "in vec2 v; in vec3 vW; out vec4 o; uniform sampler2D uTex; uniform vec3 uCamP, uFog, uLit; uniform float uExp, uThick, uA; void main() { float a = texture(uTex, v).a * uA; if (a < .01) discard; vec3 c = mix(uFog, uLit * .012, exp(-max(0., length(uCamP - vW) - 1.) * uThick)); o = vec4(finish(c * uExp, gl_FragCoord.xy), a); }");
     quadVao = vao([[buffer(new Float32Array([-1, -1, 3, -1, -1, 3])), 0, 2, gl.FLOAT, false, 0, 0]]);
     glassVao = vao([[buffer(new Float32Array([-1, -1, 0, 0, 1, -1, 0, 0, 1, 1, 0, 0, -1, -1, 0, 0, 1, 1, 0, 0, -1, 1, 0, 0])), 0, 4, gl.FLOAT, false, 0, 0]]);
     flyBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, flyBuf); gl.bufferData(gl.ARRAY_BUFFER, FLY_MAX * 28, gl.DYNAMIC_DRAW);
     flyVao = vao([[flyBuf, 0, 4, gl.FLOAT, false, 28, 0], [flyBuf, 1, 3, gl.FLOAT, false, 28, 16]]);
-    figTex = null;
+    shapes = {};
     blank = texture(new ImageData(new Uint8ClampedArray([0, 0, 0, 255]), 1, 1), false, false);
   }
   var FLY_MAX = 400;
@@ -341,7 +344,7 @@
     g.globalAlpha = 1;
   }
   function paint(pl, i0, i1) {
-    var k = pl.ink, did = false, other = X.m && X.m.names;
+    var k = pl.ink, did = false, other = X.m && X.m.names || X.tr && X.tr.names;
     for (var i = Math.max(0, i0); i <= Math.min(pl.n - 1, i1); i++) {
       var c = i % NEAR, id = pl.p.words[i], says = other && other(i); if (k.has[c] === (says || id)) continue; k.has[c] = says || id; letter(k.g, says ? { w: says.replace(/^×/, ""), many: says[0] === "×" } : W[id]);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, k.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texSubImage2D(gl.TEXTURE_2D, 0, (c % COLS) * CELL[0], (ROWS - 1 - Math.floor(c / COLS)) * CELL[1], gl.RGBA, gl.UNSIGNED_BYTE, k.c); did = true;
@@ -350,11 +353,11 @@
   }
 
   var place = null, going = 0, ink = null; // place: {p, pi, k (its kind's pictures), n, ink, s, ts, v, exp, idle, ghost, mx, my}
-  function enter(pi, at) { // resolves to nothing if another place was asked for in the meantime
-    var p = P[pi], mine = ++going; return loadKind(p.kind).then(function (k) {
+  function enter(pi, at, other) { // resolves to nothing if another place was asked for in the meantime. other: it looks like another kind than it is
+    var p = P[pi], mine = ++going, kd = other && kinds[other] && kinds[other].ready ? other : p.kind; return loadKind(kd).then(function (k) {
       if (mine !== going || !gl) return null;
       ink = ink || newInk(); ink.has = [];
-      place = { p: p, pi: pi, k: k, n: p.words.length, ink: ink, s: at, ts: at, v: 0, idle: 0, ghost: null, exp: 1, mx: 0, my: 0 }; place.exp = wantExposure(place, at); return place;
+      place = { p: p, pi: pi, kind: kd, k: k, n: p.words.length, ink: ink, s: at, ts: at, v: 0, idle: 0, ghost: null, exp: 1, mx: 0, my: 0 }; place.exp = wantExposure(place, at); return place;
     });
   }
   function wordAt(pl, i) { return i >= 0 && i < pl.n ? W[pl.p.words[i]] : null; }
@@ -375,7 +378,7 @@
     var K = pl.k, L = K.m.dim[1], g = K.look.gain, u = pBay.u, dir = 1, i, w, b, dry = flip < 0, near_ = mode === "beside", thick = K.look.thick * (near_ ? 1 + .9 * X.d + X.mist : 1), fog = near_ ? air_() : FOG;
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.useProgram(pBay.p); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uCamP, eye); gl.uniform3fv(u.uFog, fog); gl.uniform1f(u.uExp, exp); gl.uniform1f(u.uThick, thick); gl.uniform1f(u.uGloss, K.look.gloss); gl.uniform1f(u.uT, now); gl.uniform1f(u.uRefl, dry ? 1 : 0);
     gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform1i(u.uC, 0); gl.uniform1i(u.uA, 1); gl.uniform1i(u.uB, 2); gl.uniform1i(u.uRef, 3); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, dry ? blank : refl.t);
-    var rise_ = near_ ? .92 * smooth(.22, .75, X.d) : 0, wetOf = function (j) { var x = wordAt(pl, j); return Math.max(rise_, !x ? .55 : x.st === "l" ? 1 : x.st === "u" ? .5 : x.st === "n" ? .12 : (1 - x.L) * .45); }, last = -1;
+    var rise_ = near_ ? Math.max(.92 * smooth(.22, .75, X.d), .9 * (X.wet || 0)) : 0, wetOf = function (j) { var x = wordAt(pl, j); return Math.max(rise_, !x ? .55 : x.st === "l" ? 1 : x.st === "u" ? .5 : x.st === "n" ? .12 : (1 - x.L) * .45); }, last = -1;
     for (i = i0; i <= i1; i++) {
       w = wordAt(pl, i); var st = w ? stage(w) : 0; b = K.v[st];
       if (st !== last) { gl.bindVertexArray(b.vao); [b.c, b.a, b.b].forEach(function (t, k) { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); }); var s = b.m.scale; gl.uniform3fv(u.uS, [s[0] * g, s[1] * g, s[2] * g, s[3] * g, s[4] * g, s[5] * g]); last = st; }
@@ -388,18 +391,19 @@
     for (i = i0; i <= i1; i++) {
       w = wordAt(pl, i); if (!w || stage(w) === 0) continue; var c0 = LM[i - LM.i0], cp = LM[i + 1 - LM.i0], cm = LM[i - 1 - LM.i0], fa = LM.far[i - i0], q = [0, 1, 2].map(function (k) { return c0[k] * .30 + (cp[k] + cm[k]) * .045 + fa[k] * .85; });
       gl.uniform3fv(u.uLit, q); gl.uniform4f(u.uBay, i & 1 ? -1 : 1, i * L, L / 2, flip);
-      var bk; var warm = w.st === "h" ? .16 * w.L * (.3 + .7 * warmth(w)) : 0, be = near_ && X.behind && X.behind.i === i ? X.behind : null; if (be) { bk = be.k / clamp(pl.exp, .8, 4); gl.uniform3f(u.uGlow, warm + be.c[0] * bk, warm * .66 + be.c[1] * bk, warm * .32 + be.c[2] * bk); } else gl.uniform3f(u.uGlow, warm, warm * .66, warm * .32);
-      gl.uniform4f(u.uShade, be ? be.x : 0, be ? be.size : 1, be ? be.dark : 0, be ? be.soft : .2); gl.uniform1f(u.uMelt, near_ && i === X.at ? X.melt : 0);
+      var bk; var warm = w.st === "h" ? .16 * w.L * (.3 + .7 * warmth(w)) : 0, be = near_ && X.behind && X.behind.i === i ? X.behind : near_ && X.tr && X.tr.panes ? X.tr.panes(i) || lodging(w, i, pl) : near_ && X.m && X.m.panes ? X.m.panes(i) : lodging(w, i, pl); if (be) { bk = be.k / clamp(pl.exp, .8, 4); gl.uniform3f(u.uGlow, warm + be.c[0] * bk, warm * .66 + be.c[1] * bk, warm * .32 + be.c[2] * bk); } else gl.uniform3f(u.uGlow, warm, warm * .66, warm * .32);
+      gl.uniform4f(u.uShade, be ? be.x : 0, be ? be.size : 1, be ? be.dark : 0, be ? be.soft : .2); gl.uniform1f(u.uMelt, near_ && i === X.at ? X.melt : 0); gl.uniform1f(u.uFrost, near_ && i === X.at ? X.frost : 0);
       K.v[stage(w)].m.glass.forEach(function (gl4) {
-        gl.uniform4f(u.uG, gl4[0], gl4[2], gl4[3], gl4[4]); gl.uniform1f(u.uInk, gl4[5] ? (near_ && i === X.at && X.m && X.m.names ? .93 : w.st === "l" ? .42 + (near_ && i === X.at ? .5 * X.melt : 0) : .93) * (pl.secret ? 0 : 1) : 0); var cx = i % NEAR % COLS, cy = Math.floor(i % NEAR / COLS), rw = ROWS; gl.uniform4f(u.uCell, cx / COLS, 1 - cy / rw, (cx + 1) / COLS, 1 - (cy + 1) / rw); gl.drawArrays(gl.TRIANGLES, 0, 6);
+        gl.uniform4f(u.uG, gl4[0], gl4[2], gl4[3], gl4[4]); gl.uniform1f(u.uInk, gl4[5] ? (near_ && i === X.at && (X.m && X.m.names) ? .93 : w.st === "l" ? .42 + (near_ && i === X.at ? .5 * X.melt : 0) : .93) * (pl.secret ? 0 : 1) : 0); var cx = i % NEAR % COLS, cy = Math.floor(i % NEAR / COLS), rw = ROWS; gl.uniform4f(u.uCell, cx / COLS, 1 - cy / rw, (cx + 1) / COLS, 1 - (cy + 1) / rw); gl.drawArrays(gl.TRIANGLES, 0, 6);
       });
     }
-    if (near_ && X.fig) figure(pl, vp, eye, exp, thick, fog, flip, dry);
+    if (near_ && X.fig) figure(X.fig, pl, vp, eye, exp, thick, fog, flip, dry);
+    if (near_ && X.tr && X.tr.fig && (!X.tr.fig.dry || dry)) figure(X.tr.fig, pl, vp, eye, exp, thick, fog, flip, dry); if (near_ && X.tr && X.tr.soles && !dry) soles(X.tr, pl, vp, eye, exp, thick, fog);
     // the lamps, then their glow
-    var at = K.m.lamp; gl.useProgram(pLamp.p); u = pLamp.u; gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uCamP, eye); gl.uniform3fv(u.uFog, fog); gl.uniform1f(u.uExp, exp); gl.uniform1f(u.uThick, thick); gl.uniform1f(u.uRefl, dry ? 1 : 0); gl.bindVertexArray(K.lamp.v);
-    for (i = i0; i <= i1; i++) { if (!wordAt(pl, i)) continue; var c = LM[i - LM.i0], a = LM.far[i - i0], n1 = LM[i + 1 - LM.i0], n2 = LM[i - 1 - LM.i0]; gl.uniform3f(u.uOn, c[0] * 1.35, c[1] * 1.35, c[2] * 1.35); gl.uniform3f(u.uAmb, a[0] * 1.5 + (n1[0] + n2[0]) * .09, a[1] * 1.5 + (n1[1] + n2[1]) * .09, a[2] * 1.5 + (n1[2] + n2[2]) * .09); gl.uniform4f(u.uAt, at[0], at[2], -(i * L + at[1]), flip); gl.drawArrays(gl.TRIANGLES, 0, K.lamp.n); }
+    var at = K.m.lamp, swing = near_ ? X.swing : 0, off = function (i) { return swing ? swing * Math.sin(now * 1.55 + i * 1.3) * (i === X.at ? 1 : .45) : 0; }; gl.useProgram(pLamp.p); u = pLamp.u; gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uCamP, eye); gl.uniform3fv(u.uFog, fog); gl.uniform1f(u.uExp, exp); gl.uniform1f(u.uThick, thick); gl.uniform1f(u.uRefl, dry ? 1 : 0); gl.bindVertexArray(K.lamp.v);
+    for (i = i0; i <= i1; i++) { if (!wordAt(pl, i)) continue; var c = LM[i - LM.i0], a = LM.far[i - i0], n1 = LM[i + 1 - LM.i0], n2 = LM[i - 1 - LM.i0]; gl.uniform3f(u.uOn, c[0] * 1.35, c[1] * 1.35, c[2] * 1.35); gl.uniform3f(u.uAmb, a[0] * 1.5 + (n1[0] + n2[0]) * .09, a[1] * 1.5 + (n1[1] + n2[1]) * .09, a[2] * 1.5 + (n1[2] + n2[2]) * .09); gl.uniform4f(u.uAt, at[0] + off(i), at[2], -(i * L + at[1]), flip); gl.drawArrays(gl.TRIANGLES, 0, K.lamp.n); }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.useProgram(pHalo.p); u = pHalo.u; gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uR, camR); gl.uniform3f(u.uU, camU[0], camU[1] * flip, camU[2]); gl.bindVertexArray(glassVao);
-    for (i = i1; i >= i0; i--) { c = LM[i - LM.i0]; if (c[0] < .01) continue; var z = -(i * L + at[1]), d = Math.hypot(eye[0], eye[1] - at[2], eye[2] - z), h = .30 * Math.min(1.35, Math.sqrt(exp)) * smooth(.4, 2.2, d) * Math.exp(-d * thick * .7); gl.uniform1f(u.uSize, pl.p.kind === "station" ? 1.5 : 1.05); gl.uniform4f(u.uAt, at[0], at[2], z, flip); gl.uniform3f(u.uOn, c[0] * h, c[1] * h, c[2] * h); gl.drawArrays(gl.TRIANGLES, 0, 6); }
+    for (i = i1; i >= i0; i--) { c = LM[i - LM.i0]; if (c[0] < .01) continue; var z = -(i * L + at[1]), d = Math.hypot(eye[0], eye[1] - at[2], eye[2] - z), h = .30 * Math.min(1.35, Math.sqrt(exp)) * smooth(.4, 2.2, d) * Math.exp(-d * thick * .7); gl.uniform1f(u.uSize, pl.kind === "station" ? 1.5 : 1.05); gl.uniform4f(u.uAt, at[0] + off(i), at[2], z, flip); gl.uniform3f(u.uOn, c[0] * h, c[1] * h, c[2] * h); gl.drawArrays(gl.TRIANGLES, 0, 6); }
     gl.depthMask(true); gl.disable(gl.BLEND);
   }
   var camR = [1, 0, 0], camU = [0, 1, 0];
@@ -438,11 +442,11 @@
     return function (i, c) { if (out) return [0, 0, 0]; return i === at ? [Math.max(c[0], .50), Math.max(c[1], .60), Math.max(c[2], .58)] : c; };
   }
   function tier() { return A.clarity ? A.clarity() : 0; }
-  function haunt(pl, dt) { // beside a card it waits longer and never comes close
-    var i = Math.round(pl.s), dark = 0, card = mode === "beside", stop = card ? 4 : 1; for (var k = -1; k <= 3; k++) { var w = wordAt(pl, i + k); dark += !w || w.L < .2 ? 1 : 0; }
+  function haunt(pl, dt) { // while one stands and looks. Beside a card the same thing comes by the clock (TRACES)
+    if (mode === "beside") { pl.ghost = null; pl.idle = 0; return; } var i = Math.round(pl.s), dark = 0, card = false, stop = 1; for (var k = -1; k <= 3; k++) { var w = wordAt(pl, i + k); dark += !w || w.L < .2 ? 1 : 0; }
     pl.idle = Math.abs(pl.v) > .02 || (card && (X.m || X.fig || X.arc)) || opt.horror !== "full" || dark < (card ? 3 : 4) || (mode !== "place" && !card) ? 0 : pl.idle + dt;
     if (!pl.idle) { pl.ghost = null; return; }
-    if (!pl.ghost && pl.idle > (card ? 26 : 8 - tier() * 1.5)) { pl.ghost = { far: 9, t: 0, out: 0 }; Hush.lamp(.10); }
+    if (!pl.ghost && pl.idle > 8 - tier() * 1.5 - 2.5 * X.deep) { pl.ghost = { far: 9, t: 0, out: 0 }; Hush.lamp(.10); }
     var g = pl.ghost; if (!g) return; g.t += dt;
     if (g.out) { if (g.t > 1.5) { pl.ghost = null; pl.idle = card ? -90 : -26; } return; }
     if (g.t > (card ? 3.4 : 2.3) - (9 - g.far) * .13) { g.t = 0; g.far--; Hush.lamp(.10 + (9 - g.far) * .035); if (g.far < stop) { g.out = 1; Hush.out(card ? .5 : .9); } }
@@ -494,7 +498,12 @@
     var pl = place, a = pl.ts - pl.s, fast = Math.max(3.4, Math.abs(a) * 1.1), want = clamp(a * 2.6, -fast, fast); pl.v += (want - pl.v) * Math.min(1, dt * 5); pl.s += pl.v * dt; if (Math.abs(a) < .002 && Math.abs(pl.v) < .01) { pl.s = pl.ts; pl.v = 0; }
     pl.mx += ((mode === "place" ? mouse.x : 0) - pl.mx) * Math.min(1, dt * 3); pl.my += ((mode === "place" ? mouse.y : 0) - pl.my) * Math.min(1, dt * 3);
     var lit = wantExposure(pl, pl.s); pl.exp += (lit - pl.exp) * Math.min(1, dt * (lit < pl.exp && mode === "beside" ? 4.5 : .9)); /* eyes close faster than they open */ haunt(pl, dt); drawPlace(pl, view, veil);
-    if (mode === "place") { var c = lampAt(pl, Math.round(pl.s), now), d = lampAt(pl, Math.round(pl.s) + 1, now); Hush.set(c[1] + d[1] * .3, 1); drip(pl, dt); }
+    if (mode === "place") { ownSteps(pl, dt); var c = lampAt(pl, Math.round(pl.s), now), d = lampAt(pl, Math.round(pl.s) + 1, now); Hush.set(c[1] + d[1] * .3, 1); drip(pl, dt); }
+  }
+  // One's own steps, very soft: three to a door. Now and then, in the dark, there is one more than one has taken
+  var gone_ = 0, stood = 0, lately = -99; function ownSteps(pl, dt) {
+    var a = Math.abs(pl.v); if (a > .3 && Math.floor(pl.s * 3) !== pl.foot) { pl.foot = Math.floor(pl.s * 3); gone_++; stood = 0; Hush.tread(.20); return; } if (a > .05 || !gone_) return; stood += dt; if (stood < .8 + .3 * rnd(gone_)) return;
+    var w = wordAt(pl, Math.round(pl.s)); if (opt.horror === "full" && gone_ > 4 && now - lately > 45 && (!w || w.L < .3) && Math.random() < .10 + .30 * X.deep) { lately = now; Hush.tread(.17, true); } gone_ = 0;
   }
   var dripIn = 3; function drip(pl, dt) { dripIn -= dt; if (dripIn > 0) return; var w = wordAt(pl, Math.round(pl.s)); dripIn = 2 + Math.random() * 7; if (!w || w.L < .3) Hush.drop(.5 + Math.random() * .5); }
 
@@ -504,18 +513,19 @@
     var w = byId[id]; if (!w || !wake()) return false; o = o || {};
     if (side && side.id === id && !o.again) { side.secret = !!o.secret; if (place) place.secret = o.secret ? id : 0; return true; }
     putBack(); still(true); var from = mode; if (mode !== "beside") { mode = "beside"; veil = 0; chrome(); }
-    side = { id: id, w: w, secret: !!o.secret, wait: from === "beside" && place ? (changed ? .5 : .12) : 0, asked: false, ready: false }; changed = false;
-    var near = place && place.pi === w.place && from === "beside" && Math.abs(place.ts - w.at) <= 4;
+    side = { id: id, w: w, secret: !!o.secret, wait: from === "beside" && place ? (changed ? .5 : .12) : 0, asked: false, ready: false, other: o.other && another(P[w.place].kind) }; changed = false;
+    var near = place && place.pi === w.place && from === "beside" && Math.abs(place.ts - w.at) <= 4 && !side.other && place.kind === P[w.place].kind;
     if (place && side.secret) place.secret = id; // from this moment: another door may bear the same word, and any of them its first sound
     if (near) { going++; side.wait = 0; side.asked = side.ready = true; place.ts = w.at; place.secret = side.secret ? id : 0; }
     start(); return true;
   }
+  function another(kind) { var k = ["hall", "station", "office"].filter(function (x) { return x !== kind && kinds[x] && kinds[x].ready; }); return k[Math.floor(Math.random() * k.length)] || null; }
   var changed = false; // the last card's lamp has only just changed: let it be seen before the place goes
   function stepBeside(dt) {
     var s = side; if (!s) return;
     if (!s.ready) {
       s.wait -= dt; stepHall(dt); if (s.wait > 0) { if (place) stepPlace(dt, VIEWS.beside); return; }
-      if (!s.asked) { s.asked = true; enter(s.w.place, s.w.at).then(function (p) { if (p && side === s) { p.secret = s.secret ? s.id : 0; s.arrived = true; start(); } }, function (e) { if (A.report) A.report(e); }); }
+      if (!s.asked) { s.asked = true; enter(s.w.place, s.w.at, s.other).then(function (p) { if (p && side === s) { p.secret = s.secret ? s.id : 0; s.arrived = true; start(); } }, function (e) { if (A.report) A.report(e); }); }
       if (s.arrived && (veil <= 0 || !place)) { s.ready = true; X.wave = null; X.at = s.w.at; }
       veil = Math.max(0, veil - dt * 9); if (place && !s.arrived) stepPlace(dt, VIEWS.beside); else if (!s.ready) { gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
       if (!s.ready) return;
@@ -527,7 +537,7 @@
   function show(right, lost, o) {
     if (mode !== "beside" || !side) return; var w = side.w; if (place) place.secret = 0; putBack(); o = o || {};
     side.was = [w.st, w.S, w.ago, w.dec]; if (right) { if (w.st !== "h") w.S = Math.max(w.S, 4); w.st = "h"; w.ago = -days; w.lit = now; w.soft = !!o.reach; if (!o.reach) Hush.lamp(.55); } else { w.st = lost ? "l" : "c"; w.ago = 0; if (!o.how) Hush.out(.3); }
-    X.fail = !right && o.how ? { how: o.how, t: 0 } : null; if (right && o.reach) { X.wave = { t: 0, at: w.at, reach: o.reach, gap: opt.calm ? 0 : o.run ? .065 : .085, k: o.run ? .62 : .26 + .03 * Math.min(8, o.reach), fall: o.run ? .55 : 1.15 }; if (X.m) { if (window.Halls) Halls.quiet(.2); X.m = X.behind = null; } if (X.fig && !X.arc) X.fig.go = 1; }
+    X.fail = !right && o.how ? { how: o.how, t: 0 } : null; if (right && o.reach) { X.wave = { t: 0, at: w.at, reach: o.reach, gap: opt.calm ? 0 : o.run ? .065 : .085, k: o.run ? .62 : .26 + .03 * Math.min(8, o.reach), fall: o.run ? .55 : 1.15 }; if (X.m) { if (window.Halls) Halls.quiet(.2); X.m = X.behind = null; } if (X.fig && !X.arc) X.fig.go = 1; if (X.tr && TRACES[X.tr.id].goes) X.tr.back = (X.tr.back || 0) + 1; else flinch(); }
     relight(w); if (place) place.idle = 0; start();
   }
   function putBack() { if (side && side.was) { var b = side.was; side.was = null; side.w.st = b[0]; side.w.S = b[1]; side.w.ago = b[2]; side.w.dec = b[3]; relight(side.w); } }
@@ -537,8 +547,8 @@
   // glass behind the card: nothing touches the page, and what hangs on one answer ends the moment the next card is there.
   // d: the dread as far as it is visible · warm: how well it goes · wave: the light that runs from the answered lamp ·
   // fail: how this lamp goes out · m: one of the seldom things · fig, behind: who may stand there
-  var X = { d: 0, dTo: 0, warm: 0, warmTo: 0, arc: 0, mist: 0, exp: 1, melt: 0, pitch: 0, roll: 0, wide: 1, away: 0, fig: null, behind: null, m: null, wave: null, fail: null, at: 0, busy: false }; // at: the door the card stands at, as long as this place is the one that is drawn
-  var WARM = [1, .74, .44], COLD = [.86, .97, .90], air = [0, 0, 0];
+  var X = { d: 0, dTo: 0, warm: 0, warmTo: 0, arc: 0, mist: 0, exp: 1, melt: 0, pitch: 0, roll: 0, wide: 1, away: 0, swing: 0, frost: 0, deep: 0, fig: null, behind: null, m: null, tr: null, other: null, wave: null, fail: null, at: 0, busy: false }; // at: the door the card stands at, as long as this place is the one that is drawn
+  var GHOST = [.50, .60, .58], WARM = [1, .74, .44], COLD = [.86, .97, .90], air = [0, 0, 0];
   function air_() { var d = X.d, w = X.warm * .8; air[0] = FOG[0] * (1 - .5 * d + .9 * w); air[1] = FOG[1] * (1 - .42 * d + .35 * w); air[2] = FOG[2] * (1 - .62 * d); return air; }
   /** How it stands: dread and warmth, 0 to 1, and how far off the one who waits is (0: nobody). */
   function mood(o) { X.dTo = opt.horror === "off" ? 0 : o.dread; X.warmTo = o.warm; X.arc = opt.horror === "full" ? o.arc || 0 : 0; if (o.now) { X.d = X.dTo; X.warm = X.warmTo; X.away = X.pitch = X.roll = X.mist = 0; X.exp = X.wide = 1; } start(); }
@@ -550,21 +560,84 @@
     try: function (t) { return [[[.22, .14], [.55, .24], [1.0, .09]].reduce(function (a, p) { return a + p[1] * Math.exp(-Math.pow((t - p[0]) / .035, 2)); }, 0), .5]; },
     late: function (t) { return [t < .06 ? .3 : t < .72 ? .50 + .03 * Math.sin(t * 60) : 0, 0]; }
   };
-  FAILS.pair = FAILS.far = FAILS.snap;
   function inHall(i, t, c) {
     if (!t) return c; var k = i - X.at, a = Math.abs(k), d = X.d, r, g, b, f, e, q, n, m = X.m;
     f = k ? 1 - d * (.12 + .38 * rnd(i + 3)) * (opt.calm ? 1 : .92 + .08 * Math.sin(t * (.4 + rnd(i)) + i * 2.1)) : 1 - .15 * d;
     r = c[0] * f * (1 - .34 * d); g = c[1] * f * (1 - .05 * d); b = c[2] * f * (1 - .26 * d); // their light turns
-    if (k && X.fail && (q = X.fail.how) !== "snap") { e = X.fail.t; f = q === "pair" && a < 3 ? 1 - smooth(.42 + a * .06, .46 + a * .06, e) * (1 - smooth(6 + a, 9 + a, e)) : q === "far" && k > 2 ? 1 - smooth(0, .06, k - (9.5 - Math.max(0, e - .4) * 4.5)) * (1 - smooth(5 + k * .3, 7 + k * .3, e)) : 1; r *= f; g *= f; b *= f; }
     if (d > .1) { e = .058 * (d - .1) * (opt.calm ? .8 : .72 + .28 * Math.sin(t * (.9 + 2.3 * rnd(i + 5)) + i * 1.7) * Math.sin(t * .37 + i)) * (rnd(i + 11) > .3 ? 1 : .25); r += e * .74; g += e; b += e * .40; } // something sour glows in the lamps that are off
     e = X.warm * .10 * Math.exp(-a * .14); // a little of the light stays about, also under lamps that are off
     if (X.wave) { n = Math.abs(i - X.wave.at); q = X.wave.t - n * X.wave.gap; if (q > 0 && n <= X.wave.reach) e += X.wave.k * (1 - Math.exp(-q * (opt.calm ? 4 : 13))) * Math.exp(-q * X.wave.fall) * (1 - .45 * n / (X.wave.reach + 1)) * (n ? 1 : .35); }
     r += e * WARM[0]; g += e * WARM[1]; b += e * WARM[2];
     if (m && m.lamp && m.t > 0) { f = m.lamp(k, m.t, i); r *= f; g *= f; b *= f; }
+    if (X.tr && X.tr.lamp && X.tr.t > 0) { q = X.tr.lamp(k, X.tr.t, i); f = 1 + (q[0] - 1) * X.tr.k; r = r * f + GHOST[0] * q[1] * X.tr.k; g = g * f + GHOST[1] * q[1] * X.tr.k; b = b * f + GHOST[2] * q[1] * X.tr.k; }
     if (X.fig && i === X.fig.i + 1 && X.fig.a) { r = Math.max(r, .24 * X.fig.a); g = Math.max(g, .29 * X.fig.a); b = Math.max(b, .27 * X.fig.a); }
     if (!k && X.fail && X.fail.t < 2.6) { q = FAILS[X.fail.how](X.fail.t); q[0] *= clamp(1.25 / place.exp, .34, 1); e = smooth(1.5, 2.5, X.fail.t); f = q[1]; /* to eyes used to the dark a little is much */ r = r * e + q[0] * mix(COLD[0], 1, f); g = g * e + q[0] * mix(COLD[1], .42, f); b = b * e + q[0] * mix(COLD[2], .10, f); }
     return [r, g, b];
   }
+  // ---------- small things (D109): dread.js says when, this is how they look ----------
+  // Whoever has moved in lives behind doors whose words are gone. Which ones is always the same, and there are more of them
+  // the deeper it is; learn the word and it is one's own again. The light goes out before one is there.
+  function taken(w) { return opt.horror === "full" && (w.st === "l" || w.st === "u") && rnd((w.id % 99991) * .731 + 3) < .05 + .20 * X.deep; }
+  var ROOM = { i: 0, c: [.95, .72, .42], k: 0, x: 0, size: 1.02, dark: 0, soft: .06 };
+  function lodging(w, i, pl) {
+    if (!taken(w)) return null; var d = Math.abs(i - pl.s), up = smooth(1.55, 2.5, d); if (!up) return null; var q = (now / 61 + rnd(i + pl.pi * 7)) % 1 * 61; // once a minute, somebody goes by inside
+    ROOM.i = i; ROOM.k = .15 * up * (1 + .05 * Math.sin(now * 2.3 + i)); ROOM.dark = q < 2.4 ? up * smooth(0, .4, q) * smooth(2.4, 2, q) : 0; ROOM.x = mix(-.42, .42, q / 2.4); return ROOM;
+  }
+  /** The door in sight whose pane one sees. */
+  function paneAt() { var a = X.at & 1 ? 1 : 2, w = place && wordAt(place, X.at + a); return w && stage(w) > 0 ? X.at + a : null; }
+  /** What there is to work with here: how dark it is around (words never met count as dark), a pane in sight, one's own. */
+  function scene() {
+    if (mode !== "beside" || !place || !side || !side.ready) return null; var n = 0, all = 0; for (var k = -1; k <= 7; k++) { var w = wordAt(place, X.at + k); all++; n += !w || w.L < .2 ? 1 : 0; }
+    return { dark: n / all, pane: paneAt() != null, own: stage(side.w) > 0, busy: !!(X.tr || X.m || X.fig), taken: taken(side.w) };
+  }
+  // A lamp comes on, and the one before it goes out again, slowly: somebody walks here who puts on the light as he comes.
+  // from, to: doors on from this one; pace: seconds for each
+  function walks(tr, dt, o) {
+    if (tr.at == null) { tr.at = o.from; tr.next = 0; tr.lit = {}; tr.step = o.from > o.to ? -1 : 1; tr.lamp = function (k) { var a = tr.lit[k]; return [1, a == null ? 0 : a]; }; }
+    if (tr.back) { tr.back = 0; tr.at += 2; tr.next = 2.2; if (tr.at > 9) tr.out = 1; } // a right answer sends him back a little
+    Object.keys(tr.lit).forEach(function (k) { var here = +k === tr.now; tr.lit[k] += ((here ? .62 : 0) - tr.lit[k]) * Math.min(1, dt * (here ? 9 : .85)); if (!here && tr.lit[k] < .01) delete tr.lit[k]; });
+    if (tr.out || tr.wait) return; tr.next -= dt; if (tr.next > 0) return;
+    if (tr.step < 0 ? tr.at < o.to : tr.at > o.to) { o.end(); return; }
+    tr.now = tr.at; tr.lit[tr.now] = tr.lit[tr.now] || .02; var near_ = Math.max(0, 1 - Math.abs(tr.at) / 10); if (tr.at < 1 && window.Halls && Halls.on) Halls.spark(tr.at, .5 + .3 * near_); else Hush.lamp(.10 + .24 * near_); tr.at += tr.step; tr.next = o.pace * (.9 + .2 * Math.random()) * (tr.step < 0 ? 1.12 - .30 * near_ : 1);
+  }
+  function goesOut(tr, v) { if (tr.out) return; tr.out = 1; Hush.out(v); }
+  // Where something can stand and be seen beside the card, by the kind of place and the side its door is on: doors on, and how
+  // far from the middle. The first is half behind the card's edge, or at the edge of the window
+  var SPOTS = { hall: { man: [[2.6, .38], [3, -.30]], coat: [[2.3, .40], [1.75, -.42]], glass: [[1.4, .24], [1.5, -.20]] }, office: { man: [[1.25, .27], [1.7, -.33]], coat: [[1.5, .455], [1.5, -.455]], glass: [[1.1, .30], [1.4, -.30]] }, station: { man: [[1.35, .36], [1.75, -.35]], coat: [[1.55, .455], [1.5, -.455]], glass: [[1.1, .28], [1.3, -.30]] } };
+  function spot(what) { return SPOTS[place.kind][what][X.at & 1]; }
+  // go(tr, dt): every frame. shy: gone as soon as a key is pressed or the mouse moves. goes: goes on when the next card comes
+  var TRACES = {
+    come: { goes: 1, go: function (tr, dt) { walks(tr, dt, { from: 9, to: Math.max(1, Math.round(tr.o.far * .28)), pace: 3, end: function () { tr.wait = (tr.wait || 0) + 1; tr.stop = tr.t; } }); if (tr.wait && tr.t > tr.stop + 1.6) goesOut(tr, .5); } },
+    stay: { goes: 1, shy: 1, go: function (tr, dt) { walks(tr, dt, { from: 8, to: 3, pace: 2.8, end: function () { tr.wait = 1; tr.stop = tr.t; } }); if (tr.wait) { tr.look = true; if (tr.t > tr.stop + 40) goesOut(tr, .3); } } },
+    by: { goes: 1, go: function (tr, dt) { walks(tr, dt, { from: 7, to: -4, pace: 2.1, end: function () { tr.out = 1; } }); } },
+    away: { goes: 1, go: function (tr, dt) { walks(tr, dt, { from: 1, to: 8, pace: 1.9, end: function () { goesOut(tr, .15); } }); } },
+    two: { last: 10, go: function (tr) { if (!tr.said) { tr.said = 1; Hush.out(.16); } tr.lamp = function (k, t) { var a = Math.abs(k); return [a && a < 3 ? 1 - smooth(.42 + a * .16, .50 + a * .16, t) * (1 - smooth(6 + a, 9 + a, t)) : 1, 0]; }; } },
+    dusk: { last: 16, go: function (tr) { tr.lamp = function (k, t) { return [k > 1 ? 1 - .96 * smooth(0, .5, k - (9.5 - t * 1.05)) * (1 - smooth(11 + k * .3, 15, t)) : 1, 0]; }; } },
+    sway: { last: 11, go: function (tr) { if (tr.t > 1.4 && !tr.said) { tr.said = 1; if (window.Halls) Halls.one("latch", 2, [.4, 1], .5); } } },
+    blank: { last: 26, slip: 1, go: function (tr) { var at_ = X.at + (X.at & 1 ? 1 : 2); tr.names = function (i) { return i === at_ ? " " : null; }; } },
+    lit: { last: 9, shy: 1, go: function (tr) { var at_ = paneAt(), up = smooth(0, 2.6, tr.t); tr.panes = function (i) { return i === at_ ? { i: i, c: [.95, .72, .42], k: .26 * up * tr.k, x: 0, size: 1, dark: 0, soft: .2 } : null; }; } },
+    crosses: { last: 7.5, shy: 1, go: function (tr) { var at_ = paneAt(), up = smooth(0, 1.8, tr.t), c = (tr.t - 3) / 1.9; tr.panes = function (i) { return i === at_ ? { i: i, c: [.95, .72, .42], k: .26 * up * tr.k, x: mix(-.45, .45, tr.o.side > 0 ? c : 1 - c), size: 1.04, dark: up * smooth(0, .1, c) * smooth(1, .9, c), soft: .05 } : null; }; } },
+    frost: { last: 9, go: function (tr) { var t = tr.t; X.frost = tr.k * .8 * Math.max(smooth(0, 1.1, t) * smooth(4.6, 1.4, t), smooth(4.4, 5.5, t) * smooth(9, 5.8, t)); if (!tr.said) { tr.said = 1; if (window.Halls) Halls.one("sough", 0, [X.at & 1 ? .4 : 1.6, 1.5], .38); } } },
+    glimpse: { last: 2.8, shy: 1, go: function (tr) { var q = spot("man"), at_ = Math.round(q[0]) + 1, up = smooth(0, .8, tr.t) * smooth(2.8, 2.1, tr.t); tr.fig = { k: q[0], x: q[1], a: .84 * tr.k * up }; tr.lamp = function (k) { return [1, k === at_ ? .22 * up : 0]; }; } },
+    mirror: { last: 6.5, shy: 1, go: function (tr) { var q = spot("glass"); X.wet = smooth(0, 1.6, tr.t) * smooth(6.5, 5.6, tr.t); tr.fig = { k: q[0], x: q[1], a: tr.k * smooth(1.2, 2.4, tr.t) * smooth(6.5, 5.4, tr.t), dry: 1 }; tr.lamp = function (k) { return [1, k === Math.round(q[0]) + 1 ? .34 * X.wet : 0]; }; } },
+    prints: { last: 45, go: function (tr) { tr.soles = tr.k * smooth(0, 3.5, tr.t) * smooth(45, 18, tr.t); } },
+    coat: { last: 60, go: function (tr) { var q = spot("coat"); tr.fig = { is: "coat", k: q[0], x: q[1], a: .92 * tr.k * smooth(0, 2.5, tr.t), y: .62, flat: 1 }; } },
+    crossing: { last: 3, go: function (tr) { if (!tr.said) { tr.said = 1; if (window.Halls) Halls.one("sough", 2, [tr.o.side * 1.2, .6], .55); if (A.crossed) A.crossed(tr.o.side); } var q = Math.exp(-Math.pow((tr.t - .85) / .42, 2)); tr.exp = 1 - .26 * q; tr.lamp = function (k) { return [k ? 1 : 1 - .45 * q, 0]; }; } }
+  };
+  /** A small thing begins (dread.js chose it). o: {far, side, n, depth, seen()}. Says whether it could. */
+  function trace(id, o) {
+    var q = TRACES[id]; if (!q || mode !== "beside" || !side || !side.ready || X.tr || X.m) return false; X.tr = { id: id, t: 0, k: 1, o: o || {}, seen: o && o.seen }; start(); return true;
+  }
+  function stepTrace(dt) {
+    var tr = X.tr, q = tr && TRACES[tr.id]; if (X.wet) X.wet = tr && tr.id === "mirror" ? X.wet : Math.max(0, X.wet - dt * .8); if (!tr || !side || !side.ready || veil < .5) return; tr.t += dt; X.busy = true;
+    q.go(tr, dt); if (tr.t > 1 && !tr.seen_) { tr.seen_ = true; if (tr.seen) tr.seen(tr.id); }
+    if (tr.out) { tr.k = Math.max(0, tr.k - dt * (q.goes ? 3.2 : 4.5)); if (!tr.k) drop_(); } else if (q.last && tr.t > q.last) drop_();
+    if (X.tr && (tr.id === "prints" && tr.t > 4 || tr.id === "coat" && tr.t > 3 || tr.id === "blank" && tr.t > .5 || tr.id === "stay" && tr.look)) X.busy = false; // it only stands there
+  }
+  function drop_() { X.tr = null; X.frost = 0; }
+  /** A key, or the mouse: what only goes on unwatched is gone. */
+  function flinch() { var tr = X.tr; if (tr && TRACES[tr.id].shy && !tr.out && (tr.id !== "stay" || tr.look)) { if (tr.id === "stay") goesOut(tr, .35); else tr.out = 1; start(); } if (X.m && X.m.id === "rooms") X.m.away = 1; if (window.Halls) Halls.flinch(); }
+
   // The seldom things. go(to, t, m): called every frame from its beginning on. lamp(k, t): what it leaves of the light, k doors on
   var MOVES = {
     doors: { go: function (to, t, m) { X.exp = to.exp = t < .5 ? 1 - .93 * smooth(0, .4, t) : .07 + .93 * smooth(.7, 2, t); if (t > .45 && !m.names) { m.names = function (i) { return i === m.at ? "×" + m.word : null; }; Hush.out(.25); } } },
@@ -579,35 +652,54 @@
     long: { go: function (to, t) { to.wide = 1 + .8 * smooth(0, 8, t); to.away = .35 * smooth(0, 8, t); }, lamp: function (k, t) { return 1 - .4 * smooth(2, 8, t) * smooth(2, 8, k); } },
     breath: { go: function (to, t, m) { if (!m.said) { m.said = true; Halls_("deep", 1, function () { m.hit = m.t; }); } if (m.hit == null) return; var q = (t - m.hit) / 4.4, a = q < 3 ? Math.sin(q * Math.PI * 2 - .4) * smooth(0, .3, q) * smooth(3, 2.7, q) : 0; X.wide = to.wide = 1.03 + .055 * a; to.exp = 1 - .16 * a; } },
     hum: { go: function (to, t, m) { if (!m.said) { m.said = true; Halls_("deep", 4); } } },
+    repeats: { go: function (to, t, m) { if (!m.said) { m.said = true; if (window.Halls) Halls.repeats(m.voice, m.side); } } },
+    rooms: { go: function (to, t, m) { var up = smooth(0, 3, t) * (m.gone ? Math.max(0, 1 - (t - m.gone) * 5) : 1); if (!m.gone && m.away) m.gone = t; m.panes = function (i) { return i === m.at ? null : { i: i, c: [.86, .74, .52], k: .30 * up, x: (rnd(i + 40) - .5) * .10, size: .98 + .14 * rnd(i + 8), dark: up, soft: .05 }; }; } },
+    walkup: { go: function (to, t, m) { if (!m.said) { m.said = true; if (window.Halls) Halls.walkup(m.side, function () { m.hit = m.t; }); } to.exp = m.hit == null ? 1 - .22 * smooth(4, 10, t) : .78 + .22 * smooth(5, 8, t - m.hit); }, lamp: function (k, t) { return k > 0 ? 1 - .35 * smooth(4, 10, t) * (1 - smooth(16, 20, t)) : 1; } },
     figure: { go: function (to, t, m) { if (!X.fig) X.fig = stand(5, 0); if (X.fig) X.fig.a = smooth(0, 2.5, t); else m.t = -9; } }
   };
   function Halls_(what, a, b) { if (window.Halls) Halls[what](a, what === "deep" ? { begins: b } : b); else if (b && b.call) b(); }
   function stand(far, a) { var at = side ? side.w.at : 0, k = place && side && place.pi === side.w.place ? Math.min(far, place.n - 2 - at) : 0; return k > 0 ? { i: at + k, a: a, x: (at + k) & 1 ? -.16 : .16, go: 0 } : null; }
   /** One of the seldom things (dread.js chose it). wait: seconds until it begins; seen() is called once it could be noticed. */
-  function moment(id, o) { if (mode !== "beside" || !side || !MOVES[id]) return; o = o || {}; var w = side.w; X.m = { id: id, t: -(o.wait || 0), seen: o.seen, word: w.w, you: o.name || "ルーク", at: w.at, lamp: MOVES[id].lamp, names: null }; start(); }
+  function moment(id, o) { if (mode !== "beside" || !side || !MOVES[id]) return; o = o || {}; var w = side.w; X.m = { id: id, t: -(o.wait || 0), seen: o.seen, word: w.w, you: o.name || "ルーク", at: w.at, side: Math.random() < .5 ? -1 : 1, voice: o.voice, lamp: MOVES[id].lamp, names: null }; X.tr = null; start(); }
   function still(next) { // the next card, or the end: whatever hung on the last one is over
-    if (X.m && window.Halls) Halls.quiet(.25); X.m = X.behind = null; X.melt = 0; X.fail = null; X.exp = 1; X.fig = next && X.arc ? { next: X.arc } : null; if (!next) X.wave = null;
+    if (X.m && window.Halls) Halls.quiet(.25); X.m = X.behind = null; X.melt = 0; X.fail = null; X.exp = 1; X.frost = 0; if (X.tr && (!next || !TRACES[X.tr.id].goes)) X.tr = null; X.fig = next && X.arc ? { next: X.arc } : null; if (!next) X.wave = null;
   }
   function stepHall(dt) {
     var m = X.m, calm = opt.calm, to = { mist: 0, exp: 1, melt: 0, pitch: 0, away: 0, wide: 1 + (calm ? 0 : .08 * X.d), roll: calm ? 0 : X.d * X.d * .055 * Math.sin(now * .15 + 1) }, k = function (r) { return Math.min(1, dt * r); };
     X.d += (X.dTo - X.d) * k(X.dTo < X.d ? 3 : .8); X.warm += (X.warmTo - X.warm) * k(X.warmTo < X.warm ? 1.2 : 2.6); X.busy = !!(X.wave && X.wave.t < X.wave.gap * Math.min(16, X.wave.reach) + 1.1) || !!(X.fail && X.fail.t < 2.4) || Math.abs(X.dTo - X.d) > .08; // every frame only while something moves: what slowly fades needs a third of them
     if (side && side.ready) { X.at = side.w.at; if (X.fig && X.fig.next) X.fig = stand(X.fig.next, 1); } if (X.fig && X.fig.go) { X.fig.a = Math.max(0, X.fig.a - dt * 2.6); if (!X.fig.a) X.fig = null; }
     if (m && veil > .9) { m.t += dt; if (m.t > 0) { MOVES[m.id].go(to, m.t, m); if (m.t > 1.1 && !m.seen_) { m.seen_ = true; if (m.seen) m.seen(m.id); } X.busy = X.busy || m.t < 16; } }
+    stepTrace(dt); X.swing += ((X.tr && X.tr.id === "sway" && !X.tr.out && !calm ? .055 : 0) - X.swing) * k(X.tr ? .9 : .5); if (X.swing < .001) X.swing = 0; else X.busy = true; if (X.tr && X.tr.exp) to.exp *= X.tr.exp;
     ["mist", "pitch", "away"].forEach(function (n) { X[n] += (to[n] - X[n]) * k(1.8); }); X.roll += (to.roll - X.roll) * k(.8); X.wide += (to.wide - X.wide) * k(1.6); X.exp += (to.exp - X.exp) * k(5);
-    if (X.wave) { X.wave.t += dt; if (X.wave.t > X.wave.gap * Math.min(16, X.wave.reach) + 5 / X.wave.fall) X.wave = null; } if (X.fail) { X.fail.t += dt; if (X.fail.t > (X.fail.how === "far" || X.fail.how === "pair" ? 13 : 2.6)) X.fail = null; }
+    if (X.wave) { X.wave.t += dt; if (X.wave.t > X.wave.gap * Math.min(16, X.wave.reach) + 5 / X.wave.fall) X.wave = null; } if (X.fail) { X.fail.t += dt; if (X.fail.t > 2.6) X.fail = null; }
   }
-  // Somebody. Never seen to move: nearer or farther only when another card comes
-  function shape() {
-    var c = document.createElement("canvas"); c.width = 96; c.height = 256; var g = c.getContext("2d"); g.fillStyle = "#000"; g.translate(48, 0); g.filter = "blur(1.6px)";
-    var part = function (p) { g.beginPath(); g.moveTo(p[0], p[1]); for (var i = 2; i < p.length; i += 6) g.bezierCurveTo(p[i], p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5]); g.closePath(); g.fill(); };
-    g.save(); g.translate(1, 24); g.rotate(.16); g.beginPath(); g.ellipse(0, 0, 11.5, 15.5, 0, 0, TAU); g.fill(); g.restore(); // the head, a little to one side
-    part([-5, 34, -5, 44, -8, 47, -20, 50, -29, 53, -30, 64, -30.5, 78, -31, 104, -33, 122, -32, 142, -31.5, 150, -28, 152, -26.5, 146, -25, 128, -23, 108, -21, 92, -20, 118, -20, 128, -20, 140, -20, 180, -17, 214, -16, 250, -10, 253, -5, 252, -3, 249, -3, 214, -1.5, 190, 0, 160, 2, 190, 3, 214, 4, 249, 7, 252, 12, 253, 17, 250, 17, 214, 20, 180, 20, 140, 20, 128, 20, 118, 21, 92, 23, 112, 25, 134, 26, 156, 28, 163, 32, 161, 32, 152, 33, 122, 31, 104, 30.5, 78, 30, 64, 29, 53, 20, 50, 8, 47, 5, 44, 5, 34]);
-    var im = g.getImageData(0, 0, 96, 256); return texture(im, false, true);
+  // Somebody. Never seen to move: nearer or farther only when another card comes. And what else is only an outline
+  function outline(name) {
+    if (shapes[name]) return shapes[name]; var c = document.createElement("canvas"); c.width = 96; c.height = 256; var g = c.getContext("2d"); g.fillStyle = "#000"; g.translate(48, 0); g.filter = "blur(1.6px)";
+    var part = function (p) { g.beginPath(); g.moveTo(p[0], p[1]); for (var i = 2; i < p.length; i += 6) g.bezierCurveTo(p[i], p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5]); g.closePath(); g.fill(); }, dot = function (x, y, a, b, r) { g.save(); g.translate(x, y); g.rotate(r || 0); g.beginPath(); g.ellipse(0, 0, a, b, 0, 0, TAU); g.fill(); g.restore(); };
+    if (name === "man") {
+      dot(1, 24, 11.5, 15.5, .16); // the head, a little to one side
+      part([-5, 34, -5, 44, -8, 47, -20, 50, -29, 53, -30, 64, -30.5, 78, -31, 104, -33, 122, -32, 142, -31.5, 150, -28, 152, -26.5, 146, -25, 128, -23, 108, -21, 92, -20, 118, -20, 128, -20, 140, -20, 180, -17, 214, -16, 250, -10, 253, -5, 252, -3, 249, -3, 214, -1.5, 190, 0, 160, 2, 190, 3, 214, 4, 249, 7, 252, 12, 253, 17, 250, 17, 214, 20, 180, 20, 140, 20, 128, 20, 118, 21, 92, 23, 112, 25, 134, 26, 156, 28, 163, 32, 161, 32, 152, 33, 122, 31, 104, 30.5, 78, 30, 64, 29, 53, 20, 50, 8, 47, 5, 44, 5, 34]);
+    } else if (name === "coat") { // on a hook, empty: shoulders, long sleeves, a hem
+      g.fillRect(-1.5, 2, 3, 16); part([-3, 16, -14, 18, -30, 30, -34, 44, -40, 90, -42, 150, -40, 178, -38, 184, -31, 184, -29, 178, -28, 140, -27, 110, -24, 80, -26, 140, -30, 200, -33, 238, -16, 246, 14, 243, 32, 240, 30, 200, 25, 140, 24, 80, 27, 110, 29, 142, 30, 170, 32, 176, 38, 175, 39, 169, 41, 140, 39, 90, 34, 44, 30, 30, 13, 18, 3, 16]);
+    } else { // a bare foot, wet: the heel, the outer edge, the ball, five toes
+      dot(2, 214, 19, 25); part([-6, 210, -4, 170, 2, 150, 0, 118, 16, 112, 24, 128, 24, 160, 24, 184, 22, 200, 20, 214]); dot(0, 98, 29, 27, -.2); dot(-22, 52, 10, 13, -.1); dot(-4, 44, 7, 9.5); dot(9, 48, 6.3, 8.5); dot(20, 57, 5.6, 7.5); dot(29, 69, 5, 6.5);
+    }
+    return shapes[name] = texture(g.getImageData(0, 0, 96, 256), false, true);
   }
-  function figure(pl, vp, eye, exp, thick, fog, flip, dry) {
-    var f = X.fig, L = pl.k.m.dim[1], u = pFig.u; if (!f.a) return; figTex = figTex || shape(); var x = f.x * pl.k.m.dim[0], z = -(f.i * L + L * .1), yaw = Math.atan2(eye[0] - x, eye[2] - z);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.useProgram(pFig.p); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uCamP, eye); gl.uniform3fv(u.uFog, fog); gl.uniform1f(u.uExp, exp); gl.uniform1f(u.uThick, thick); gl.uniform1f(u.uRefl, dry ? 1 : 0); gl.uniform1f(u.uA, f.a); gl.uniform1i(u.uTex, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, figTex);
-    gl.uniform4f(u.uAt, x, 0, z, flip); gl.uniform4f(u.uSz, .355, 1.90, Math.cos(yaw), -Math.sin(yaw)); gl.bindVertexArray(glassVao); gl.drawArrays(gl.TRIANGLES, 0, 6); gl.depthMask(true); gl.disable(gl.BLEND);
+  function figure(f, pl, vp, eye, exp, thick, fog, flip, dry) {
+    var L = pl.k.m.dim[1], u = pFig.u; if (!f.a) return; var tex = outline(f.is || "man"), x = f.x * pl.k.m.dim[0], z = f.k != null ? -(X.at + f.k) * L : -(f.i * L + .1 * L), yaw = Math.atan2(eye[0] - x, eye[2] - z) * (f.flat ? 0 : 1);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.useProgram(pFig.p); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uCamP, eye); gl.uniform3fv(u.uFog, fog); gl.uniform1f(u.uExp, exp); gl.uniform1f(u.uThick, thick); gl.uniform1f(u.uRefl, dry ? 1 : 0); gl.uniform1f(u.uA, f.a); gl.uniform1i(u.uTex, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.uniform4f(u.uAt, x, f.y || 0, z, flip); if (f.is === "coat") gl.uniform4f(u.uSz, .33, 1.16, Math.cos(yaw), -Math.sin(yaw)); else gl.uniform4f(u.uSz, .355, 1.90, Math.cos(yaw), -Math.sin(yaw)); gl.bindVertexArray(glassVao); gl.drawArrays(gl.TRIANGLES, 0, 6); gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+  function soles(tr, pl, vp, eye, exp, thick, fog) { // they come out of the dark, to this door or away from it
+    var u = pSole.u, L = pl.k.m.dim[1], half_ = pl.k.m.dim[0] / 2, side_ = X.at & 1 ? -1 : 1, n = 11, i;
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.useProgram(pSole.p); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uCamP, eye); gl.uniform3fv(u.uFog, fog); gl.uniform1f(u.uExp, exp); gl.uniform1f(u.uThick, thick); gl.uniform1i(u.uTex, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, outline("sole")); gl.bindVertexArray(glassVao);
+    for (i = 0; i < n; i++) {
+      var k = i / (n - 1), x = side_ * half_ * (.02 + .60 * smooth(0, .55, 1 - k)), z = -(X.at * L + .12 * L + k * k * L * 1.35 + k * .5), nx = -side_ * .20 * smooth(.2, .8, 1 - k), foot = i & 1 ? 1 : -1, yaw = (tr.o.n < .5 ? Math.PI : 0) + nx, lit = LM[X.at + Math.round(k * 2) - LM.i0] || [0, 0, 0];
+      gl.uniform4f(u.uP, x + foot * .085, z, yaw + foot * -.06, 0); gl.uniform2f(u.uS, .052 * foot * (tr.o.n < .5 ? -1 : 1), .135); gl.uniform3f(u.uLit, lit[0], lit[1], lit[2]); gl.uniform1f(u.uA, tr.soles * (.62 - .3 * k)); gl.drawArrays(gl.TRIANGLES, 0, 6);
+    }
+    gl.depthMask(true); gl.disable(gl.BLEND);
   }
 
   // ---------- after a session ----------
@@ -637,13 +729,14 @@
   function stepLights(dt) {
     var e = end; e.t += dt; veil = Math.min(1, veil + dt * 1.6); drawWater(waterCam(water), -1, 1, veil); Hush.set(0, .4);
     while (e.at < e.list.length && e.t >= e.next) { comeOn(e, e.list[e.at++]); e.next += e.gap; }
-    if (e.at >= e.list.length && !e.all) { e.all = e.t; hushTo = 1; caption(e.list); }
+    if (e.at >= e.list.length && !e.all) { e.all = e.t; hushTo = 1; caption(e.list); if (opt.horror === "full" && Math.random() < .12 + .35 * X.deep) { var dark_ = W.filter(function (w) { return w.st === "n" || w.st === "l"; }); e.other = dark_[Math.floor(Math.random() * dark_.length)]; } }
+    if (e.other) { var ot = e.t - e.all - .9, on_ = ot > 0 ? .42 * smooth(0, .7, ot) * smooth(2.2, 1.3, ot) : 0; e.other.shown = on_ || null; waterDirty = true; if (ot > 2.2) e.other = null; } // one more than one has lit
     if (e.all && e.t > e.all + 3.4) finish();
   }
   function hurry() { // a key: first the rest at once, then on to the summary
     var e = end; if (!e || e.t < .5) return; if (e.at < e.list.length) { while (e.at < e.list.length) comeOn(e, e.list[e.at++]); return; } if (e.t > e.all + .35) finish();
   }
-  function finish() { var e = end; if (!e) return; end = null; e.list.forEach(function (w) { w.star = false; w.shown = null; }); waterDirty = true; hushed = hushTo = 1; close(); e.done(); }
+  function finish() { var e = end; if (!e) return; end = null; if (e.other) e.other.shown = null; e.list.forEach(function (w) { w.star = false; w.shown = null; }); waterDirty = true; hushed = hushTo = 1; close(); e.done(); }
   function caption(list) {
     var n = { h: 0, c: 0, l: 0 }; list.forEach(function (w) { n[w.st] = (n[w.st] || 0) + 1; });
     var one = many(n.h, "lamp") + (n.h === 1 ? " is" : " are") + " lit.", two = []; if (n.c) two.push(many(n.c, "candle") + (n.c === 1 ? " is" : " are") + " left burning."); if (n.l) two.push(many(n.l, "lamp") + (n.l === 1 ? " stays" : " stay") + " dark.");
@@ -808,11 +901,11 @@
   function close() { putBack(); still(false); if (mode === "off") return; mode = "off"; side = null; dive = null; end = null; mouse.down = null; if (days) { days = 0; ui.ahead.querySelector("input").value = 0; ui.ahead.querySelector("b").textContent = "0 days"; W.forEach(function (w) { w.L = strength(w); }); P.forEach(share); waterDirty = true; } chrome(); Hush.set(0, 0); }
 
   window.Reflection = {
-    init: init, options: options, warm: warm, open: open, close: close, key: key, beside: beside, show: show, mood: mood, moment: moment, answered: answered, undone: undone, lights: lights, forget: forget,
+    init: init, options: options, warm: warm, open: open, close: close, key: key, beside: beside, show: show, mood: mood, moment: moment, trace: trace, flinch: flinch, scene: scene, /** How deep it is, 0 to 1: days and story. */ deep: function (v) { X.deep = clamp(v || 0, 0, 1); }, answered: answered, undone: undone, lights: lights, forget: forget,
     /** Whether a word's door can stand beside its card now. */
     can: function (id) { return !dead && !!gl && !pending.length && !!byId[id]; }, stale: function () { loaded = null; }, get day() { return loaded ? loaded.day : null; },
     // for the tests: stop the clock, step it, look inside
-    _look: { get W() { return W; }, get P() { return P; }, get mode() { return mode; }, get place() { return place; }, get side() { return side; }, get end() { return end; }, get veil() { return veil; }, get scale() { return scale; }, get slow() { return slow; }, set slow(v) { slow = v; }, get dead() { return dead; }, get gl() { return gl; }, water: water, under: under, get kinds() { return kinds; }, get hall() { return X; }, lamp: function (i) { return place ? lampAt(place, i, now) : [0, 0, 0]; }, MOVES: MOVES, get home() { return home; }, sink: sink, rise: rise, session: function () { return session; }, project: function (w) { var c = waterCam(water), q = project(c.vp, w.x, 0, w.z); return [q[0], q[1]]; },
+    _look: { get W() { return W; }, get P() { return P; }, get mode() { return mode; }, get place() { return place; }, get side() { return side; }, get end() { return end; }, get veil() { return veil; }, get scale() { return scale; }, get slow() { return slow; }, set slow(v) { slow = v; }, get dead() { return dead; }, get gl() { return gl; }, water: water, under: under, get kinds() { return kinds; }, get hall() { return X; }, lamp: function (i) { return place ? lampAt(place, i, now) : [0, 0, 0]; }, /** Where a point of the place behind a card is on the canvas (-1 to 1): k doors on, x of half its width, y metres up. */ see: function (k, x, y) { var c = placeCam(place, VIEWS.beside), L = place.k.m.dim[1], q = project(c.vp, x * place.k.m.dim[0], y, -((X.at + k) * L)); return [q[0], q[1], q[2]]; }, MOVES: MOVES, TRACES: TRACES, taken: taken, get home() { return home; }, sink: sink, rise: rise, session: function () { return session; }, project: function (w) { var c = waterCam(water), q = project(c.vp, w.x, 0, w.z); return [q[0], q[1]]; },
       hold: function (h) { hold = h; if (!h) start(); }, step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { now += dt; step(dt); } if (gl) gl.finish(); } }
   };
 })();

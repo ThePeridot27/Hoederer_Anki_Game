@@ -20,6 +20,8 @@ soft, and sfx.js holds it down while the word is spoken. tests/test_sounds.py me
   complete     the end of a session: out into the open air
   ambience_halls, halls_music, halls_weight   loops: the air, music from a room one never finds, and what presses
   far, deep    things that are heard, now and then, and seldom
+  tread, latch, home, mutter, tune, sough, tap, spark   small things, each of one sound, in one channel: halls.js puts them
+               where they come from, beside, above or behind (D109)
 """
 import os
 import subprocess
@@ -597,3 +599,195 @@ if want("deep"):
     put(x, sum(np.sin(2 * np.pi * np.cumsum(f * (1 + .035 * (t / 2.6) ** 2)) / SR) for f in (155.6, 164.8, 311.1, 329.6)) * (t / 2.6) ** 2.6, 0, .16)
     x[n:] = 0
     done("deep", 7, room(fade(x[:n], .01, .006), .35, "long"), .30)
+
+# ---------------------------------------------------------------- small things, in one channel: halls.js says from where (D109)
+def small(kind, i, x, wet=.35, where="long", cut=None, peak=.5):
+    """One sound with the hall it is in, folded into one channel."""
+    if cut:
+        x = filt(x, "low", cut)
+    done(kind, i, room(x, wet, where, 0, 1.6).mean(axis=1, keepdims=True).repeat(2, 1), peak)
+    # one channel is enough, and half the size
+    p = os.path.join(OUT, f"{kind}_{i:02d}.ogg")
+    q = p + ".tmp.ogg"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", p, "-ac", "1", "-c:a", "libvorbis", "-q:a", "3", q], check=True)
+    os.replace(q, p)
+
+
+if want("tread"):  # a soft sole on boards: the heel, a little of the ball after it
+    for i in range(4):
+        n = int(.42 * SR)
+        t = T(n)
+        x = zeros(.6)
+        h = modes([92 + 9 * i, 151 + 6 * i, 236], [.050, .032, .020], [1, .7, .35], .4)
+        put(x, h, 0, .9)
+        put(x, filt(noise(.06), "band", [180, 900]) * np.exp(-T(int(.06 * SR)) / .012), 0, .5)
+        put(x, filt(noise(.20), "band", [500, 2600]) * np.sin(np.linspace(0, np.pi, int(.20 * SR))) ** 2, .085 + .01 * i, .10)
+        put(x, h, .118 + .008 * i, .30)
+        small("tread", i + 1, x, .22, "near", 2400, .42)
+
+if want("latch"):
+    for i in range(3):
+        x = zeros(1.8)
+        if i == 0:  # a door drawn to, with care
+            put(x, filt(clunk(.55, .6), "low", 900), .34)
+            put(x, tick(980, .30, .5), .36)
+            put(x, air(.36, 140, 700) * np.linspace(0, 1, int(.36 * SR)) ** 2, 0, .12)
+        elif i == 1:  # a handle tried: down, and up again
+            put(x, tick(1240, .26, .4), 0)
+            put(x, modes([420, 660, 1010], [.03, .02, .014], [1, .6, .4], .2), .012, .28)
+            put(x, tick(1080, .20, .4), .62)
+            put(x, modes([400, 640, 980], [.03, .02, .014], [1, .6, .4], .2), .63, .20)
+        else:  # a hinge, a hand's breadth
+            n = int(1.0 * SR)
+            f = 310 + 70 * np.sin(np.linspace(0, 2.6, n)) + 12 * rng.standard_normal(n).cumsum() / 90
+            y = np.sign(np.sin(2 * np.pi * np.cumsum(f / 7) / SR))
+            put(x, filt(y, "band", [280, 1500]) * np.sin(np.linspace(0, np.pi, n)) ** 1.5 * slow(1.0, 7, .1, 1), 0, .20)
+        small("latch", i + 1, x, .40, "long", 1900, .34)
+
+if want("home"):  # somebody lives here
+    def cup():
+        x = zeros(1.6)
+        put(x, modes([1140, 2090, 3170, 4480], [.11, .07, .04, .02], [1, .6, .35, .2], .6), 0, .40)
+        put(x, filt(clunk(.4, .3), "low", 900), 0)
+        put(x, modes([1130, 2070, 3150], [.05, .03, .02], [1, .5, .3], .3), .13, .12)
+        return x
+
+    def pen():
+        x = zeros(3.6)
+        at = 0.0
+        while at < 3.0:
+            d = rng.uniform(.05, .16)
+            put(x, filt(noise(d), "band", [1500, 5200]) * np.sin(np.linspace(0, np.pi, int(d * SR))) ** 1.2, at, rng.uniform(.18, .40))
+            at += d + rng.uniform(.02, .07) + (.32 if rng.random() < .16 else 0)
+        return x
+
+    def page_():
+        x = zeros(1.2)
+        put(x, filt(noise(.34), "band", [900, 5200]) * np.sin(np.linspace(0, np.pi, int(.34 * SR))) ** 2 * slow(.34, 22, .2, 1), 0, .5)
+        put(x, filt(noise(.05), "low", 1300) * np.exp(-T(int(.05 * SR)) / .012), .36, .5)
+        return x
+
+    def chair():
+        x = zeros(1.4)
+        s, at = np.zeros(int(.5 * SR)), 0.0
+        while at < .38:
+            s[int(at * SR)] = rng.uniform(.5, 1)
+            at += rng.uniform(.008, .015)
+        put(x, fftconvolve(s, modes([240, 410, 700], [.014, .011, .008], [1, .8, .5], .08))[:len(s)], 0, .6)
+        put(x, clunk(.35), .46)
+        return x
+
+    def water():
+        x = zeros(2.8)
+        n = int(2.0 * SR)
+        up = np.linspace(0, 1, n)
+        y = np.zeros(n)
+        for _ in range(150):
+            k = int(rng.uniform(0, 1.9) * SR)
+            f = rng.uniform(420, 900) * (1 + .7 * k / n)
+            m = int(rng.uniform(.012, .035) * SR)
+            put(y, np.sin(2 * np.pi * f * T(m) * (1 + 2.4 * T(m))) * np.exp(-T(m) / .009), k / SR, rng.uniform(.1, .5))
+        y += filt(noise(2.0), "band", [700, 2600]) * .16
+        put(x, y * np.minimum(1, up * 12) * np.minimum(1, (1 - up) * 9), 0, .7)
+        return x
+
+    def match_():
+        x = zeros(2.6)
+        put(x, filt(noise(.16), "high", 1700) * np.linspace(.2, 1, int(.16 * SR)), 0, .22)
+        put(x, filt(noise(.9), "band", [500, 5000]) * np.exp(-T(int(.9 * SR)) / .22), .15, .42)
+        put(x, air(.32, 400, 1700) * np.sin(np.linspace(0, np.pi, int(.32 * SR))) ** 2, 1.75, .35)  # and blown out
+        return x
+    for i, f in enumerate((cup, pen, page_, chair, water, match_)):  # through a door: the top is gone
+        small("home", i + 1, f(), .30, "near", 1500, .34)
+
+
+def says(sec, f0, plan, soft=1.0):
+    """A man's voice behind a wall: the pitch and the pace of talk, and no words. plan: (when, how long, half tones, vowel)."""
+    n = int(sec * SR)
+    t = T(n)
+    pitch, amp, f1, f2 = np.zeros(n), np.zeros(n), np.full(n, 420.0), np.full(n, 1100.0)
+    for at, d, st, v in plan:
+        a, b = int(at * SR), min(n, int((at + d) * SR))
+        u = np.linspace(0, 1, b - a)
+        pitch[a:b] = st + 1.1 * np.sin(u * np.pi) - .8 * u
+        amp[a:b] = np.maximum(amp[a:b], np.sin(np.pi * np.clip(u, 0, 1)) ** .55 * rng.uniform(.75, 1))
+        F = {"a": (640, 1150), "o": (430, 820), "i": (300, 1750), "u": (320, 780), "e": (470, 1500)}[v]
+        f1[a:b], f2[a:b] = F
+    w = int(.045 * SR) | 1
+    k = np.hanning(w) / np.hanning(w).sum()
+    pitch, amp, f1, f2 = (fftconvolve(np.pad(z, w, mode="edge"), k, "same")[w:-w] for z in (pitch, amp, f1, f2))
+    ph = 2 * np.pi * np.cumsum(f0 * 2 ** (pitch / 12) * (1 + .006 * slow(sec, 9, -1, 1))) / SR
+    y = np.zeros(n)
+    for h in range(1, 22):
+        hz = h * f0
+        g = np.exp(-.5 * ((hz - f1) / 110) ** 2) + .55 * np.exp(-.5 * ((hz - f2) / 170) ** 2) + .10 / h
+        y += g * h ** -.55 * np.sin(h * ph)
+    return (y + .10 * filt(noise(sec), "band", [600, 2400]) * soft) * amp
+
+
+if want("mutter"):
+    for i, plan in enumerate((
+        [(.0, .15, 2, "u"), (.17, .22, 4, "i"), (.62, .15, 3, "e"), (.80, .20, 1, "a"), (1.02, .18, 0, "u"), (1.28, .34, -2, "o")],
+        [(.0, .20, 0, "e"), (.24, .14, 2, "i"), (.40, .16, 3, "a"), (.60, .15, 2, "o"), (.78, .28, 5, "e"), (1.75, .16, 1, "i"), (1.93, .18, 0, "a"), (2.14, .38, -3, "a")],
+        [(.0, .24, 3, "a"), (.30, .32, 5, "a"), (1.10, .14, 0, "i"), (1.26, .16, 1, "o"), (1.46, .15, 0, "e"), (1.64, .20, 2, "a"), (1.88, .36, -2, "u")])):
+        small("mutter", i + 1, np.concatenate([says(max(p[0] + p[1] for p in plan) + .2, 118, plan), zeros(.4)]), .45, "near", 620, .30)
+
+# A tune that isn't the hall's own. Whose it is stands in the sealed bible (7.2); here it only ever comes in pieces
+MILL = [[("F", .5), ("2B", 1), ("2B", 1), ("F", 1), ("2C", 1), ("2C", 1.6)],
+        [("F", .5), ("2B", 1), ("2B", 1), ("F", 1), ("2C", 1), ("2C", 1), ("2C", .5), ("2D", 1), ("2C", .5), ("2B", 1), ("2C", .5), ("2D", 2)],
+        [("2D", .5), ("2F", 1), ("2F", .5), ("2D", 1), ("2C", .5), ("2B", 1), ("2B", .5), ("2C", .5), ("2C", .5), ("2D", 1), ("2C", .5), ("2B", 1), ("G", .5), ("F", 2)],
+        [("F", .5), ("G", 1), ("G", .5), ("G", 1), ("2B", .5), ("2C", 1.5), ("2C", 1), ("2C", .5), ("2D", 1), ("2D", .5), ("2C", 1.6)],
+        [("F", .5), ("2B", 1), ("2B", .5), ("2C", 1), ("2C", .5), ("2D", 1.5), ("2D", 1), ("2D", .5), ("2C", 1), ("2B", .5), ("G", 1), ("F", .5), ("2B", 2.6)]]
+
+
+def hums(line, beat=.44, flat=-24, whistle=False):
+    hz = {"F": F, "G": G, "2B": 2 * B, "2C": 2 * C, "2D": 2 * D, "2F": 2 * F}
+    sec = sum(d for _, d in line) * beat + .5
+    n = int(sec * SR)
+    f0, amp, at = np.zeros(n), np.zeros(n), .05
+    for name, d in line:
+        a, b = int(at * SR), min(n, int((at + d * beat * rng.uniform(.96, 1.05)) * SR))
+        m = b - a
+        f0[a:b] = hz[name] * (4 if whistle else 1)
+        amp[a:b] = np.minimum(1, np.minimum(np.arange(m) / (.07 * SR), (m - np.arange(m)) / (.13 * SR))) * rng.uniform(.78, 1)
+        at = b / SR
+    f0[f0 == 0] = f0[f0 > 0][-1]
+    w = int(.06 * SR) | 1
+    f0 = fftconvolve(np.pad(f0, w, mode="edge"), np.ones(w) / w, "same")[w:-w] * 2 ** ((flat + 11 * np.sin(2 * np.pi * 4.7 * T(n)) * slow(sec, .8, .1, 1) + 14 * slow(sec, .5, -1, 1)) / 1200)
+    ph = 2 * np.pi * np.cumsum(f0) / SR
+    if whistle:
+        return (np.sin(ph) + .05 * np.sin(2 * ph) + .16 * filt(noise(sec), "band", [1100, 3000])) * amp
+    v = sum(np.sin(k * ph + .3 * k) / k ** 1.8 for k in range(1, 9))
+    v = v + .5 * filt(v, "band", [200, 320]) + .3 * filt(v, "band", [850, 1150])
+    return (v + .05 * filt(noise(sec), "band", [500, 2200])) * amp
+
+
+if want("tune"):
+    for i, line in enumerate(MILL):
+        small("tune", i + 1, np.concatenate([hums(line, .47), zeros(.5)]), .60, "long", 1100, .30)
+    small("tune", 6, np.concatenate([hums(MILL[1], .40, -30, True), zeros(.5)]), 1.4, "far", 1800, .22)
+
+if want("sough"):
+    for i in range(3):
+        if i < 2:  # one breath
+            n = int((1.5 + .4 * i) * SR)
+            s = noise(n / SR)[:n]
+            x = (filt(s, "band", [420, 900]) + .6 * filt(s, "band", [1300, 2100])) * np.sin(np.linspace(0, np.pi, n)) ** 1.8
+        else:  # cloth, going by
+            n = int(1.3 * SR)
+            x = filt(noise(1.3), "band", [500, 3400]) * np.sin(np.linspace(0, np.pi, n)) ** 2 * slow(1.3, 9, .15, 1)
+        small("sough", i + 1, np.concatenate([x, zeros(.2)]), .14, "near", 2600, .26)
+
+if want("tap"):
+    for i in range(3):
+        x = zeros(.3)
+        put(x, modes([310 + 24 * i, 520 + 30 * i, 880], [.018, .013, .009], [1, .7, .4], .2), 0, .8)
+        put(x, filt(noise(.004), "low", 2600), 0, .5)
+        small("tap", i + 1, x, .22, "near", 2000, .30)
+
+if want("spark"):  # a tube that catches, somewhere
+    for i in range(3):
+        x = zeros(1.5)
+        catches(x, 0, .9)
+        put(x, modes([2350, 3320], [.20, .11], [1, .4], .8), .16, .035)
+        small("spark", i + 1, x, .45, "long", 5200, .30)

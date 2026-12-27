@@ -24,7 +24,7 @@ from .story import StoryBook
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.25.0 (The halls)"
+VERSION = "0.26.0 (Deeper in)"
 MIN_SIZE = (820, 520)  # fits a 1366 x 768 laptop at 125% scaling
 DESIGN = (1280, 720)  # the window size the page is laid out for; everything scales from it (D81)
 GEOMETRY_KEY = "hoederer_camp"
@@ -245,7 +245,7 @@ class GameWindow(QDialog):
     SOUND_KINDS = ("hit", "heavy", "rally", "miss", "fall", "complete", "reveal", "click", "charge", "charge_big",
                    "heal", "heal_strong", "fizzle", "crate", "book", "close", "paper", "seal", "chest", "stamp", "step",
                    "coin", "satchel", "shield", "match", "snuff", "boots", "pour",
-                   "guard", "far", "deep", "halls_music", "halls_weight", "ambience_halls", "ambience_tent", "ambience_wind")
+                   "guard", "far", "deep", "tread", "latch", "home", "mutter", "tune", "sough", "tap", "spark", "halls_music", "halls_weight", "ambience_halls", "ambience_tent", "ambience_wind")
 
     def _history(self) -> dict[str, Any]:
         """The ledger (kanji) and the casebook (medic's shelf): figures frozen when you answered (D72)."""
@@ -391,7 +391,7 @@ class GameWindow(QDialog):
             "chest": chest.payload(self.state, self.margins),
             "hasty": self._hasty(),
             "mind": self.mind.lit(),
-            "halls": {"day": today, "seen": dict(self.state.data["halls"]["seen"])},
+            "halls": {"day": today, "seen": dict(self.state.data["halls"]["seen"]), "deep": self.state.halls_deep(today, sum(1 for s in self.story.scenes if self.story.seen(s["id"])))},
             "place": camp.payload(self.state, today, self.story.scenes, bool(share_done or self.state.study_today(today)["done"] or self.state.day(today).get("studies_completed"))),
         }
 
