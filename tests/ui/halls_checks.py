@@ -274,6 +274,43 @@ def main() -> int:
         check("the halls end with the session", ev(pg, "!Halls.on && !Game._state.dread && !document.body.classList.contains('on-halls') && !LK.hall.m"))
         pg.close()
 
+        # ---- beyond the cards: Reflection, the lights after a session, the camp
+        pg = page("state=siege&lamp=1&lights=1&endless=1&deep=.9")
+        pg.evaluate("window.__steps = []; Hush.tread = (v, back) => { __steps.push(!!back); }; Game._state.settings.horror_effects = 'full'; Reflection.options(Game._state.settings); Reflection.deep(.9)")
+        begin(pg)
+        for _ in range(3):
+            answer(pg)
+            following(pg)
+        told = ev(pg, "LK.W.map(w => w.L).join()")
+        pg.keyboard.press("Escape")
+        pg.wait_for_timeout(200)
+        pg.evaluate("Math.random = () => .05")
+        pg.click("[data-action=fall-back]")
+        pg.wait_for_timeout(300)
+        till(pg, "LK.end && LK.end.all > 0", 20)
+        extra = ev(pg, "(() => { const w = LK.end.other; return w ? [w.st, LK.end.list.indexOf(w)] : null; })()")
+        go(pg, 1.8)
+        shown = ev(pg, "LK.end.other && LK.end.other.shown")
+        words = ev(pg, "document.querySelector('.mn-cap').textContent")
+        go(pg, 1.4)
+        check("one more than was lit may come on after a session; the words under it stay true", extra and extra[0] in "nl" and extra[1] == -1 and (shown or 0) > 0.05 and "4 lamps are lit" in words, (extra, shown, words))
+        till(pg, "LK.mode === 'off'", 10)
+        check("and then every light is as Anki has it", ev(pg, "LK.W.every(w => w.shown == null)") and len(told) > 0)
+        pg.evaluate("Reflection.open(); 0")
+        pg.wait_for_timeout(600)
+        pg.evaluate("LK.sink(LK.P.findIndex(p => p.words.length > 12))")
+        till(pg, "LK.mode === 'place'")
+        pg.evaluate("LK.place.p.words.forEach(i => { LK.W[i].st = 'l'; LK.W[i].L = 0; }); 0")
+        for _ in range(4):
+            pg.evaluate("Reflection.key({ key: 'ArrowRight', repeat: false, target: {}, preventDefault: () => {} })")
+            pg.wait_for_timeout(130)
+        go(pg, 6)
+        steps = ev(pg, "__steps")
+        check("one walks with one's own steps, and in the dark there may be one more", len(steps) >= 9 and steps.count(True) == 1 and steps[-1] is True, steps)
+        look = "(() => { const w = LK.W[LK.place.p.words[6]]; for (let j = 1; j < 9000 && !LK.taken(w); j++) w.id = j; return LK.taken(w); })()"
+        check("whoever lives behind a lost word is gone once it is known", ev(pg, look) and ev(pg, "(() => { const w = LK.W[LK.place.p.words[6]]; w.st = 'h'; return !LK.taken(w); })()"))
+        pg.close()
+
         # ---- nothing flashes
         pg = page("state=siege&lamp=1&lights=1&endless=1", 480, 270)
         begin(pg)

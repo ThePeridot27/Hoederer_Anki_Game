@@ -40,6 +40,13 @@ def test_every_kind_has_its_takes():
         assert os.path.exists(os.path.join(FOLDER, loop + ".ogg")), loop
 
 
+def test_the_game_hands_out_every_sound_there_is():
+    with open(os.path.join(ROOT, "addon", "hoederer", "window.py"), encoding="utf-8") as f:
+        kinds = re.search(r"SOUND_KINDS = \((.*?)\)", f.read(), re.S).group(1)
+    for path in glob.glob(os.path.join(FOLDER, "*.ogg")):
+        assert '"%s"' % re.sub(r"(_\d+)?\.ogg$", "", os.path.basename(path)) in kinds, path
+
+
 def test_nothing_of_the_battle_is_left():
     with open(os.path.join(ROOT, "addon", "web", "js", "app.js"), encoding="utf-8") as f:
         assert '"battle"' not in f.read()
