@@ -35,19 +35,21 @@ def write(path: str, pack: dict) -> None:
 def main(out: str, made: str) -> None:
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(os.path.join(out, "packs"))
-    for script, folder in (("make_answers.py", "first"), ("make_themes.py", "themes"), ("make_goods.py", "goods")):
+    for script, folder in (("make_answers.py", "first"), ("make_themes.py", "themes"), ("make_events.py", "events"), ("make_goods.py", "goods")):
         if not os.path.isdir(os.path.join(made, folder)):
             subprocess.run([sys.executable, os.path.join(TOOLS, script), os.path.join(made, folder)], check=True, stdout=subprocess.DEVNULL)
     sys.path.insert(0, TOOLS)
     sys.argv = [sys.argv[0], made]
+    from make_events import SAYS, TELLS
     from make_goods import GOODS
     from make_themes import THEMES
     game = os.path.join(ROOT, "addon", "web", "sounds")
 
     themes = []
     for key, t in THEMES.items():
-        themes.append(dict(id=key, group=t["group"], name=t["name"], right=t["right"], wrong=t["wrong"]))
-        write(os.path.join(out, "packs", key + ".json"), {n[len(key) + 1:-4]: b64(os.path.join(made, "themes", n)) for n in sorted(os.listdir(os.path.join(made, "themes"))) if n.startswith(key + "_")})
+        themes.append(dict(id=key, group=t["group"], name=t["name"], right=SAYS[key], tenth=TELLS[key], wrong=t["wrong"]))
+        # right and the tenth are the things themselves (make_events.py); the wrong ones he liked as they were
+        write(os.path.join(out, "packs", key + ".json"), {n[len(key) + 1:-4]: b64(os.path.join(made, d, n)) for d, k in (("events", ""), ("themes", "wrong")) for n in sorted(os.listdir(os.path.join(made, d))) if n.startswith(key + "_" + k)})
     for key, name, right, wrong in FIRST:
         themes.append(dict(id=key, group="From the first page", name=name, right=right, wrong=wrong))
         pack = {}
@@ -59,15 +61,12 @@ def main(out: str, made: str) -> None:
     themes.append(dict(id="now", group="From the first page", name="As it is now", right="What the game plays today, to compare.", wrong="The same."))
     write(os.path.join(out, "packs", "now.json"), {n: b64(os.path.join(game, n + ".ogg")) for n in NOW})
 
-    goods = []
-    for kind, old in (("crate", "crate"), ("bundle", "charge")):
-        pack = {f"now_{i}": b64(os.path.join(game, f"{old}_0{i}.ogg")) for i in (1, 2, 3)}
-        goods.append(dict(id="now", kind=kind, name="As it is now", about="To compare."))
-        for key, g in GOODS.items():
-            if g["kind"] == kind:
-                goods.append(dict(id=key, kind=kind, name=g["name"], about=g["about"]))
-                pack.update({f"{key}_{i}": b64(os.path.join(made, "goods", f"{kind}-{key}_{i}.ogg")) for i in (1, 2, 3)})
-        write(os.path.join(out, "packs", kind + ".json"), pack)
+    goods = [dict(id="now", name="As it is now", about="To compare.")]  # all of them for one thing: the crate of the Siege
+    pack = {f"now_{i}": b64(os.path.join(game, f"charge_0{i}.ogg")) for i in (1, 2, 3)}
+    for key, g in GOODS.items():
+        goods.append(dict(id=key, name=g["name"], about=g["about"]))
+        pack.update({f"{key}_{i}": b64(os.path.join(made, "goods", f"{g['kind']}-{key}_{i}.ogg")) for i in (1, 2, 3)})
+    write(os.path.join(out, "packs", "crate.json"), pack)
 
     import numpy as np
     import pyopenjtalk
@@ -90,7 +89,7 @@ def main(out: str, made: str) -> None:
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
         f.write(page)
     size = sum(os.path.getsize(os.path.join(out, "packs", n)) for n in os.listdir(os.path.join(out, "packs")))
-    print(len(themes), "themes,", len(goods), "crates and bundles,", size // 1024 // 1024, "MB")
+    print(len(themes), "themes,", len(goods), "crates,", size // 1024 // 1024, "MB")
 
 
 if __name__ == "__main__":

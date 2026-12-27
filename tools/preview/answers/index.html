@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Right and wrong, by ear</title>
-<meta name="claude:search" content="A private listening page for a study game: twenty-seven themes for right and wrong answers and the tenth in a row, from doors and lifts to flooded halls, old machines and things that breathe, plus fourteen crate sounds and eleven bundle sounds. Play them with a spoken Japanese word after, keep the ones you like, try your list with eyes closed and copy the choice.">
+<meta name="claude:search" content="A private listening page for a study game: twenty-seven themes for right and wrong answers and the tenth in a row, from doors and lifts to flooded halls, old machines and things that breathe, plus twenty-five sounds for the crate of the Siege. Play them with a spoken Japanese word after, keep the ones you like, try your list with eyes closed and copy the choice.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&family=Cormorant+Garamond:wght@500;600&family=Noto+Serif+JP:wght@500&display=swap">
 <style>
 :root { color-scheme: dark; --bg: #14100f; --slab: #1f1917; --slab2: #2a221f; --ink: #f0e6d6; --ink2: #c4b7a3; --lamp: #ffc27a; --yes: #a9cf86; --no: #ee927b; --line: #43372f; --ui: "Barlow Condensed", "Segoe UI", sans-serif; --story: "Cormorant Garamond", Georgia, serif; --jp: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif }
@@ -23,7 +23,7 @@ label { display: flex; gap: 8px; align-items: center; min-height: 44px } input[t
 
 .group { margin-top: 30px } .ghead { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; justify-content: space-between; margin-bottom: 12px } .lead { max-width: 74ch; margin-bottom: 14px }
 .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px }
-.card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 12px; background: var(--slab); border-radius: 10px } .card.on { background: #30251e } .card p { font-size: 17px; line-height: 1.3 } .card p b { font-weight: 600; color: var(--yes) } .card p b.n { color: var(--no) }
+.card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 12px; background: var(--slab); border-radius: 10px } .card.on { background: #30251e } .card p { font-size: 17px; line-height: 1.3 } .card p b { font-weight: 600; color: var(--yes) } .card p b.x { color: var(--lamp) } .card p b.n { color: var(--no) }
 .row { display: grid; grid-template-columns: 1.15fr 1fr 1.15fr; gap: 8px; margin-top: auto; padding-top: 4px } .goods .row { grid-template-columns: 1fr auto }
 .cell { display: grid; gap: 4px } .cell > .play, .goods .play { min-height: 54px; font-size: 20px; padding: 8px 6px } .r { border-color: #5d7a48 } .t { border-color: #96703f } .w { border-color: #84473a } .r:hover { border-color: var(--yes) } .t:hover { border-color: var(--lamp) } .w:hover { border-color: var(--no) }
 .keep { font-weight: 500; font-size: 17px; color: var(--ink2); background: none; border-color: transparent; padding: 6px } .goods .keep { min-width: 88px; border-color: var(--line) } .keep[aria-pressed=true], .goods .keep[aria-pressed=true] { color: #23170c; background: var(--lamp); border-color: var(--lamp) }
@@ -38,42 +38,44 @@ label { display: flex; gap: 8px; align-items: center; min-height: 44px } input[t
 </head>
 <body>
 <main>
-<div class="top"><h1>Right and wrong, by ear</h1><p>Press Right again and again in the same theme: each one goes on from the last, in one of two versions, up to the tenth. Wrong starts the row over. Keep whatever you like, several of a kind if you want. The game can change from door to door.</p></div>
+<div class="top"><h1>Right and wrong, by ear</h1><p>Right and the tenth are new: now you hear the thing itself, with no chimes on top. They are quick sketches. Press Right again and again: it grows after the third and after the sixth in a row, and the tenth is the reward. Find the theme you like best, and that one gets worked out properly.</p></div>
 <div id="stage">
   <div id="now"><div id="what" aria-live="polite">Press anything to begin.</div><div id="word" lang="ja" aria-hidden="true"></div><div id="lamps" aria-hidden="true"></div></div>
-  <div id="bar"><div id="tabs"><button data-tab="answers" aria-pressed="true">Answers</button><button data-tab="crate" aria-pressed="false">Crate</button><button data-tab="bundle" aria-pressed="false">Bundle</button><button data-tab="mine" aria-pressed="false">My list</button></div>
-    <div id="opts"><label><input type="checkbox" id="speak" checked>Say a word after it</label><label><input type="checkbox" id="air">The halls around it</label><label>Volume <input type="range" id="vol" min="0" max="100" value="55"></label></div></div>
+  <div id="bar"><div id="tabs"><button data-tab="answers" aria-pressed="true">Answers</button><button data-tab="crate" aria-pressed="false">Siege crate</button><button data-tab="mine" aria-pressed="false">My list</button></div>
+    <div id="opts"><label><input type="checkbox" id="speak">Say a word after it</label><label><input type="checkbox" id="air">The halls around it</label><label>Volume <input type="range" id="vol" min="0" max="100" value="55"></label></div></div>
 </div>
 <div data-page="answers" id="answers"></div>
-<div data-page="crate" hidden><section class="group"><div class="ghead"><h2>A crate</h2><label><input type="checkbox" class="inplace">After a right answer and its word</label></div><p class="lead">It comes every ten cards at Ilse’s shelf. All of these are things with a weight, not runs of notes. Each has three versions, and pressing again plays the next one.</p><div class="cards goods" id="crates"></div></section></div>
-<div data-page="bundle" hidden><section class="group"><div class="ghead"><h2>A bundle</h2><label><input type="checkbox" class="inplace">After a right answer and its word</label></div><p class="lead">It comes every ten kanji at the Siege and the watch. These are things that are handed over: cloth, paper, keys, small bells. Three versions each.</p><div class="cards goods" id="bundles"></div></section></div>
+<div data-page="crate" hidden><section class="group"><div class="ghead"><h2>The crate of the Siege</h2><label><input type="checkbox" class="inplace">After a right answer and its word</label></div><p class="lead">One sound for every ten kanji. Pick your favourite, or a few that take turns. Each has three versions, and pressing again plays the next one.</p><div class="cards goods" id="crates"></div></section></div>
 <div data-page="mine" hidden><div id="list"></div></div>
-<p class="small">The recordings are public domain, from the Versilian Community Sample Library, VSCO 2, Kenney, artisticdude and the CC0 clips of ESC-50. The rest is made by a script. The voice is a computer’s (Open JTalk, voice “Mei”, MMDAgent project, CC BY 3.0), and so are the whispers. In the game the word is your card’s own recording, and no key ever waits for a sound.</p>
+<p class="small">Most recordings are public domain, from the Versilian Community Sample Library, VSCO 2, Kenney, artisticdude and the CC0 clips of ESC-50; some come from the sound library of Space Station 14 and its contributors (CC BY-SA 3.0, some CC0 or CC BY). The rest is made by a script. The voice is a computer’s (Open JTalk, voice “Mei”, MMDAgent project, CC BY 3.0), and so are the whispers. In the game the word is your card’s own recording, and no key ever waits for a sound.</p>
 </main>
 <script>
 {
   const WORDS = /*WORDS*/[], THEMES = /*THEMES*/[], GOODS = /*GOODS*/[];
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], wait = ms => new Promise(r => setTimeout(r, ms)), any = a => a[Math.floor(Math.random() * a.length)];
-  const KINDS = { right: "Right", tenth: "Tenth in a row", wrong: "Wrong", crate: "Crate", bundle: "Bundle" }, thing = k => k === "crate" || k === "bundle";
-  const kept = { right: [], tenth: [], wrong: [], crate: [], bundle: [] }, run = {}, take = {}, raw = {}, bank = new Map(), names = {};
+  const KINDS = { right: "Right", tenth: "Tenth in a row", wrong: "Wrong", crate: "Siege crate" }, thing = k => k === "crate";
+  const kept = { right: [], tenth: [], wrong: [], crate: [] }, run = {}, take = {}, raw = {}, bank = new Map(), names = {};
   let ctx, out, hold, airGain, playing = [], busy = 0, said = 0, over = 0, T = null, mineOf = null;
-  for (const t of THEMES) { names[t.id] = t.name; run[t.id] = 0; } for (const g of GOODS) names[g.kind + "/" + g.id] = g.name;
+  for (const t of THEMES) { names[t.id] = t.name; run[t.id] = 0; } for (const g of GOODS) names["crate/" + g.id] = g.name;
   const nameOf = (k, id) => names[thing(k) ? k + "/" + id : id];
-  try { const k = JSON.parse(localStorage.getItem("kept") || "{}"); for (const x in kept) if (Array.isArray(k[x])) kept[x] = k[x].filter(id => nameOf(x, id)); } catch (e) { /* no storage here */ }
+  try { // what was kept on the page before: its wrong ones, crates and bundles are still here, its right ones aren't
+    const old = JSON.parse(localStorage.getItem("kept") || "{}"), k = JSON.parse(localStorage.getItem("kept2") || "null") || { wrong: old.wrong, crate: [...(old.crate || []), ...(old.bundle || [])] };
+    for (const x in kept) if (Array.isArray(k[x])) kept[x] = [...new Set(k[x])].filter(id => nameOf(x, id));
+  } catch (e) { /* no storage here */ }
   $("#lamps").innerHTML = "<i></i>".repeat(10);
 
   /* ---------- the page */
   const keep = (k, id) => `<button class="keep" data-keep="${k}" data-id="${id}" aria-pressed="false" aria-label="Keep ${nameOf(k, id)}, ${KINDS[k]}">Keep</button>`, groups = [...new Set(THEMES.map(t => t.group))];
   $("#answers").innerHTML = groups.map((g, i) => `<section class="group"><div class="ghead"><h2>${g}</h2><button data-tour="${i}">Play me through these</button></div><div class="cards">` + THEMES.filter(t => t.group === g).map(t =>
-    `<article class="card" id="t-${t.id}"><h3>${t.name}</h3><p><b>Right.</b> ${t.right}</p><p><b class="n">Wrong.</b> ${t.wrong}</p><div class="row">` + [["right", "r", "Right"], ["tenth", "t", "Tenth"], ["wrong", "w", "Wrong"]].map(([k, c, n]) => `<div class="cell"><button class="play ${c}" data-play="${k}" data-id="${t.id}">${n}</button>${keep(k, t.id)}</div>`).join("") +
+    `<article class="card" id="t-${t.id}"><h3>${t.name}</h3><p><b>Right.</b> ${t.right}</p>${t.tenth ? `<p><b class="x">Tenth.</b> ${t.tenth}</p>` : ""}<p><b class="n">Wrong.</b> ${t.wrong}</p><div class="row">` + [["right", "r", "Right"], ["tenth", "t", "Tenth"], ["wrong", "w", "Wrong"]].map(([k, c, n]) => `<div class="cell"><button class="play ${c}" data-play="${k}" data-id="${t.id}">${n}</button>${keep(k, t.id)}</div>`).join("") +
     `</div><button class="ten" data-ten="${t.id}">Ten in a row, by itself</button></article>`).join("") + "</div></section>").join("");
-  for (const kind of ["crate", "bundle"]) $("#" + kind + "s").innerHTML = GOODS.filter(g => g.kind === kind).map(g => `<article class="card" id="${kind}-${g.id}"><h3>${g.name}</h3><p>${g.about}</p><div class="row"><button class="play t" data-goods="${kind}" data-id="${g.id}">Play</button>${keep(kind, g.id)}</div></article>`).join("");
+  $("#crates").innerHTML = GOODS.map(g => `<article class="card" id="crate-${g.id}"><h3>${g.name}</h3><p>${g.about}</p><div class="row"><button class="play t" data-goods="crate" data-id="${g.id}">Play</button>${keep("crate", g.id)}</div></article>`).join("");
   function show() {
     for (const b of $$("[data-keep]")) { const on = kept[b.dataset.keep].includes(b.dataset.id); b.setAttribute("aria-pressed", on); b.textContent = on ? "Kept" : "Keep"; }
     const n = Object.values(kept).reduce((a, x) => a + x.length, 0); $("[data-tab=mine]").textContent = n ? `My list (${n})` : "My list";
     $("#list").innerHTML = (n ? "" : "<p>Nothing kept yet. Press Keep under a sound and it turns up here.</p>") + Object.keys(kept).map(k => `<div class="kept"><h3>${KINDS[k]}</h3><div class="chips">` + (kept[k].map(id => `<span class="chip"><button ${thing(k) ? "data-goods" : "data-play"}="${k}" data-id="${id}">${nameOf(k, id)}</button><button data-drop="${k}" data-id="${id}" aria-label="Take ${nameOf(k, id)} off the list">✕</button></span>`).join("") || "<p>None yet.</p>") + "</div></div>").join("") +
       `<div class="actions"><button id="copy">Copy my choice</button><button id="mixTen">Play ten in a row from my list</button><button id="mixTest">Test my ears: right or wrong?</button></div><section id="test" hidden><div id="ask" aria-live="polite"></div><div><button class="w" id="saysNo">Wrong<kbd>←</kbd></button><button class="r" id="saysYes">Right<kbd>→</kbd></button><button id="stopTest">Stop</button></div></section>`;
-    try { localStorage.setItem("kept", JSON.stringify(kept)); } catch (e) { /* no storage here */ }
+    try { localStorage.setItem("kept2", JSON.stringify(kept)); } catch (e) { /* no storage here */ }
   }
   function tab(name) { for (const b of $$("[data-tab]")) b.setAttribute("aria-pressed", b.dataset.tab === name); for (const p of $$("[data-page]")) p.hidden = p.dataset.page !== name; over++; T = null; const top = $(".top").offsetHeight + 16; if (scrollY > top) scrollTo(0, top + 24); if (thing(name)) pack(name).catch(() => 0); }
   function mark(id) { for (const c of $$(".card.on")) c.classList.remove("on"); const c = document.getElementById(id); if (c) c.classList.add("on"); return c; }
@@ -97,8 +99,8 @@ label { display: flex; gap: 8px; align-items: center; min-height: 44px } input[t
   function hush(fast) { const t = ctx.currentTime; for (const p of playing) { p.g.gain.cancelScheduledValues(t); p.g.gain.setTargetAtTime(0, t, fast ? .02 : .09); } playing = []; }
   function which(id, k, n) {
     if (id === "now") return k === "wrong" ? any(["fall_01", "fall_04", "fall_06", "miss_01"]) : k === "tenth" ? any(["rally_01", "rally_02"]) : n === 5 ? "heavy_01" : "hit_" + String(n).padStart(2, "0");
-    const old = id.length === 1; if (k === "right") return `right_${n}` + (old ? "a" : any(["a", "b"])); // the others take turns
-    const t = take[id + k] = (take[id + k] == null ? Math.floor(Math.random() * 4) : take[id + k]) + 1; return k === "wrong" ? "wrong_" + (1 + t % (old ? 3 : 4)) : "tenth_" + (old ? "a" : "ab"[t % 2]);
+    const old = id.length === 1; if (k === "right") return old ? `right_${n}a` : "right_" + Math.ceil(n / 3);
+    const t = take[id + k] = (take[id + k] == null ? Math.floor(Math.random() * 4) : take[id + k]) + 1; return k === "wrong" ? "wrong_" + (1 + t % (old ? 3 : 4)) : old ? "tenth_a" : "tenth";
   }
   const failed = () => { $("#what").textContent = "That sound didn’t load. Press it again."; return 0; };
   /** What the game does: the answer's own sound, held down while the word is spoken, and back after. */
@@ -108,8 +110,8 @@ label { display: flex; gap: 8px; align-items: center; min-height: 44px } input[t
     hush(k === "wrong"); const t = ctx.currentTime + .005; hold.gain.cancelScheduledValues(t); hold.gain.setValueAtTime(1, t); playing.push(sound(b, hold, t, id === "now" ? .7 : .85));
     [...$("#lamps").children].forEach((x, j) => x.classList.toggle("on", !quiet && k !== "wrong" && j < (k === "tenth" ? 10 : n)));
     if (!quiet) $("#what").textContent = names[id] + (k === "wrong" ? ": wrong" : k === "tenth" ? ": the tenth in a row" : n === 1 ? ": right" : `: right, ${n} in a row`);
-    $("#word").textContent = ""; if (!w) return Math.min(1.2, b.duration);
-    const at = id === "now" ? .32 : k === "tenth" ? 1.15 : .55; hold.gain.setTargetAtTime(.12, t + at - .12, .035); hold.gain.setTargetAtTime(1, t + at + w.duration + .05, .3); playing.push(sound(w, out, t + at, 1.15));
+    $("#word").textContent = ""; if (!w) return Math.min(1.6, b.duration);
+    const at = id === "now" ? .32 : k === "tenth" ? 1.6 : id.length === 1 ? .55 : .85; hold.gain.setTargetAtTime(.12, t + at - .12, .035); hold.gain.setTargetAtTime(1, t + at + w.duration + .05, .3); playing.push(sound(w, out, t + at, 1.15));
     setTimeout(() => { if (busy === mine && !quiet) $("#word").textContent = WORDS[i][0]; }, at * 1000); return at + w.duration;
   }
   function right(id) { run[id] = run[id] % 10 + 1; return answer(id, run[id] === 10 ? "tenth" : "right", run[id]); }
@@ -120,22 +122,22 @@ label { display: flex; gap: 8px; align-items: center; min-height: 44px } input[t
     const b = await ready; if (me !== over) return; if (!b) return failed();
     hold.gain.cancelScheduledValues(ctx.currentTime); hold.gain.setTargetAtTime(1, ctx.currentTime, .02); playing.push(sound(b, hold, ctx.currentTime + .005, .9)); $("#what").textContent = `${KINDS[kind]}: ${nameOf(kind, id)}`; for (const x of $("#lamps").children) x.classList.add("on");
   }
-  async function tenInRow(id) { const me = ++over; run[id] = 0; mark("t-" + id); for (let i = 0; i < 10 && me === over; i++) { right(id); await wait($("#speak").checked ? 1750 : 1050); } }
+  async function tenInRow(id) { const me = ++over; run[id] = 0; mark("t-" + id); for (let i = 0; i < 10 && me === over; i++) { right(id); await wait($("#speak").checked ? 2100 : 1500); } }
   async function tour(i) {
     const me = ++over; for (const t of THEMES.filter(x => x.group === groups[i])) {
       const c = mark("t-" + t.id), s = $("#stage").getBoundingClientRect().bottom, y = c.getBoundingClientRect(); if (y.top < s + 10 || y.bottom > innerHeight - 10) scrollBy({ top: y.top - s - 14, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); try { await pack(t.id); } catch (e) { continue; }
-      for (const [k, n] of [["right", 2], ["right", 5], ["right", 8], ["wrong", 0]]) { if (me !== over) return; answer(t.id, k, n); await wait($("#speak").checked ? 1800 : 1250); } if (me !== over) return; await wait(500);
+      for (const [k, n, ms] of [["right", 2, 2000], ["right", 8, 2300], ["tenth", 10, 5200]]) { if (me !== over) return; answer(t.id, k, n); await wait(ms); } if (me !== over) return; await wait(300);
     }
   }
 
   /* ---------- my list: a row of ten stays with one of the kept ones, the next row takes another */
-  async function mixTen() { const me = ++over; mineOf = { right: any(kept.right), tenth: any(kept.tenth.length ? kept.tenth : kept.right) }; for (let i = 1; i <= 10 && me === over; i++) { answer(i === 10 ? mineOf.tenth : mineOf.right, i === 10 ? "tenth" : "right", i); await wait($("#speak").checked ? 1750 : 1050); } }
+  async function mixTen() { const me = ++over; mineOf = { right: any(kept.right), tenth: any(kept.tenth.length ? kept.tenth : kept.right) }; for (let i = 1; i <= 10 && me === over; i++) { answer(i === 10 ? mineOf.tenth : mineOf.right, i === 10 ? "tenth" : "right", i); await wait($("#speak").checked ? 2100 : 1500); } }
   async function test() { over++; audio(); $("#test").hidden = false; const me = T = { i: 0, ok: 0, ms: [], n: 0, open: false }; $("#ask").textContent = "Eight answers. Close your eyes and press the left or the right arrow as soon as you know."; $("#saysYes").focus({ preventScroll: true }); $("#test").scrollIntoView({ block: "center" }); await Promise.all([...kept.right, ...kept.wrong].map(pack)).catch(() => 0); await wait(2200); if (T === me) next(); }
   async function next() {
     if (!T) return; if (T.i === 8) { const ms = T.ms.slice().sort((a, b) => a - b); $("#ask").textContent = `${T.ok} of 8 heard correctly, usually after ${(ms[4] / 1000).toFixed(1)} seconds.`; T = null; return; }
     T.right = Math.random() < .5; T.n = T.right ? Math.min(9, T.n + 1) : 0; T.i++; const me = T; await answer(any(T.right ? kept.right : kept.wrong), T.right ? "right" : "wrong", T.n, true); if (T !== me) return; T.t = performance.now(); T.open = true; $("#what").textContent = `${T.i} of 8`;
   }
-  async function says(yes) { if (!T || !T.open) return; T.open = false; T.ms.push(performance.now() - T.t); if (yes === T.right) T.ok++; const me = T; await wait($("#speak").checked ? 1300 : 700); if (T === me) next(); }
+  async function says(yes) { if (!T || !T.open) return; T.open = false; T.ms.push(performance.now() - T.t); if (yes === T.right) T.ok++; const me = T; await wait($("#speak").checked ? 1500 : 900); if (T === me) next(); }
   const told = () => "Sounds I keep.\n" + Object.keys(kept).map(k => `${KINDS[k]}: ${kept[k].map(id => nameOf(k, id)).join(", ") || "none yet"}`).join("\n");
 
   document.addEventListener("click", async e => {
