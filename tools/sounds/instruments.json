@@ -1,0 +1,2218 @@
+{
+"wine": [
+[
+"VCSL/Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass1_D#4_Slow_1_Main.wav",
+75.2
+],
+[
+"VCSL/Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass2_F#4_Slow_1_Main.wav",
+77.85
+],
+[
+"VCSL/Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass3_A#4_Slow_1_Main.wav",
+82.58
+],
+[
+"VCSL/Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass4_D5_Slow_2_Main.wav",
+86.05
+]
+],
+"vibow": [
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_A2_rr1_Main.wav",
+57
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_A4_rr1_Main.wav",
+81.0
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_D4_rr1_Main.wav",
+73.99
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_E3_rr1_Main.wav",
+63.99
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_E5_rr1_Main.wav",
+88.0
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_G3_rr1_Main.wav",
+66.98
+]
+],
+"vibes": [
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_A2_v2_rr1_Main.wav",
+57.0
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_A4_v2_rr1_Main.wav",
+81.0
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_B3_v2_rr1_Main.wav",
+71.0
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_C3_v2_rr1_Main.wav",
+60.01
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_C5_v2_rr1_Main.wav",
+84.0
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_D4_v2_rr1_Main.wav",
+74.0
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_E3_v2_rr1_Main.wav",
+64.01
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_E5_v2_rr1_Main.wav",
+88.0
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_F2_v2_rr1_Main.wav",
+53
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_F4_v2_rr1_Main.wav",
+77.0
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_G3_v2_rr1_Main.wav",
+67.0
+]
+],
+"vibhard": [
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_A2_v3_rr1_Main.wav",
+56.98
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_A4_v3_rr1_Main.wav",
+81.0
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_B3_v3_rr1_Main.wav",
+71.0
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_C3_v3_rr1_Main.wav",
+59.99
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_C5_v3_rr1_Main.wav",
+84.0
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_D4_v3_rr1_Main.wav",
+74.0
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_E3_v3_rr1_Main.wav",
+64.01
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_E5_v3_rr1_Main.wav",
+88.0
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_F2_v3_rr1_Main.wav",
+53
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_F4_v3_rr1_Main.wav",
+76.99
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_G3_v3_rr1_Main.wav",
+67.0
+]
+],
+"kalimba": [
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_A#2_k8_50_100_rr2.wav",
+58.55
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_A#3_k18_50_100_rr2.wav",
+70.4
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_A#4_k2_50_100_rr2.wav",
+82
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_B1_k13_50_100_rr2.wav",
+47
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_B4_k23_50_100_rr2.wav",
+83
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_C#2_k10_50_100_rr2.wav",
+49
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_C#3_k16_50_100_rr2.wav",
+60.56
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_C#4_k5_50_100_rr2.wav",
+72.94
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_C#5_k24_50_100_rr2.wav",
+85
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_C#6_k27_50_100_rr2.wav",
+97
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_D#2_k14_50_100_rr2.wav",
+51.3
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_D#3_k7_50_100_rr2.wav",
+63.51
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_D#4_k20_50_100_rr2.wav",
+75.21
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_D#4_k4_50_100_rr2.wav",
+75.22
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_D4_k19_50_100_rr2.wav",
+73.55
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_E5_k25_50_100_rr2.wav",
+88
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_F#5_k1_50_100_rr2.wav",
+90
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_F2_k9alt_50_100_rr2.wav",
+53.43
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_F3_k17_50_100_rr2.wav",
+65.39
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_F4_k21_50_100_rr2.wav",
+76.99
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_F4_k3_50_100_rr2.wav",
+77
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_G#1_k11_50_100_rr2.wav",
+44
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_G#5_k26_50_100_rr2.wav",
+92
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_G1_k12_50_100_rr2.wav",
+43
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_G2_k15_50_100_rr2.wav",
+55
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_G3_k6_50_100_rr2.wav",
+67.16
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Kalimba, Tanzania/MBira3_pluck_Main_G4_k22_50_100_rr2.wav",
+79
+]
+],
+"mbira": [
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_A#1_14_50_100_rr1.wav",
+46
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_A2_4_50_100_rr2.wav",
+57
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_A3_5_50_100_rr1.wav",
+69
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_A4_22_50_100_rr3.wav",
+81.21
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_B2_13_50_100_rr3.wav",
+59.31
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_B3_16_50_100_rr2.wav",
+71.3
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_B3_3_50_100_rr2.wav",
+71.12
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_B4_23_50_100_rr3.wav",
+82.81
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_C#3_2_50_100_rr5.wav",
+61
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_C#4_17_50_100_rr1.wav",
+73.04
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_C#4_1_50_100_rr1.wav",
+72.96
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_C#5_24_50_100_rr5.wav",
+85
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_D#2_12_50_100_rr2.wav",
+51
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_D#3_15_50_100_rr1.wav",
+63.07
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_D#4_18_50_100_rr5.wav",
+75.13
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_E2_10_50_100_rr3.wav",
+52
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_E3_9_50_100_rr4.wav",
+64.16
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_E4_19_50_100_rr2.wav",
+76.12
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_F#2_8_50_100_rr2.wav",
+54
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_F#3_11_50_100_rr2.wav",
+66.15
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_F#4_20_50_100_rr3.wav",
+78.09
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_G#2_6_50_100_rr1.wav",
+56
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_G#3_7_50_100_rr2.wav",
+68.0
+],
+[
+"VCSL/Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B/MBira4_pluck_Main_G#4_21_50_100_rr3.wav",
+80.53
+]
+],
+"chime": [
+[
+"VCSL/Idiophones/Struck Idiophones/Hand Chimes/sus_A#3_r01_main.wav",
+70.03
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Hand Chimes/sus_A#5_r01_main.wav",
+94.03
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Hand Chimes/sus_A4_r01_main.wav",
+81.02
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Hand Chimes/sus_C3_r01_main.wav",
+60.14
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Hand Chimes/sus_C4_r01_main.wav",
+72.01
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Hand Chimes/sus_C5_r01_main.wav",
+84.01
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Hand Chimes/sus_C6_r01_main.wav",
+95.98
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Hand Chimes/sus_D3_r01_main.wav",
+62.12
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Hand Chimes/sus_D4_r01_main.wav",
+74.0
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Hand Chimes/sus_D5_r01_main.wav",
+85.98
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Hand Chimes/sus_E3_r01_main.wav",
+64.08
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Hand Chimes/sus_E4_r01_main.wav",
+76.03
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Hand Chimes/sus_E5_r01_main.wav",
+88.04
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Hand Chimes/sus_F#3_r01_main.wav",
+66.13
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Hand Chimes/sus_F#4_r01_main.wav",
+78.05
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Hand Chimes/sus_F#5_r01_main.wav",
+90.02
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Hand Chimes/sus_G#3_r01_main.wav",
+68.02
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Hand Chimes/sus_G#4_r01_main.wav",
+80.03
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Hand Chimes/sus_G#5_r01_main.wav",
+92.04
+]
+],
+"glock": [
+[
+"VCSL/Idiophones/Struck Idiophones/Glockenspiel/glock_medium_C5_01.wav",
+84.12
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Glockenspiel/glock_medium_C6_01.wav",
+96.15
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Glockenspiel/glock_medium_C7_01.wav",
+108.24
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Glockenspiel/glock_medium_G4_01.wav",
+79.08
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Glockenspiel/glock_medium_G5_01.wav",
+91.12
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Glockenspiel/glock_medium_G6_01.wav",
+103.16
+]
+],
+"tglock": [
+[
+"VCSL/Idiophones/Struck Idiophones/Tubular Glockenspiel/A0_medium1.wav",
+93.09
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Tubular Glockenspiel/A1_medium1.wav",
+105.44
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Tubular Glockenspiel/B0_medium1.wav",
+95.12
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Tubular Glockenspiel/C1_medium1.wav",
+95.99
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Tubular Glockenspiel/D1_medium1.wav",
+98.15
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Tubular Glockenspiel/E1_medium1.wav",
+100.15
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Tubular Glockenspiel/F#1_medium1.wav",
+102.2
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Tubular Glockenspiel/G0_medium1.wav",
+91.23
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Tubular Glockenspiel/G1_medium1.wav",
+103.59
+]
+],
+"tubular": [
+[
+"VCSL/Idiophones/Struck Idiophones/Tubular Bells 1/chimes_A#3_ff_rr1.wav",
+94
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Tubular Bells 1/chimes_C3_f_rr1.wav",
+84.36
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Tubular Bells 1/chimes_C4_ff_rr2.wav",
+96
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Tubular Bells 1/chimes_D3_ff_rr1.wav",
+86.31
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Tubular Bells 1/chimes_D4_ff_rr2.wav",
+98
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Tubular Bells 1/chimes_E3_ff_rr2.wav",
+88.28
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Tubular Bells 1/chimes_E4_ff_rr2.wav",
+100
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Tubular Bells 1/chimes_F#3_fff_rr1.wav",
+90
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Tubular Bells 1/chimes_G#3_ff_rr1.wav",
+92
+]
+],
+"marimba": [
+[
+"VCSL/Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_B2_med_01.wav",
+59.02
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_B4_med_01.wav",
+83.0
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_C2_med_01.wav",
+48.01
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_C4_med_01.wav",
+72.04
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_C6_med_01.wav",
+96.0
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_F1_med_01.wav",
+40.97
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_F3_med_01.wav",
+65.0
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_F5_med_01.wav",
+88.98
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_G2_med_01.wav",
+55.01
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_G4_med_01.wav",
+78.98
+]
+],
+"psalbow": [
+[
+"VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_A#3_Main_LongBow_rr2.wav",
+69.98
+],
+[
+"VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_A#4_Main_LongBow_rr2.wav",
+82.0
+],
+[
+"VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_C4_Main_LongBow_rr1.wav",
+71.97
+],
+[
+"VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_C5_Main_LongBow_rr1.wav",
+84.01
+],
+[
+"VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_D4_Main_LongBow_rr1.wav",
+73.94
+],
+[
+"VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_D5_Main_LongBow_rr2.wav",
+86.0
+],
+[
+"VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_E4_Main_LongBow_rr2.wav",
+76.0
+],
+[
+"VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_E5_Main_LongBow_rr2.wav",
+88.02
+],
+[
+"VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_F#4_Main_LongBow_rr1.wav",
+78.0
+],
+[
+"VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_F#5_Main_LongBow_rr2.wav",
+90.0
+],
+[
+"VCSL/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_G#4_Main_LongBow_rr1.wav",
+80.0
+]
+],
+"organ": [
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_A1_rr1.wav",
+45.0
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_A2_rr1.wav",
+57.05
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_A3_rr1.wav",
+68.97
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_A4_rr1.wav",
+80.99
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_A5_rr1.wav",
+92.98
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_C1_rr1.wav",
+35.96
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_C2_rr1.wav",
+48.03
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_C3_rr1.wav",
+60.02
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_C4_rr1.wav",
+71.97
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_C5_rr1.wav",
+83.97
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_C6_rr1.wav",
+96.0
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_D#1_rr1.wav",
+39
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_D#2_rr1.wav",
+51.03
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_D#3_rr1.wav",
+63.01
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_D#4_rr1.wav",
+74.98
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_D#5_rr1.wav",
+86.92
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_F#1_rr1.wav",
+42.08
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_F#2_rr1.wav",
+54.08
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_F#3_rr1.wav",
+66.0
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_F#4_rr1.wav",
+78.0
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_F#5_rr1.wav",
+89.96
+]
+],
+"organloud": [
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_A1.wav",
+45.01
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_A2.wav",
+56.98
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_A3.wav",
+68.99
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_A4.wav",
+80.99
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_A5.wav",
+92.98
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_C1.wav",
+36.02
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_C2.wav",
+48
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_C3.wav",
+59.97
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_C4.wav",
+72
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_C5.wav",
+84
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_C6.wav",
+95.93
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_D#1.wav",
+39.04
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_D#2.wav",
+51
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_D#3.wav",
+63
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_D#4.wav",
+75
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_D#5.wav",
+86.98
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_F#1.wav",
+42
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_F#2.wav",
+54
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_F#3.wav",
+66
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_F#4.wav",
+77.99
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_F#5.wav",
+90
+]
+],
+"knight": [
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_A-1.wav",
+21
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_A0.wav",
+32.97
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_A1.wav",
+44.94
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_A2.wav",
+57.02
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_A3.wav",
+69.01
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_A4.wav",
+81.07
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_A5.wav",
+93.16
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_A6.wav",
+105
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_B-1.wav",
+23
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_B0.wav",
+34.96
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_B1.wav",
+46.98
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_B2.wav",
+59.0
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_B3.wav",
+71.06
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_B4.wav",
+83.11
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_B5.wav",
+95.15
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_B6.wav",
+107
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_C#0.wav",
+25
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_C#1.wav",
+36.9
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_C#2.wav",
+48.99
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_C#3.wav",
+61.01
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_C#4.wav",
+73.05
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_C#5.wav",
+85.11
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_C#6.wav",
+97.13
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_C7.wav",
+108
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_D#0.wav",
+27.02
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_D#1.wav",
+38.99
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_D#2.wav",
+51.09
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_D#3.wav",
+63.04
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_D#4.wav",
+75.01
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_D#5.wav",
+87.04
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_D#6.wav",
+99.26
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_F0.wav",
+29.08
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_F1.wav",
+41.06
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_F2.wav",
+53.0
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_F3.wav",
+65.01
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_F4.wav",
+77.05
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_F5.wav",
+89.13
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_F6.wav",
+100.77
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_G0.wav",
+31.01
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_G1.wav",
+43.0
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_G2.wav",
+55.0
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_G3.wav",
+67.02
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_G4.wav",
+79.05
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_G5.wav",
+91.11
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_G6.wav",
+103
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_A-1.wav",
+21
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_A0.wav",
+32.98
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_A1.wav",
+44.96
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_A2.wav",
+57.04
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_A3.wav",
+69.04
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_A4.wav",
+81.12
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_A5.wav",
+93.16
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_A6.wav",
+105
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_B-1.wav",
+23
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_B0.wav",
+34.98
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_B1.wav",
+46.99
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_B2.wav",
+59.02
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_B3.wav",
+71.1
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_B4.wav",
+83.12
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_B5.wav",
+95.13
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_B6.wav",
+107
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_C#0.wav",
+25
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_C#1.wav",
+36.93
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_C#2.wav",
+49.02
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_C#3.wav",
+61.04
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_C#4.wav",
+73.07
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_C#5.wav",
+85.15
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_C#6.wav",
+97.13
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_C7.wav",
+108
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_D#0.wav",
+27.06
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_D#1.wav",
+39.07
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_D#2.wav",
+51.08
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_D#3.wav",
+63.07
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_D#4.wav",
+75.03
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_D#5.wav",
+87.06
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_D#6.wav",
+99.24
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_F0.wav",
+29.07
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_F1.wav",
+41.1
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_F2.wav",
+53.03
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_F3.wav",
+65.04
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_F4.wav",
+77.07
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_F5.wav",
+89.13
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_F6.wav",
+101
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_G0.wav",
+30.99
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_G1.wav",
+43.04
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_G2.wav",
+55.01
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_G3.wav",
+67.04
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_G4.wav",
+79.06
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_G5.wav",
+91.1
+],
+[
+"VCSL/Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_G6.wav",
+103
+]
+],
+"fm": [
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_C0_vl2.wav",
+12
+],
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_C1_vl2.wav",
+24
+],
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_C2_vl2.wav",
+36.02
+],
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_C3_vl2.wav",
+48.01
+],
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_C4_vl2.wav",
+60.01
+],
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_C5_vl2.wav",
+72.01
+],
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_C6_vl2.wav",
+84.01
+],
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_C7_vl2.wav",
+96.0
+],
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_E0_vl2.wav",
+16
+],
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_E1_vl2.wav",
+28.03
+],
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_E2_vl2.wav",
+40.02
+],
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_E3_vl2.wav",
+52.02
+],
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_E4_vl2.wav",
+64.01
+],
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_E5_vl2.wav",
+76.01
+],
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_E6_vl2.wav",
+88.01
+],
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_G#0_vl2.wav",
+20
+],
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_G#1_vl2.wav",
+32.02
+],
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_G#2_vl2.wav",
+44.01
+],
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_G#3_vl2.wav",
+56.01
+],
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_G#4_vl2.wav",
+68.01
+],
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_G#5_vl2.wav",
+80.0
+],
+[
+"VCSL/Electrophones/TX81Z/FM Piano/FMPiano_G#6_vl2.wav",
+91.99
+]
+],
+"harp": [
+[
+"VCSL/Chordophones/Composite Chordophones/Concert Harp/KSHarp_A2_mf1.wav",
+44.96
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Concert Harp/KSHarp_A4_mf1.wav",
+68.9
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Concert Harp/KSHarp_A6_mf1.wav",
+92.81
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Concert Harp/KSHarp_B1_mf1.wav",
+34.86
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Concert Harp/KSHarp_B3_mf1.wav",
+58.87
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Concert Harp/KSHarp_B5_mf1.wav",
+82.91
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Concert Harp/KSHarp_B6_mf1.wav",
+94.9
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Concert Harp/KSHarp_C3_mf3.wav",
+47.97
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Concert Harp/KSHarp_C5_mf1.wav",
+71.88
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Concert Harp/KSHarp_D2_mf1.wav",
+37.95
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Concert Harp/KSHarp_D4_mf1.wav",
+61.88
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Concert Harp/KSHarp_D6_mf1.wav",
+85.92
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Concert Harp/KSHarp_E3_mf1.wav",
+51.96
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Concert Harp/KSHarp_E5_mf1.wav",
+75.89
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Concert Harp/KSHarp_F2_mf1.wav",
+40.93
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Concert Harp/KSHarp_F4_mf1.wav",
+64.99
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Concert Harp/KSHarp_F6_mf1.wav",
+88.94
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Concert Harp/KSHarp_G3_mf1.wav",
+54.92
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Concert Harp/KSHarp_G5_mf1.wav",
+78.94
+]
+],
+"folk": [
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_A#1_v3_RR1.wav",
+46.04
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_A#2_v3_RR1.wav",
+58.04
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_A#3_v3_RR1.wav",
+70.06
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_A#4_v3_RR1.wav",
+82.01
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_C1_v3_RR1.wav",
+36.39
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_C2_v3_RR1.wav",
+48.04
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_C3_v3_RR1.wav",
+59.99
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_C4_v3_RR1.wav",
+71.97
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_C5_v3_RR1.wav",
+84.02
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_D1_v3_RR1.wav",
+38.13
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_D2_v3_RR1.wav",
+50
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_D3_v3_RR1.wav",
+62.01
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_D4_v3_RR1.wav",
+74.01
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_D5_v3_RR1.wav",
+85.99
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E1_v3_RR1.wav",
+40.21
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E2_v3_RR1.wav",
+52.06
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E3_v3_RR1.wav",
+64.03
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E4_v3_RR1.wav",
+75.95
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E5_v3_RR1.wav",
+87.99
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#1_v3_RR1.wav",
+42.13
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#2_v3_RR1.wav",
+54.03
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#3_v3_RR1.wav",
+65.97
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#4_v3_RR1.wav",
+78.04
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#5_v3_RR1.wav",
+90.0
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_G#1_v3_RR1.wav",
+44.13
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_G#2_v3_RR1.wav",
+56.04
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_G#3_v3_RR1.wav",
+68.04
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_G#4_v3_RR1.wav",
+80.03
+],
+[
+"VCSL/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_G#5_v3_RR1.wav",
+91.98
+]
+],
+"belltree": [
+[
+"VCSL/Idiophones/Struck Idiophones/Bell Tree/Individual/BellTree_Hit_A#5_rr1_Mid.wav",
+118
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Bell Tree/Individual/BellTree_Hit_C5_rr1_Mid.wav",
+108
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Bell Tree/Individual/BellTree_Hit_D5_rr1_Mid.wav",
+109.65
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Bell Tree/Individual/BellTree_Hit_E5_rr1_Mid.wav",
+111.55
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Bell Tree/Individual/BellTree_Hit_F#5_rr1_Mid.wav",
+114
+],
+[
+"VCSL/Idiophones/Struck Idiophones/Bell Tree/Individual/BellTree_Hit_G#5_rr1_Mid.wav",
+116
+]
+],
+"vln": [
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_A2_v1.wav",
+56.99
+],
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_A3_v1.wav",
+69.0
+],
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_B2_v1.wav",
+59.03
+],
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_B4_v1.wav",
+83.0
+],
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_C4_v1.wav",
+72.04
+],
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_D3_v1.wav",
+62.03
+],
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_D5_v1.wav",
+86.05
+],
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_E4_v1.wav",
+76.0
+],
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_F#3_v1.wav",
+66.0
+],
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_G2_v1.wav",
+55.02
+],
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_G4_v1.wav",
+79.02
+]
+],
+"vla": [
+[
+"VSCO-2-CE/Strings/Viola Section/susvib/ViolaEns_susvib_A3_v1_1.wav",
+69.0
+],
+[
+"VSCO-2-CE/Strings/Viola Section/susvib/ViolaEns_susvib_B2_v1_1.wav",
+59.01
+],
+[
+"VSCO-2-CE/Strings/Viola Section/susvib/ViolaEns_susvib_B4_v1_1.wav",
+83.01
+],
+[
+"VSCO-2-CE/Strings/Viola Section/susvib/ViolaEns_susvib_C2_v1_1.wav",
+48
+],
+[
+"VSCO-2-CE/Strings/Viola Section/susvib/ViolaEns_susvib_C4_v1_1.wav",
+72.0
+],
+[
+"VSCO-2-CE/Strings/Viola Section/susvib/ViolaEns_susvib_D2_v1_1.wav",
+50.0
+],
+[
+"VSCO-2-CE/Strings/Viola Section/susvib/ViolaEns_susvib_D3_v1_1.wav",
+61.98
+],
+[
+"VSCO-2-CE/Strings/Viola Section/susvib/ViolaEns_susvib_D5_v1_1.wav",
+86.08
+],
+[
+"VSCO-2-CE/Strings/Viola Section/susvib/ViolaEns_susvib_E2_v1_1.wav",
+52.0
+],
+[
+"VSCO-2-CE/Strings/Viola Section/susvib/ViolaEns_susvib_E4_v1_1.wav",
+75.98
+],
+[
+"VSCO-2-CE/Strings/Viola Section/susvib/ViolaEns_susvib_F3_v1_1.wav",
+64.99
+],
+[
+"VSCO-2-CE/Strings/Viola Section/susvib/ViolaEns_susvib_G2_v1_1.wav",
+54.99
+],
+[
+"VSCO-2-CE/Strings/Viola Section/susvib/ViolaEns_susvib_G4_v1_1.wav",
+78.99
+]
+],
+"vc": [
+[
+"VSCO-2-CE/Strings/Cello Section/susvib/susvib_A2_v1_1.wav",
+56.99
+],
+[
+"VSCO-2-CE/Strings/Cello Section/susvib/susvib_B1_v1_1.wav",
+47.03
+],
+[
+"VSCO-2-CE/Strings/Cello Section/susvib/susvib_B3_v1_1.wav",
+71.02
+],
+[
+"VSCO-2-CE/Strings/Cello Section/susvib/susvib_C1_v1_1.wav",
+36.05
+],
+[
+"VSCO-2-CE/Strings/Cello Section/susvib/susvib_C3_v1_1.wav",
+60.06
+],
+[
+"VSCO-2-CE/Strings/Cello Section/susvib/susvib_D2_v1_1.wav",
+50.04
+],
+[
+"VSCO-2-CE/Strings/Cello Section/susvib/susvib_D4_v1_1.wav",
+73.99
+],
+[
+"VSCO-2-CE/Strings/Cello Section/susvib/susvib_E1_v1_1.wav",
+40.0
+],
+[
+"VSCO-2-CE/Strings/Cello Section/susvib/susvib_E1_v1_2.wav",
+39.98
+],
+[
+"VSCO-2-CE/Strings/Cello Section/susvib/susvib_E3_v1_1.wav",
+63.98
+],
+[
+"VSCO-2-CE/Strings/Cello Section/susvib/susvib_F2_v1_1.wav",
+53.04
+],
+[
+"VSCO-2-CE/Strings/Cello Section/susvib/susvib_F4_v1_1.wav",
+77.02
+],
+[
+"VSCO-2-CE/Strings/Cello Section/susvib/susvib_G1_v1_1.wav",
+42.91
+],
+[
+"VSCO-2-CE/Strings/Cello Section/susvib/susvib_G3_v1_1.wav",
+67.05
+]
+],
+"vlnf": [
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_A2_v2.wav",
+57.0
+],
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_A3_v2.wav",
+69.01
+],
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_B2_v2.wav",
+58.99
+],
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_B4_v2.wav",
+83.0
+],
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_C4_v2.wav",
+72.04
+],
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_D3_v2.wav",
+62.04
+],
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_D5_v2.wav",
+85.99
+],
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_E4_v2.wav",
+76.01
+],
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_F#3_v2.wav",
+65.96
+],
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_G2_v2.wav",
+54.99
+],
+[
+"VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_G4_v2.wav",
+78.99
+]
+],
+"vlntrem": [
+[
+"VSCO-2-CE/Strings/Violin Section/Trem/VlnEns_Trem_A2_v2.wav",
+57.02
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Trem/VlnEns_Trem_A3_v2.wav",
+69.0
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Trem/VlnEns_Trem_B2_v2.wav",
+59.05
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Trem/VlnEns_Trem_B4_v2.wav",
+82.98
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Trem/VlnEns_Trem_C4_v2.wav",
+71.97
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Trem/VlnEns_Trem_D3_v2.wav",
+62.07
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Trem/VlnEns_Trem_D5_v2.wav",
+85.99
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Trem/VlnEns_Trem_E4_v2.wav",
+75.99
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Trem/VlnEns_Trem_G2_v2.wav",
+55.06
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Trem/VlnEns_Trem_G4_v2.wav",
+78.99
+]
+],
+"vlatrem": [
+[
+"VSCO-2-CE/Strings/Viola Section/trem/Violas_trem_A3_v2_rr1.wav",
+69.01
+],
+[
+"VSCO-2-CE/Strings/Viola Section/trem/Violas_trem_B2_v2_rr1.wav",
+59.0
+],
+[
+"VSCO-2-CE/Strings/Viola Section/trem/Violas_trem_B4_v2_rr1.wav",
+83.0
+],
+[
+"VSCO-2-CE/Strings/Viola Section/trem/Violas_trem_C2_v2_rr1.wav",
+48.07
+],
+[
+"VSCO-2-CE/Strings/Viola Section/trem/Violas_trem_C4_v2_rr1.wav",
+72.0
+],
+[
+"VSCO-2-CE/Strings/Viola Section/trem/Violas_trem_D3_v2_rr1.wav",
+61.99
+],
+[
+"VSCO-2-CE/Strings/Viola Section/trem/Violas_trem_D5_v2_rr1.wav",
+85.99
+],
+[
+"VSCO-2-CE/Strings/Viola Section/trem/Violas_trem_E2_v2_rr1.wav",
+52.03
+],
+[
+"VSCO-2-CE/Strings/Viola Section/trem/Violas_trem_E4_v2_rr1.wav",
+75.98
+],
+[
+"VSCO-2-CE/Strings/Viola Section/trem/Violas_trem_F3_v2_rr1.wav",
+65.02
+],
+[
+"VSCO-2-CE/Strings/Viola Section/trem/Violas_trem_G2_v2_rr1.wav",
+55.0
+],
+[
+"VSCO-2-CE/Strings/Viola Section/trem/Violas_trem_G4_v2_rr1.wav",
+79.04
+]
+],
+"vctrem": [
+[
+"VSCO-2-CE/Strings/Cello Section/trem/trem_A2_v2_1.wav",
+56.99
+],
+[
+"VSCO-2-CE/Strings/Cello Section/trem/trem_B2_v2_1.wav",
+59
+],
+[
+"VSCO-2-CE/Strings/Cello Section/trem/trem_B3_v2_1.wav",
+71.0
+],
+[
+"VSCO-2-CE/Strings/Cello Section/trem/trem_C1_v2_1.wav",
+35.95
+],
+[
+"VSCO-2-CE/Strings/Cello Section/trem/trem_C3_v2_1.wav",
+59.96
+],
+[
+"VSCO-2-CE/Strings/Cello Section/trem/trem_D2_v2_1.wav",
+50.03
+],
+[
+"VSCO-2-CE/Strings/Cello Section/trem/trem_D4_v2_1.wav",
+73.94
+],
+[
+"VSCO-2-CE/Strings/Cello Section/trem/trem_E1_v2_1.wav",
+40.01
+],
+[
+"VSCO-2-CE/Strings/Cello Section/trem/trem_E3_v2_1.wav",
+63.99
+],
+[
+"VSCO-2-CE/Strings/Cello Section/trem/trem_F2_v2_1.wav",
+52.98
+],
+[
+"VSCO-2-CE/Strings/Cello Section/trem/trem_F4_v2_1.wav",
+76.93
+],
+[
+"VSCO-2-CE/Strings/Cello Section/trem/trem_G1_v2_1.wav",
+42.99
+],
+[
+"VSCO-2-CE/Strings/Cello Section/trem/trem_G3_v2_1.wav",
+66.92
+]
+],
+"cb": [
+[
+"VSCO-2-CE/Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_A#0_v3_rr1.wav",
+34.0
+],
+[
+"VSCO-2-CE/Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_A1_v3_rr1.wav",
+45.01
+],
+[
+"VSCO-2-CE/Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_B2_v3_rr1.wav",
+58.88
+],
+[
+"VSCO-2-CE/Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_C#2_v3_rr1.wav",
+49.0
+],
+[
+"VSCO-2-CE/Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_C1_v3_rr1.wav",
+36.03
+],
+[
+"VSCO-2-CE/Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_D1_v3_rr1.wav",
+37.99
+],
+[
+"VSCO-2-CE/Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_E0_v3_rr1.wav",
+28.0
+],
+[
+"VSCO-2-CE/Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_E1_v3_rr1.wav",
+39.98
+],
+[
+"VSCO-2-CE/Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_E2_v3_rr1.wav",
+52.01
+],
+[
+"VSCO-2-CE/Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_F#0_v3_rr1.wav",
+29.96
+],
+[
+"VSCO-2-CE/Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_F#1_v3_rr1.wav",
+42.0
+],
+[
+"VSCO-2-CE/Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_G#1_v3_rr1.wav",
+44.0
+],
+[
+"VSCO-2-CE/Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_G#2_v3_rr1.wav",
+55.99
+],
+[
+"VSCO-2-CE/Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_G0_v3_rr1.wav",
+30.97
+]
+],
+"cbtrem": [
+[
+"VSCO-2-CE/Strings/Solo Contrabass/Trem/BKCtbss_Trem_B2_v2_rr1.wav",
+59.01
+],
+[
+"VSCO-2-CE/Strings/Solo Contrabass/Trem/BKCtbss_Trem_C1_v2_rr1.wav",
+35.82
+],
+[
+"VSCO-2-CE/Strings/Solo Contrabass/Trem/BKCtbss_Trem_E0_v2_rr1.wav",
+28.15
+],
+[
+"VSCO-2-CE/Strings/Solo Contrabass/Trem/BKCtbss_Trem_E1_v2_rr1.wav",
+39.97
+],
+[
+"VSCO-2-CE/Strings/Solo Contrabass/Trem/BKCtbss_Trem_E2_v2_rr1.wav",
+52.0
+],
+[
+"VSCO-2-CE/Strings/Solo Contrabass/Trem/BKCtbss_Trem_G#1_v2_rr1.wav",
+43.89
+],
+[
+"VSCO-2-CE/Strings/Solo Contrabass/Trem/BKCtbss_Trem_G#2_v2_rr1.wav",
+55.94
+],
+[
+"VSCO-2-CE/Strings/Solo Contrabass/Trem/BKCtbss_Trem_G0_v2_rr1.wav",
+31.15
+]
+],
+"vlnspic": [
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_A2_v2_rr1.wav",
+56.97
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_A2_v2_rr2.wav",
+56.97
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_A3_v2_rr1.wav",
+68.99
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_A3_v2_rr2.wav",
+69.06
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_B2_v2_rr1.wav",
+58.98
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_B2_v2_rr2.wav",
+58.92
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_B4_v2_rr1.wav",
+82.98
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_B4_v2_rr2.wav",
+83.1
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_C4_v2_rr1.wav",
+71.98
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_C4_v2_rr2.wav",
+72.04
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_D3_v2_rr1.wav",
+61.98
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_D3_v2_rr2.wav",
+62.02
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_D5_v2_rr1.wav",
+86.02
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_D5_v2_rr2.wav",
+85.96
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_E4_v2_rr1.wav",
+75.97
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_E4_v2_rr2.wav",
+76.0
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_F#3_v2_rr1.wav",
+66.0
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_F#3_v2_rr2.wav",
+66.01
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_G2_v2_rr1.wav",
+54.99
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_G2_v2_rr2.wav",
+55.02
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_G4_v2_rr1.wav",
+79.01
+],
+[
+"VSCO-2-CE/Strings/Violin Section/Spic/VlnEns_Spic_G4_v2_rr2.wav",
+78.98
+]
+],
+"vcspic": [
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_A2_v2_RR1.wav",
+57.04
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_A2_v2_RR2.wav",
+57.02
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_B1_v2_RR1.wav",
+47.09
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_B1_v2_RR2.wav",
+47.03
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_B3_v2_RR1.wav",
+70.96
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_B3_v2_RR2.wav",
+71.03
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_C1_v2_RR1.wav",
+36.06
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_C1_v2_RR2.wav",
+36.01
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_C3_v2_RR1.wav",
+60.15
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_C3_v2_RR2.wav",
+60.11
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_D2_v2_RR1.wav",
+50.0
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_D2_v2_RR2.wav",
+49.97
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_D4_v2_RR1.wav",
+74.06
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_D4_v2_RR2.wav",
+73.99
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_E1_v2_RR1.wav",
+39.96
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_E1_v2_RR2.wav",
+40.09
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_E3_v2_RR1.wav",
+63.96
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_E3_v2_RR2.wav",
+64.03
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_F2_v2_RR1.wav",
+53.03
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_F2_v2_RR2.wav",
+53.03
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_F4_v2_RR1.wav",
+77.04
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_F4_v2_RR2.wav",
+77.02
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_G1_v2_RR1.wav",
+42.99
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_G1_v2_RR2.wav",
+43.01
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_G3_v2_RR1.wav",
+66.88
+],
+[
+"VSCO-2-CE/Strings/Cello Section/spic/spic_G3_v2_RR2.wav",
+66.93
+]
+],
+"flute": [
+[
+"VSCO-2-CE/Woodwinds/Flute/susNV/LDFlute_susNV_A3_v1_1.wav",
+68.98
+],
+[
+"VSCO-2-CE/Woodwinds/Flute/susNV/LDFlute_susNV_A3_v3_1.wav",
+69.0
+],
+[
+"VSCO-2-CE/Woodwinds/Flute/susNV/LDFlute_susNV_A4_v1_1.wav",
+81.0
+],
+[
+"VSCO-2-CE/Woodwinds/Flute/susNV/LDFlute_susNV_A4_v3_1.wav",
+81.0
+],
+[
+"VSCO-2-CE/Woodwinds/Flute/susNV/LDFlute_susNV_A5_v1_1.wav",
+93.0
+],
+[
+"VSCO-2-CE/Woodwinds/Flute/susNV/LDFlute_susNV_A5_v3_1.wav",
+93.0
+],
+[
+"VSCO-2-CE/Woodwinds/Flute/susNV/LDFlute_susNV_C3_v1_1.wav",
+60.06
+],
+[
+"VSCO-2-CE/Woodwinds/Flute/susNV/LDFlute_susNV_C3_v3_1.wav",
+59.97
+],
+[
+"VSCO-2-CE/Woodwinds/Flute/susNV/LDFlute_susNV_C4_v1_1.wav",
+72.0
+],
+[
+"VSCO-2-CE/Woodwinds/Flute/susNV/LDFlute_susNV_C4_v3_1.wav",
+72.0
+],
+[
+"VSCO-2-CE/Woodwinds/Flute/susNV/LDFlute_susNV_C5_v1_1.wav",
+84.0
+],
+[
+"VSCO-2-CE/Woodwinds/Flute/susNV/LDFlute_susNV_C5_v2_1.wav",
+84.0
+],
+[
+"VSCO-2-CE/Woodwinds/Flute/susNV/LDFlute_susNV_C6_v1_1.wav",
+96.0
+],
+[
+"VSCO-2-CE/Woodwinds/Flute/susNV/LDFlute_susNV_E3_v1_1.wav",
+63.99
+],
+[
+"VSCO-2-CE/Woodwinds/Flute/susNV/LDFlute_susNV_E3_v3_1.wav",
+64.01
+],
+[
+"VSCO-2-CE/Woodwinds/Flute/susNV/LDFlute_susNV_E4_v1_1.wav",
+76.0
+],
+[
+"VSCO-2-CE/Woodwinds/Flute/susNV/LDFlute_susNV_E4_v3_1.wav",
+76.0
+],
+[
+"VSCO-2-CE/Woodwinds/Flute/susNV/LDFlute_susNV_E5_v1_1.wav",
+88.0
+],
+[
+"VSCO-2-CE/Woodwinds/Flute/susNV/LDFlute_susNV_E5_v2_1.wav",
+88.0
+]
+],
+"oca": [
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Ocarina, Small/Sustain/ocarina_A#4_sustain0.wav",
+81.9
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Ocarina, Small/Sustain/ocarina_A#5_sustain0.wav",
+93.89
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Ocarina, Small/Sustain/ocarina_A5_sustain0.wav",
+93.17
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Ocarina, Small/Sustain/ocarina_B5_sustain0.wav",
+95.06
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Ocarina, Small/Sustain/ocarina_C5_sustain0.wav",
+84.03
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Ocarina, Small/Sustain/ocarina_D5_sustain0.wav",
+85.96
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Ocarina, Small/Sustain/ocarina_E5_sustain0.wav",
+88.18
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Ocarina, Small/Sustain/ocarina_F5_sustain0.wav",
+89.03
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Ocarina, Small/Sustain/ocarina_G#5_sustain0.wav",
+92.15
+],
+[
+"VCSL/Aerophones/Edge-blown Aerophones/Ocarina, Small/Sustain/ocarina_G5_sustain0.wav",
+90.96
+]
+]
+}

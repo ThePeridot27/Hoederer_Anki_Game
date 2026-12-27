@@ -43,7 +43,7 @@ This is an Anki add-on game ("A Spared Life"). The plan of record is the **proje
   - "Reduced" has only the calmest small things, "Off" has nothing.
   - No sound of an answer may run into the word's recording, which starts 0.32 s after it: such kinds go through the `hold` bus (`HALLS` in sfx.js), which `duck()` pulls down. Whatever else sounds waits for the word to be over.
   - A new thing needs an entry in `TRACES` or `MOMENTS` (dread.js) and one in `TRACES`/`MOVES` (reflection.js) or `HEARD` (halls.js). Look at it in all three kinds of place and with the door on either side: `SPOTS` says where something can be seen beside the card.
-- Sounds are built by `tools/sounds/make_bank.py`, those of the halls by `make_halls.py`. A sound starts after a moment of silence and rings out; what has a melody is never re-pitched.
+- Sounds are built by `tools/sounds/make_bank.py`, those of the halls by `make_halls.py`. What the player is still choosing from (D110, D113: themes for right, wrong and the tenth; crates; bundles) is `make_themes.py` and `make_goods.py`, mixed from public domain recordings on the desk in `palette.py`; the listening page is `tools/preview/answers`. None of it is in the add-on until he has chosen; then its recordings go into `CREDITS.txt`. A sound starts after a moment of silence and rings out; what has a melody is never re-pitched.
 
 ## Before you hand anything over
 

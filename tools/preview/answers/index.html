@@ -4,131 +4,158 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Right and wrong, by ear</title>
-<meta name="claude:search" content="A private listening page for a study game: three new sets of sounds for a right answer, a wrong answer and the tenth right answer in a row, beside the sounds in use now. Press to hear them with a spoken Japanese word after, try an eyes-closed test, pick one for each and copy the choice. Dark hall colours with lamps that light up.">
+<meta name="claude:search" content="A private listening page for a study game: twenty-seven themes for right and wrong answers and the tenth in a row, from doors and lifts to flooded halls, old machines and things that breathe, plus fourteen crate sounds and eleven bundle sounds. Play them with a spoken Japanese word after, keep the ones you like, try your list with eyes closed and copy the choice.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&family=Cormorant+Garamond:wght@500;600&family=Noto+Serif+JP:wght@500&display=swap">
 <style>
-:root { color-scheme: dark; --bg: #14100f; --slab: #1f1917; --ink: #f0e6d6; --ink2: #bfb19c; --lamp: #ffc27a; --yes: #a9cf86; --no: #e5846b; --line: #3a302b; --ember: #e5642e; --ui: "Barlow Condensed", "Segoe UI", sans-serif; --story: "Cormorant Garamond", Georgia, serif; --jp: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif }
-* { box-sizing: border-box; min-width: 0 } body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.45 var(--ui) } main { max-width: 1180px; margin: 0 auto; padding: 26px 20px 40px }
-h1 { margin: 0; font: 600 42px/1.05 var(--story) } p { margin: 0; max-width: 66ch; color: var(--ink2) } [hidden] { display: none !important }
-button { font: 600 18px/1.1 var(--ui); color: var(--ink); min-height: 46px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 7px; background: #2a221f; cursor: pointer } button:hover { border-color: #8a7663 } button:focus-visible, input:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px } button:active { transform: translateY(1px) }
+:root { color-scheme: dark; --bg: #14100f; --slab: #1f1917; --slab2: #2a221f; --ink: #f0e6d6; --ink2: #c4b7a3; --lamp: #ffc27a; --yes: #a9cf86; --no: #ee927b; --line: #43372f; --ui: "Barlow Condensed", "Segoe UI", sans-serif; --story: "Cormorant Garamond", Georgia, serif; --jp: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif }
+* { box-sizing: border-box; min-width: 0 } body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.4 var(--ui) } main { max-width: 1240px; margin: 0 auto; padding: 24px 20px 60px }
+h1 { margin: 0; font: 600 42px/1.05 var(--story) } h2 { margin: 0; font: 600 30px/1.1 var(--story) } h3 { margin: 0; font: 600 24px/1.1 var(--story) } p { margin: 0; color: var(--ink2) } [hidden] { display: none !important }
+button { font: 600 18px/1.1 var(--ui); color: var(--ink); min-height: 44px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 7px; background: var(--slab2); cursor: pointer } button:hover { border-color: #8a7663 } button:focus-visible, input:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px } button:active { transform: translateY(1px) }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important } }
+
+.top p { max-width: 74ch; margin-top: 8px }
+#stage { position: sticky; top: 0; z-index: 3; margin: 16px -20px 0; padding: 10px 20px 12px; background: var(--bg); box-shadow: 0 10px 18px -10px #000 }
+#now { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 18px; padding: 10px 16px; background: var(--slab); border-radius: 10px; min-height: 76px }
+#what { font-size: 20px } #word { font: 500 30px/1.2 var(--jp); min-height: 36px }
+#lamps { display: flex; gap: 6px; grid-row: 1 / 3; grid-column: 2 } #lamps i { width: 10px; height: 42px; border-radius: 3px; background: #382e29; transition: background .25s, box-shadow .25s } #lamps i.on { background: var(--lamp); box-shadow: 0 0 12px rgba(255, 180, 100, .5) }
+#bar { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-top: 10px } #tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-right: auto } #opts { display: flex; flex-wrap: wrap; gap: 0 20px } #tabs button[aria-pressed=true] { background: var(--lamp); border-color: var(--lamp); color: #23170c }
+label { display: flex; gap: 8px; align-items: center; min-height: 44px } input[type=checkbox] { accent-color: #e5642e; width: 19px; height: 19px; margin: 0 } input[type=range] { accent-color: #e5642e; width: 120px; height: 44px }
+
+.group { margin-top: 30px } .ghead { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; justify-content: space-between; margin-bottom: 12px } .lead { max-width: 74ch; margin-bottom: 14px }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px }
+.card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 12px; background: var(--slab); border-radius: 10px } .card.on { background: #30251e } .card p { font-size: 17px; line-height: 1.3 } .card p b { font-weight: 600; color: var(--yes) } .card p b.n { color: var(--no) }
+.row { display: grid; grid-template-columns: 1.15fr 1fr 1.15fr; gap: 8px; margin-top: auto; padding-top: 4px } .goods .row { grid-template-columns: 1fr auto }
+.cell { display: grid; gap: 4px } .cell > .play, .goods .play { min-height: 54px; font-size: 20px; padding: 8px 6px } .r { border-color: #5d7a48 } .t { border-color: #96703f } .w { border-color: #84473a } .r:hover { border-color: var(--yes) } .t:hover { border-color: var(--lamp) } .w:hover { border-color: var(--no) }
+.keep { font-weight: 500; font-size: 17px; color: var(--ink2); background: none; border-color: transparent; padding: 6px } .goods .keep { min-width: 88px; border-color: var(--line) } .keep[aria-pressed=true], .goods .keep[aria-pressed=true] { color: #23170c; background: var(--lamp); border-color: var(--lamp) }
+.ten { font-weight: 500; font-size: 17px; color: var(--ink2); background: none; border: 0; text-align: left; padding: 6px 0; text-decoration: underline; text-decoration-color: #6d5b4c; text-underline-offset: 4px } .ten:hover { color: var(--ink) }
+
+#list { display: grid; gap: 22px; margin-top: 28px } .kept { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 10px 20px; align-items: center } .chips { display: flex; flex-wrap: wrap; gap: 8px } .chip { display: flex } .chip button:first-child { border-radius: 7px 0 0 7px } .chip button:last-child { border-radius: 0 7px 7px 0; border-left: 0; font-weight: 400; color: var(--ink2) } .actions { display: flex; flex-wrap: wrap; gap: 10px } #copy { background: var(--lamp); border-color: var(--lamp); color: #23170c }
+#test { padding: 16px 18px; background: #30251e; border-radius: 10px } #test div:last-child { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px } #test button { min-width: 150px; min-height: 56px } kbd { font: inherit; font-weight: 400; opacity: .8; margin-left: 6px }
+.small { font-size: 16px; margin-top: 34px; max-width: 90ch }
+@media (max-width: 1040px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+@media (max-width: 680px) { main { padding: 18px 14px 50px } #stage { display: flex; flex-direction: column; top: var(--up, 0); margin: 8px -14px 0; padding: 0 14px 10px } #bar { display: contents } #opts { order: -1; padding-bottom: 8px; gap: 0 18px } #tabs { margin: 8px 0 0 } h1 { font-size: 34px } .cards { grid-template-columns: minmax(0, 1fr) } #now { padding: 8px 12px; min-height: 0 } #what { font-size: 18px } #lamps i { width: 6px; height: 34px } #lamps { gap: 4px } #word { font-size: 24px; min-height: 29px } #tabs { gap: 6px } #tabs button { padding: 9px 11px } #vol { width: 90px } .kept { grid-template-columns: minmax(0, 1fr) } }
 </style>
 </head>
 <body>
 <main>
-<style>
-header { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px 40px; align-items: end; margin-bottom: 20px } header p { margin-top: 8px }
-#stage { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 18px; padding: 14px 18px; background: var(--slab); border-radius: 10px; min-height: 92px } #word { font: 500 36px/1.2 var(--jp); min-height: 44px } #what { color: var(--ink2); min-height: 26px }
-#lamps { display: flex; gap: 7px; grid-row: 1 / 3; grid-column: 2 } #lamps i { width: 11px; height: 46px; border-radius: 3px; background: #332a26; transition: background .25s, box-shadow .25s } #lamps i.on { background: var(--lamp); box-shadow: 0 0 14px rgba(255, 180, 100, .5) }
-@media (max-width: 760px) { header { grid-template-columns: minmax(0, 1fr) } h1 { font-size: 34px } #lamps i { width: 7px } }
-</style>
-<header>
-  <div><h1>Right and wrong, by ear</h1><p>Three new sets and the sounds you have now. Press Right several times in a set: every one in a row goes on from the last, and the tenth is the reward. Wrong starts the row again. Headphones and your laptop’s own speakers can sound quite different, so try the ones you study with.</p></div>
-  <div id="stage"><div id="word" lang="ja" aria-hidden="true"></div><div id="what" aria-live="polite">Loading the sounds…</div><div id="lamps" aria-hidden="true"></div></div>
-</header>
-<style>
-#sets { display: grid; gap: 10px } .set { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.25fr); gap: 10px; align-items: stretch; padding: 14px 18px; background: var(--slab); border-radius: 10px } .set.old { background: none; border: 1px solid var(--line) } .set h2 { margin: 0; font: 600 27px/1.1 var(--story) } .set .about { font-size: 17px; line-height: 1.3 }
-.cell { display: grid; grid-template-rows: 1fr auto; gap: 6px } .cell > button { min-height: 58px; font-size: 20px } .yes { border-color: #5d7a48 } .yes:hover { border-color: var(--yes) } .ten { border-color: #96703f } .ten:hover { border-color: var(--lamp) } .no { border-color: #84473a } .no:hover { border-color: var(--no) }
-.pick { display: flex; gap: 8px; align-items: center; min-height: 34px; color: var(--ink2); cursor: pointer } .pick input { accent-color: var(--ember); width: 19px; height: 19px; margin: 0 } .pick:has(input:checked) { color: var(--lamp) }
-.more { display: grid; gap: 6px; align-content: start } .more button { font-weight: 500; min-height: 44px }
-@media (max-width: 860px) { .set { grid-template-columns: repeat(3, minmax(0, 1fr)) } .set > div:first-child, .more { grid-column: 1 / -1 } .more { grid-template-columns: 1fr 1fr } }
-</style>
-<section id="sets" aria-label="The sets"></section>
-<style>
-#foot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 14px 40px; margin-top: 20px; align-items: start } #opts { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center } #opts label { display: flex; gap: 8px; align-items: center; min-height: 44px } #opts input[type=checkbox] { accent-color: var(--ember); width: 19px; height: 19px } #opts input[type=range] { accent-color: var(--ember); width: 150px; height: 44px }
-#chosen { font: 500 24px/1.3 var(--story); color: var(--ink) } #mix { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px } .small { font-size: 15px; margin-top: 22px; color: #9c8e7b }
-#test { margin-top: 14px; padding: 16px 18px; background: #2b211c; border-radius: 10px } #test .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px } #test button { min-width: 170px; min-height: 58px } kbd { font: inherit; font-weight: 400; opacity: .75; margin-left: 6px }
-@media (max-width: 860px) { #foot { grid-template-columns: minmax(0, 1fr) } }
-</style>
-<section id="test" hidden aria-label="Eyes closed"><div id="ask" aria-live="polite"></div><div class="row"><button class="no" id="saysNo">That was wrong<kbd>←</kbd></button><button class="yes" id="saysYes">That was right<kbd>→</kbd></button><button id="stopTest">Stop</button></div></section>
-<section id="foot">
-  <div id="opts">
-    <label><input type="checkbox" id="speak" checked>Say a word after it</label>
-    <label><input type="checkbox" id="air">The halls around it</label>
-    <label for="vol">Volume <input type="range" id="vol" min="0" max="100" value="55"></label>
-  </div>
-  <div><div id="chosen" aria-live="polite"></div><div id="mix"><button id="mixTen">Play my mix, ten in a row</button><button id="mixTest">Test my mix, eyes closed</button><button id="copy">Copy my choice</button></div></div>
-</section>
-<p class="small">In the game the recording starts 0.32 seconds after an answer now. With the new sets it starts after 0.55 seconds, and after the tenth in a row after 1.15. No key waits for it. The voice here is a computer’s (Open JTalk, voice “Mei”, MMDAgent project, CC BY 3.0); in the game it is your cards’ own.</p>
+<div class="top"><h1>Right and wrong, by ear</h1><p>Press Right again and again in the same theme: each one goes on from the last, in one of two versions, up to the tenth. Wrong starts the row over. Keep whatever you like, several of a kind if you want. The game can change from door to door.</p></div>
+<div id="stage">
+  <div id="now"><div id="what" aria-live="polite">Press anything to begin.</div><div id="word" lang="ja" aria-hidden="true"></div><div id="lamps" aria-hidden="true"></div></div>
+  <div id="bar"><div id="tabs"><button data-tab="answers" aria-pressed="true">Answers</button><button data-tab="crate" aria-pressed="false">Crate</button><button data-tab="bundle" aria-pressed="false">Bundle</button><button data-tab="mine" aria-pressed="false">My list</button></div>
+    <div id="opts"><label><input type="checkbox" id="speak" checked>Say a word after it</label><label><input type="checkbox" id="air">The halls around it</label><label>Volume <input type="range" id="vol" min="0" max="100" value="55"></label></div></div>
+</div>
+<div data-page="answers" id="answers"></div>
+<div data-page="crate" hidden><section class="group"><div class="ghead"><h2>A crate</h2><label><input type="checkbox" class="inplace">After a right answer and its word</label></div><p class="lead">It comes every ten cards at Ilse’s shelf. All of these are things with a weight, not runs of notes. Each has three versions, and pressing again plays the next one.</p><div class="cards goods" id="crates"></div></section></div>
+<div data-page="bundle" hidden><section class="group"><div class="ghead"><h2>A bundle</h2><label><input type="checkbox" class="inplace">After a right answer and its word</label></div><p class="lead">It comes every ten kanji at the Siege and the watch. These are things that are handed over: cloth, paper, keys, small bells. Three versions each.</p><div class="cards goods" id="bundles"></div></section></div>
+<div data-page="mine" hidden><div id="list"></div></div>
+<p class="small">The recordings are public domain, from the Versilian Community Sample Library, VSCO 2, Kenney, artisticdude and the CC0 clips of ESC-50. The rest is made by a script. The voice is a computer’s (Open JTalk, voice “Mei”, MMDAgent project, CC BY 3.0), and so are the whispers. In the game the word is your card’s own recording, and no key ever waits for a sound.</p>
 </main>
 <script>
 {
-  const WORDS = /*WORDS*/[], $ = s => document.querySelector(s), wait = ms => new Promise(r => setTimeout(r, ms));
-  const SETS = [
-    { id: "a", name: "A · Glass", about: "Struck glass, climbing, with something warm under it. Wrong is a cracked pair under a hand." },
-    { id: "b", name: "B · Voices", about: "People somewhere in the halls take the note up. Wrong is a low hum that lets go of it." },
-    { id: "c", name: "C · Current", about: "A switch, current rising, an electric piano. Wrong is the current dying." },
-    { id: "now", name: "As it is now", about: "To compare." }];
-  const P = { right: null, tenth: null, wrong: null }, run = {}, bank = {}; let ctx, out, hold, airGain, busy = 0, said = 0, over = 0;
-  try { Object.assign(P, JSON.parse(localStorage.getItem("answers") || "{}")); } catch (e) { /* no storage here */ }
-  for (const s of SETS) run[s.id] = 0; run.mix = 0;
+  const WORDS = /*WORDS*/[], THEMES = /*THEMES*/[], GOODS = /*GOODS*/[];
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], wait = ms => new Promise(r => setTimeout(r, ms)), any = a => a[Math.floor(Math.random() * a.length)];
+  const KINDS = { right: "Right", tenth: "Tenth in a row", wrong: "Wrong", crate: "Crate", bundle: "Bundle" }, thing = k => k === "crate" || k === "bundle";
+  const kept = { right: [], tenth: [], wrong: [], crate: [], bundle: [] }, run = {}, take = {}, raw = {}, bank = new Map(), names = {};
+  let ctx, out, hold, airGain, playing = [], busy = 0, said = 0, over = 0, T = null, mineOf = null;
+  for (const t of THEMES) { names[t.id] = t.name; run[t.id] = 0; } for (const g of GOODS) names[g.kind + "/" + g.id] = g.name;
+  const nameOf = (k, id) => names[thing(k) ? k + "/" + id : id];
+  try { const k = JSON.parse(localStorage.getItem("kept") || "{}"); for (const x in kept) if (Array.isArray(k[x])) kept[x] = k[x].filter(id => nameOf(x, id)); } catch (e) { /* no storage here */ }
   $("#lamps").innerHTML = "<i></i>".repeat(10);
-  $("#sets").innerHTML = SETS.map(s => `<div class="set${s.id === "now" ? " old" : ""}"><div><h2>${s.name}</h2><p class="about">${s.about}</p></div>` +
-    [["right", "yes", "Right"], ["tenth", "ten", "Tenth in a row"], ["wrong", "no", "Wrong"]].map(([k, c, t]) => `<div class="cell"><button class="${c}" data-set="${s.id}" data-k="${k}">${t}</button><label class="pick"><input type="radio" name="${k}" value="${s.id}">I pick this</label></div>`).join("") +
-    `<div class="more"><button data-ten="${s.id}">Ten in a row, by itself</button><button data-test="${s.id}">Eyes closed: right or wrong?</button></div></div>`).join("");
 
+  /* ---------- the page */
+  const keep = (k, id) => `<button class="keep" data-keep="${k}" data-id="${id}" aria-pressed="false" aria-label="Keep ${nameOf(k, id)}, ${KINDS[k]}">Keep</button>`, groups = [...new Set(THEMES.map(t => t.group))];
+  $("#answers").innerHTML = groups.map((g, i) => `<section class="group"><div class="ghead"><h2>${g}</h2><button data-tour="${i}">Play me through these</button></div><div class="cards">` + THEMES.filter(t => t.group === g).map(t =>
+    `<article class="card" id="t-${t.id}"><h3>${t.name}</h3><p><b>Right.</b> ${t.right}</p><p><b class="n">Wrong.</b> ${t.wrong}</p><div class="row">` + [["right", "r", "Right"], ["tenth", "t", "Tenth"], ["wrong", "w", "Wrong"]].map(([k, c, n]) => `<div class="cell"><button class="play ${c}" data-play="${k}" data-id="${t.id}">${n}</button>${keep(k, t.id)}</div>`).join("") +
+    `</div><button class="ten" data-ten="${t.id}">Ten in a row, by itself</button></article>`).join("") + "</div></section>").join("");
+  for (const kind of ["crate", "bundle"]) $("#" + kind + "s").innerHTML = GOODS.filter(g => g.kind === kind).map(g => `<article class="card" id="${kind}-${g.id}"><h3>${g.name}</h3><p>${g.about}</p><div class="row"><button class="play t" data-goods="${kind}" data-id="${g.id}">Play</button>${keep(kind, g.id)}</div></article>`).join("");
   function show() {
-    for (const k in P) { const r = $(`input[name=${k}][value=${P[k]}]`); if (r) r.checked = true; }
-    const n = id => id ? SETS.find(s => s.id === id).name.replace(/^. · /, "") : "not picked yet"; $("#chosen").textContent = `Right: ${n(P.right)}. Tenth in a row: ${n(P.tenth)}. Wrong: ${n(P.wrong)}.`;
-    try { localStorage.setItem("answers", JSON.stringify(P)); } catch (e) { /* no storage here */ }
+    for (const b of $$("[data-keep]")) { const on = kept[b.dataset.keep].includes(b.dataset.id); b.setAttribute("aria-pressed", on); b.textContent = on ? "Kept" : "Keep"; }
+    const n = Object.values(kept).reduce((a, x) => a + x.length, 0); $("[data-tab=mine]").textContent = n ? `My list (${n})` : "My list";
+    $("#list").innerHTML = (n ? "" : "<p>Nothing kept yet. Press Keep under a sound and it turns up here.</p>") + Object.keys(kept).map(k => `<div class="kept"><h3>${KINDS[k]}</h3><div class="chips">` + (kept[k].map(id => `<span class="chip"><button ${thing(k) ? "data-goods" : "data-play"}="${k}" data-id="${id}">${nameOf(k, id)}</button><button data-drop="${k}" data-id="${id}" aria-label="Take ${nameOf(k, id)} off the list">✕</button></span>`).join("") || "<p>None yet.</p>") + "</div></div>").join("") +
+      `<div class="actions"><button id="copy">Copy my choice</button><button id="mixTen">Play ten in a row from my list</button><button id="mixTest">Test my ears: right or wrong?</button></div><section id="test" hidden><div id="ask" aria-live="polite"></div><div><button class="w" id="saysNo">Wrong<kbd>←</kbd></button><button class="r" id="saysYes">Right<kbd>→</kbd></button><button id="stopTest">Stop</button></div></section>`;
+    try { localStorage.setItem("kept", JSON.stringify(kept)); } catch (e) { /* no storage here */ }
   }
-  async function load() {
-    const raw = await (await fetch("pack.json")).json(), names = Object.keys(raw), off = new OfflineAudioContext(2, 44100, 44100); let n = 0;
-    await Promise.all(names.map(async k => { const b = Uint8Array.from(atob(raw[k]), c => c.charCodeAt(0)); bank[k] = await off.decodeAudioData(b.buffer); n++; if (n % 8 === 0) $("#what").textContent = `Loading the sounds… ${Math.round(n / names.length * 100)}%`; }));
-    $("#what").textContent = "Ready. Press Right in any set.";
+  function tab(name) { for (const b of $$("[data-tab]")) b.setAttribute("aria-pressed", b.dataset.tab === name); for (const p of $$("[data-page]")) p.hidden = p.dataset.page !== name; over++; T = null; const top = $(".top").offsetHeight + 16; if (scrollY > top) scrollTo(0, top + 24); if (thing(name)) pack(name).catch(() => 0); }
+  function mark(id) { for (const c of $$(".card.on")) c.classList.remove("on"); const c = document.getElementById(id); if (c) c.classList.add("on"); return c; }
+
+  /* ---------- sounds: a pack is fetched when it is first wanted, a sound unpacked when it is first played */
+  const pack = id => raw[id] || (raw[id] = fetch("packs/" + id + ".json").then(r => { if (!r.ok) throw 0; return r.json(); }).catch(() => { raw[id] = null; throw 0; }));
+  async function get(p, name) {
+    const key = p + "/" + name; if (bank.has(key)) { const b = bank.get(key); bank.delete(key); bank.set(key, b); return b; }
+    const d = (await pack(p))[name]; if (!d) return null; const b = await ctx.decodeAudioData(Uint8Array.from(atob(d), c => c.charCodeAt(0)).buffer);
+    bank.set(key, b); if (bank.size > 70) bank.delete(bank.keys().next().value); return b;
   }
-  const loaded = load().catch(() => { $("#what").textContent = "The sounds didn’t load. Reload the page to try again."; });
   function audio() {
     if (!ctx) {
-      ctx = new AudioContext({ latencyHint: .045 }); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -7; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .16;
+      ctx = new AudioContext({ latencyHint: .045 }); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -5; lim.knee.value = 5; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .16;
       out = ctx.createGain(); hold = ctx.createGain(); airGain = ctx.createGain(); airGain.gain.value = 0; hold.connect(out); airGain.connect(out); out.connect(lim); lim.connect(ctx.destination); level();
     }
-    if (ctx.state === "suspended") ctx.resume(); return ctx;
+    if (ctx.state === "suspended") ctx.resume(); pack("words").catch(() => 0);
   }
   function level() { if (ctx) out.gain.setTargetAtTime(($("#vol").value / 100) ** 1.4 * 1.7, ctx.currentTime, .02); }
-  function sound(name, to, at = 0, gain = 1) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = bank[name]; g.gain.value = gain; s.connect(g); g.connect(to); s.start(ctx.currentTime + at); return { s, g }; }
-  const pad = n => String(n).padStart(2, "0"), pick = a => a[Math.floor(Math.random() * a.length)]; let playing = [];
-  /** set: whose sounds; k: right, tenth, wrong; n: how many in a row it makes. What the game does: its own sound, held down while the word is spoken, and back after. */
-  function answer(set, k, n, quiet) {
-    audio(); const old = set === "now"; let name;
-    if (k === "wrong") name = old ? pick(["fall_01", "fall_04", "fall_06", "miss_01"]) : `${set}_wrong_${1 + Math.floor(Math.random() * 3)}`;
-    else if (k === "tenth") name = old ? pick(["rally_01", "rally_02"]) : `${set}_tenth`;
-    else name = old ? (n === 5 ? "heavy_01" : `hit_${pad(n)}`) : `${set}_right_${pad(n)}`;
-    const t = ctx.currentTime; for (const p of playing) { p.g.gain.cancelScheduledValues(t); p.g.gain.setTargetAtTime(0, t, k === "wrong" ? .02 : .09); } playing = [];
-    hold.gain.cancelScheduledValues(t); hold.gain.setValueAtTime(1, t); playing.push(sound(name, hold, 0, old ? .7 : .85));
-    [...$("#lamps").children].forEach((x, i) => x.classList.toggle("on", !quiet && k !== "wrong" && i < (k === "tenth" ? 10 : n)));
-    if (!quiet) $("#what").textContent = k === "wrong" ? "Wrong" : k === "tenth" ? "The tenth in a row" : n === 1 ? "Right" : `Right, ${n} in a row`;
-    $("#word").textContent = ""; const mine = ++busy;
-    if ($("#speak").checked) {
-      const at = old ? .32 : k === "tenth" ? 1.15 : .55, i = said++ % WORDS.length, w = bank["word_" + i];
-      hold.gain.setTargetAtTime(.12, t + at - .12, .035); hold.gain.setTargetAtTime(1, t + at + w.duration + .05, .3); playing.push(sound("word_" + i, out, at, 1.15));
-      setTimeout(() => { if (busy === mine && !quiet) $("#word").textContent = WORDS[i][0]; }, at * 1000);
+  function sound(b, to, at, gain) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.value = gain; s.connect(g); g.connect(to); s.start(at); return { s, g }; }
+  function hush(fast) { const t = ctx.currentTime; for (const p of playing) { p.g.gain.cancelScheduledValues(t); p.g.gain.setTargetAtTime(0, t, fast ? .02 : .09); } playing = []; }
+  function which(id, k, n) {
+    if (id === "now") return k === "wrong" ? any(["fall_01", "fall_04", "fall_06", "miss_01"]) : k === "tenth" ? any(["rally_01", "rally_02"]) : n === 5 ? "heavy_01" : "hit_" + String(n).padStart(2, "0");
+    const old = id.length === 1; if (k === "right") return `right_${n}` + (old ? "a" : any(["a", "b"])); // the others take turns
+    const t = take[id + k] = (take[id + k] == null ? Math.floor(Math.random() * 4) : take[id + k]) + 1; return k === "wrong" ? "wrong_" + (1 + t % (old ? 3 : 4)) : "tenth_" + (old ? "a" : "ab"[t % 2]);
+  }
+  const failed = () => { $("#what").textContent = "That sound didn’t load. Press it again."; return 0; };
+  /** What the game does: the answer's own sound, held down while the word is spoken, and back after. */
+  async function answer(id, k, n, quiet) {
+    audio(); const mine = ++busy; let b, w = null; const word = $("#speak").checked, i = said % WORDS.length;
+    try { [b, w] = await Promise.all([get(id, which(id, k, n)), word ? get("words", "word_" + i) : null]); } catch (e) { return failed(); } if (!b) return failed(); if (mine !== busy) return 0; if (w) said++;
+    hush(k === "wrong"); const t = ctx.currentTime + .005; hold.gain.cancelScheduledValues(t); hold.gain.setValueAtTime(1, t); playing.push(sound(b, hold, t, id === "now" ? .7 : .85));
+    [...$("#lamps").children].forEach((x, j) => x.classList.toggle("on", !quiet && k !== "wrong" && j < (k === "tenth" ? 10 : n)));
+    if (!quiet) $("#what").textContent = names[id] + (k === "wrong" ? ": wrong" : k === "tenth" ? ": the tenth in a row" : n === 1 ? ": right" : `: right, ${n} in a row`);
+    $("#word").textContent = ""; if (!w) return Math.min(1.2, b.duration);
+    const at = id === "now" ? .32 : k === "tenth" ? 1.15 : .55; hold.gain.setTargetAtTime(.12, t + at - .12, .035); hold.gain.setTargetAtTime(1, t + at + w.duration + .05, .3); playing.push(sound(w, out, t + at, 1.15));
+    setTimeout(() => { if (busy === mine && !quiet) $("#word").textContent = WORDS[i][0]; }, at * 1000); return at + w.duration;
+  }
+  function right(id) { run[id] = run[id] % 10 + 1; return answer(id, run[id] === 10 ? "tenth" : "right", run[id]); }
+  function play(id, k) { mark("t-" + id); if (k === "right") return right(id); run[id] = 0; return answer(id, k, k === "tenth" ? 10 : 0); }
+  async function goods(kind, id) {
+    const me = ++over, t = take[kind + id] = (take[kind + id] || 0) % 3 + 1; audio(); mark(kind + "-" + id); const ready = get(kind, id + "_" + t).catch(() => null);
+    if ($(".inplace").checked) { const len = await answer(kept.right.length ? any(kept.right) : "now", "right", 1 + Math.floor(Math.random() * 9)); await wait(len * 1000 + 90); } else { busy++; hush(true); $("#word").textContent = ""; }
+    const b = await ready; if (me !== over) return; if (!b) return failed();
+    hold.gain.cancelScheduledValues(ctx.currentTime); hold.gain.setTargetAtTime(1, ctx.currentTime, .02); playing.push(sound(b, hold, ctx.currentTime + .005, .9)); $("#what").textContent = `${KINDS[kind]}: ${nameOf(kind, id)}`; for (const x of $("#lamps").children) x.classList.add("on");
+  }
+  async function tenInRow(id) { const me = ++over; run[id] = 0; mark("t-" + id); for (let i = 0; i < 10 && me === over; i++) { right(id); await wait($("#speak").checked ? 1750 : 1050); } }
+  async function tour(i) {
+    const me = ++over; for (const t of THEMES.filter(x => x.group === groups[i])) {
+      const c = mark("t-" + t.id), s = $("#stage").getBoundingClientRect().bottom, y = c.getBoundingClientRect(); if (y.top < s + 10 || y.bottom > innerHeight - 10) scrollBy({ top: y.top - s - 14, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); try { await pack(t.id); } catch (e) { continue; }
+      for (const [k, n] of [["right", 2], ["right", 5], ["right", 8], ["wrong", 0]]) { if (me !== over) return; answer(t.id, k, n); await wait($("#speak").checked ? 1800 : 1250); } if (me !== over) return; await wait(500);
     }
   }
-  function right(set) { run[set] = run[set] % 10 + 1; const n = run[set], own = set === "mix"; answer(own ? (n === 10 ? P.tenth : P.right) : set, n === 10 ? "tenth" : "right", n); }
-  function wrong(set) { run[set] = 0; answer(set === "mix" ? P.wrong : set, "wrong", 0); }
-  async function tenInRow(set) { const me = ++over; run[set] = 0; await loaded; for (let i = 0; i < 10 && me === over; i++) { right(set); await wait($("#speak").checked ? 1750 : 1050); } }
 
-  let T = null;
-  async function test(set) {
-    over++; await loaded; audio(); T = { set, i: 0, ok: 0, ms: [], n: 0, open: false }; $("#test").hidden = false; $("#ask").textContent = "Eight answers. Close your eyes and press the right or the left arrow as soon as you know."; $("#test").scrollIntoView({ block: "nearest" }); $("#saysYes").focus({ preventScroll: true }); await wait(2200); next();
-  }
-  function next() {
-    if (!T) return; if (T.i === 8) { const ms = T.ms.slice().sort((a, b) => a - b), mid = ms[4] || 0, n = T.set === "mix" ? "My mix" : SETS.find(s => s.id === T.set).name; $("#ask").textContent = `${n}: ${T.ok} of 8 heard correctly, usually after ${(mid / 1000).toFixed(1)} seconds.`; T = null; return; }
-    T.right = Math.random() < .5; T.n = T.right ? Math.min(9, T.n + 1) : 0; T.open = true; T.t = performance.now(); T.i++; answer(T.set === "mix" ? (T.right ? P.right : P.wrong) : T.set, T.right ? "right" : "wrong", T.n, true); $("#what").textContent = `${T.i} of 8`;
+  /* ---------- my list: a row of ten stays with one of the kept ones, the next row takes another */
+  async function mixTen() { const me = ++over; mineOf = { right: any(kept.right), tenth: any(kept.tenth.length ? kept.tenth : kept.right) }; for (let i = 1; i <= 10 && me === over; i++) { answer(i === 10 ? mineOf.tenth : mineOf.right, i === 10 ? "tenth" : "right", i); await wait($("#speak").checked ? 1750 : 1050); } }
+  async function test() { over++; audio(); $("#test").hidden = false; const me = T = { i: 0, ok: 0, ms: [], n: 0, open: false }; $("#ask").textContent = "Eight answers. Close your eyes and press the left or the right arrow as soon as you know."; $("#saysYes").focus({ preventScroll: true }); $("#test").scrollIntoView({ block: "center" }); await Promise.all([...kept.right, ...kept.wrong].map(pack)).catch(() => 0); await wait(2200); if (T === me) next(); }
+  async function next() {
+    if (!T) return; if (T.i === 8) { const ms = T.ms.slice().sort((a, b) => a - b); $("#ask").textContent = `${T.ok} of 8 heard correctly, usually after ${(ms[4] / 1000).toFixed(1)} seconds.`; T = null; return; }
+    T.right = Math.random() < .5; T.n = T.right ? Math.min(9, T.n + 1) : 0; T.i++; const me = T; await answer(any(T.right ? kept.right : kept.wrong), T.right ? "right" : "wrong", T.n, true); if (T !== me) return; T.t = performance.now(); T.open = true; $("#what").textContent = `${T.i} of 8`;
   }
   async function says(yes) { if (!T || !T.open) return; T.open = false; T.ms.push(performance.now() - T.t); if (yes === T.right) T.ok++; const me = T; await wait($("#speak").checked ? 1300 : 700); if (T === me) next(); }
+  const told = () => "Sounds I keep.\n" + Object.keys(kept).map(k => `${KINDS[k]}: ${kept[k].map(id => nameOf(k, id)).join(", ") || "none yet"}`).join("\n");
+
   document.addEventListener("click", async e => {
-    const b = e.target.closest("button"); if (!b) return; const d = b.dataset; audio(); await loaded;
-    if (d.k) { over++; T = null; if (d.k === "right") right(d.set); else if (d.k === "wrong") wrong(d.set); else { run[d.set] = 0; answer(d.set, "tenth", 10); } }
-    if (d.ten) { T = null; tenInRow(d.ten); } if (d.test) test(d.test);
-    if (/^mix/.test(b.id) && !(P.right && P.tenth && P.wrong)) { $("#chosen").textContent = "Pick a right, a tenth and a wrong first."; return; }
-    if (b.id === "mixTen") { T = null; tenInRow("mix"); } if (b.id === "mixTest") test("mix"); if (b.id === "saysYes") says(true); if (b.id === "saysNo") says(false); if (b.id === "stopTest") { T = null; $("#test").hidden = true; }
-    if (b.id === "copy") { try { await navigator.clipboard.writeText("Sounds: " + $("#chosen").textContent); b.textContent = "Copied"; } catch (x) { b.textContent = "Couldn’t copy: just tell me"; } setTimeout(() => { b.textContent = "Copy my choice"; }, 2200); }
+    const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+    if (d.tab) return tab(d.tab);
+    if (d.keep) { const a = kept[d.keep], i = a.indexOf(d.id); if (i < 0) a.push(d.id); else a.splice(i, 1); return show(); }
+    if (d.drop) { kept[d.drop] = kept[d.drop].filter(x => x !== d.id); return show(); }
+    if (d.play) { over++; T = null; return play(d.id, d.play); }
+    if (d.goods) return goods(d.goods, d.id); if (d.ten) return tenInRow(d.ten); if (d.tour) return tour(+d.tour);
+    if (b.id === "stopTest") { T = null; $("#test").hidden = true; } if (b.id === "saysYes") says(true); if (b.id === "saysNo") says(false);
+    if (b.id === "mixTen") { if (!kept.right.length) $("#what").textContent = "Keep at least one Right first."; else mixTen(); }
+    if (b.id === "mixTest") { if (!kept.right.length || !kept.wrong.length) $("#what").textContent = "Keep at least one Right and one Wrong first."; else test(); }
+    if (b.id === "copy") { try { await navigator.clipboard.writeText(told()); b.textContent = "Copied"; } catch (x) { b.textContent = "Couldn’t copy: just tell me"; } setTimeout(() => { b.textContent = "Copy my choice"; }, 2200); }
   });
   document.addEventListener("keydown", e => { if (T && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); if (!e.repeat) says(e.key === "ArrowRight"); } });
-  document.addEventListener("change", async e => { const x = e.target; if (x.type === "radio") { P[x.name] = x.value; show(); } if (x.id === "air") { audio(); await loaded; if (!airGain.src) { airGain.src = sound("ambience_halls", airGain); airGain.src.s.loop = true; } airGain.gain.setTargetAtTime(x.checked ? .22 : 0, ctx.currentTime, .4); } });
+  for (const c of $$("#answers .card")) c.addEventListener("pointerenter", () => { pack(c.id.slice(2)).catch(() => 0); }, { once: true });
+  for (const c of $$(".inplace")) c.addEventListener("change", () => { for (const x of $$(".inplace")) x.checked = c.checked; });
+  $("#air").addEventListener("change", async e => { audio(); if (!airGain.src) { const b = await get("words", "halls").catch(() => null); if (!b) return; airGain.src = sound(b, airGain, ctx.currentTime, 1); airGain.src.s.loop = true; } airGain.gain.setTargetAtTime(e.target.checked ? .22 : 0, ctx.currentTime, .4); });
   $("#vol").addEventListener("input", level); show();
+  const fold = () => $("#stage").style.setProperty("--up", `${8 - $("#opts").offsetHeight}px`); fold(); addEventListener("resize", fold); // on a phone the switches scroll away, what plays stays
 }
 </script>
 </body>
