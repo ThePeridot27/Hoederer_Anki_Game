@@ -13,3 +13,5 @@ python house.py && python house.py late                     # drawn in ink, no B
 ```
 
 `desk`, `wagon`, `cot`, `tags`, `records`, `garden`, `drawers`, `ice`, `hearth`, `jars`, `sky` + `stars`, `house`. Whatever is picked becomes a real place the way `../../camp/README.md` says: every light on its own, lit live by the page.
+
+Picked on 28 Dec 2026: 11 (sky), 6 (garden), 2 (wagon), 5 (records), one a day. They were rebuilt from the ground up in `four/`.

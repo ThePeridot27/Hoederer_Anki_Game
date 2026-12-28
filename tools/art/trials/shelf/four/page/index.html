@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The medic's shelf: four themes</title>
+<meta name="claude:search" content="A live trial of four study backdrops for a flashcard shelf: a night sky over a camp with figures made of stars, a green winter greenhouse, a book wagon and a snowed-in records room. Reveal and answer sample cards, drag a slider to see a day pass, or step through the days to see which theme comes up.">
+<link rel="stylesheet" href="shelf.css">
+</head>
+<body>
+<main>
+  <section id="stage" class="stage" aria-label="Study card">
+    <canvas id="view" aria-hidden="true"></canvas>
+    <div class="shade" aria-hidden="true"></div>
+    <div id="wait" class="wait" role="status">Lighting the lamps…</div>
+    <header class="hud"><span id="deck"></span><span id="count"></span></header>
+    <article id="card" class="card" aria-live="polite"></article>
+    <div class="acts" id="acts"></div>
+  </section>
+  <section class="bench" aria-label="Try it out">
+    <div class="day">
+      <div><p class="lab"><span id="date"></span>, today’s theme:</p><p class="today" id="today"></p></div>
+      <button type="button" id="next" class="btn quiet">Next day</button>
+    </div>
+    <ol id="fortnight" class="fortnight" aria-label="The next fourteen days"></ol>
+    <div class="row">
+      <div class="picks" role="group" aria-label="Look at a theme"></div>
+      <label class="far"><span>How far into today</span><input id="far" type="range" min="0" max="100" value="0"><output id="farOut">0%</output></label>
+    </div>
+  </section>
+</main>
+<script src="shelf.js"></script>
+<script src="trial.js"></script>
+</body>
+</html>
