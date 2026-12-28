@@ -271,20 +271,31 @@ class Shelf:
         return [{"did": d, "name": self.col.decks.name(d), "cards": n} for d, n in self.col.db.all(f"select did, count() from cards where odid in {ids} group by did")]
 
     def home_of(self, did: int) -> int | None:
-        """The deck a filtered deck draws from: the one that holds all its cards, or the nearest one above them."""
-        homes = self.col.db.list("select distinct odid from cards where did = ? and odid", did)
-        if not homes:  # everything in it is done and has gone home: ask its search
-            terms = (self.col.decks.get(did).get("terms") or [[""]])[0][0]
-            deck = re.search(r'"?deck:"?([^"()]+?)"?(?=\s+-?\w+:|\s*$|")', terms or "")
-            if deck and not deck.group(1).startswith(("filtered", "current")):
-                name = deck.group(1).strip().rstrip("*").rstrip(":")
-                found = [d for d in self.col.decks.all_names_and_ids(include_filtered=False) if d.name.lower() == name.lower() or ("*" in deck.group(1) and d.name.lower().startswith(name.lower()))]
-                if found:
-                    return min(found, key=lambda d: len(d.name)).id
-            return None
-        paths = [self.col.decks.name(h).split("::") for h in homes]
+        """The deck a filtered deck draws from: the one its search names, or else the nearest one above every card it holds or
+        would find. Never just the chapter its last cards happen to come from, or the other chapters would be out of sight."""
+        homes = set(self.col.db.list("select distinct odid from cards where did = ? and odid", did))
+        named = []
+        for term in self.col.decks.get(did).get("terms") or []:
+            search = term[0] if term else ""
+            m = re.search(r'(?<![-\w])"?deck:"?([^"()]+?)"?(?=\s|\)|"|$)', search)
+            quoted = re.search(r'"deck:([^"]+)"|deck:"([^"]+)"', search)
+            if m or quoted:
+                named.append(next(g for g in (quoted.groups() if quoted else m.groups()) if g))
+            try:
+                found = self.col.find_cards(search) if search.strip() else []
+            except Exception:  # a search Anki no longer understands: go by the cards that are there
+                found = []
+            homes |= set(self.col.db.list(f"select distinct case when odid then odid else did end from cards where id in {ids2str(found)}"))
+        names = [n for n in (self.col.decks.name_if_exists(h) for h in homes) if n]
+        above = lambda deck: all(n == deck or n.startswith(deck + "::") for n in names)  # noqa: E731
+        for name in named:
+            target = name.strip().rstrip("*").rstrip(":")
+            known = [d for d in self.col.decks.all_names_and_ids(include_filtered=False) if d.name.lower() == target.lower() or ("*" in name and d.name.lower().startswith(target.lower()))]
+            for d in sorted(known, key=lambda d: len(d.name)):
+                if above(d.name):
+                    return d.id
         shared = []
-        for parts in zip(*paths):
+        for parts in zip(*(n.split("::") for n in names)):
             if len(set(parts)) > 1:
                 break
             shared.append(parts[0])

@@ -35,6 +35,7 @@ checks = {"camp rendered": bool(r.get("camp_number")), "the game opens in the ca
           "meters and a camp line": '"trust"' in str(r.get("meters")) and bool(r.get("camp_line")),
           "save mirrored to the profile and exported": r.get("save_mirrored") is True and r.get("save_exported") is True,
           "filtered deck on the medic's shelf": r.get("filtered_listed") is True and r.get("filtered_limits") is True,
+          "three stars alone on the shelf, out of the filtered deck": r.get("shelf_filter") == "Psychology,4,3/1/0,false,false",
           "the sounds are ready in Anki": int(r.get("sound_takes") or 0) >= 30,
           "the recorded sounds load in Anki": int(r.get("sound_recorded") or 0) >= 60,
           "the halls behind the cards are heard in Anki": r.get("halls_takes") == "true,true,true,true",

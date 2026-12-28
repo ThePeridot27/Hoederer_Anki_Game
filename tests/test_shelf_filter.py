@@ -273,6 +273,29 @@ def test_cards_away_in_a_filtered_deck_are_seen_and_brought_home(exam):
         engine.set_studies_filter(stars=[3])
 
 
+@pytest.mark.parametrize("search", ["deck:Praper", "deck:Praper*", '"deck:Praper"', "deck:Praper tag:jedro", "tag:jedro", "tag:jedro -is:suspended", "(deck:Praper tag:jedro)"])
+@pytest.mark.parametrize("done", [False, True])
+def test_the_way_home_leads_to_the_whole_deck(exam, search, done):
+    """Not to the one chapter whose cards happen to be left in the filtered deck."""
+    col, state, engine = exam
+    basic = col.models.by_name("Basic")
+    for i in range(24):
+        n = col.new_note(basic)
+        n["Front"], n["Back"], n.tags = f"Kdo {i}?", f"Avtor {i}", ["jedro"]
+        col.add_note(n, col.decks.id(f"Praper::{i // 8 + 1:02d} Poglavje"))
+    fd = col.sched.get_or_create_filtered_deck(deck_id=0)
+    fd.name = "Jedro"
+    fd.config.search_terms[0].search, fd.config.search_terms[0].limit = search, 5  # five cards, all from one chapter
+    fd.config.search_terms[0].order = 5
+    col.sched.add_or_update_filtered_deck(fd)
+    state.settings["studies_deck"] = "Jedro"
+    if done:
+        sit(col, engine)
+    assert engine.studies_filter() == {"filtered": True, "home": "Praper"}
+    assert engine.studies_home()["deck"] == "Praper"
+    assert engine.studies_counts()["new"] + col.db.scalar("select count() from cards where type = 2") == 24
+
+
 def test_what_counts_as_a_rating():
     assert [shelf.rate(v, False) for v in ("★★★", "★★☆", "⭐⭐", "2/3", "3", "beseda", "")] == [3, 2, 2, 2, None, None, None]
     assert shelf.rate("3", True) == 3

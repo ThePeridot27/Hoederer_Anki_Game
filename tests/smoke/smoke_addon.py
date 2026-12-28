@@ -226,6 +226,18 @@ def run():
             win.cmd_settings_set("studies_deck", "Smoke filtered")
             results["filtered_limits"] = bool(win.cmd_camp()["studies"]["limits"].get("filtered"))
         py(save_checks)
+        # stars on the shelf, through the real bridge (D118): out of the filtered deck, then three stars alone
+        def rate():
+            col = win.mw.col
+            col.sched.unbury_deck(col.decks.id("Psychology"))
+            for i in range(6):
+                n = col.new_note(col.models.by_name("Basic")); n["Front"] = f"Rated {i}?"; n["Back"] = "An answer long enough to be read rather than typed, in several words"; n.tags = ["P1" if i < 4 else "P3"]; col.add_note(n, col.decks.id("Psychology"))
+        py(rate)
+        js("window.__sf = null; Bridge.call('studies.home').then(function (h) { return Bridge.call('studies.plan', {stars: [3]}).then(function (p) { return Bridge.call('studies.next').then(function (n) {"
+           " return Bridge.call('studies.answer', {cid: n.card.cid, rating: 'good', meta: {}}).then(function () { return Bridge.call('undo'); }).then(function () { return Bridge.call('studies.plan', {stars: []}); }).then(function (e) {"
+           " window.__sf = [h.studies.deck, p.studies.counts.new, p.studies.filter.ranks.map(function (r) { return r.stars; }).join('/'), n.done, e.studies.filter.active].join(); }); }); }); }).catch(function (e) { window.__sf = 'error: ' + ((e && e.error) || e); })")
+        until("window.__sf !== null", 8000)
+        js("window.__sf", "shelf_filter")
         # Dagmar's stall, through the real bridge: one lasting thing and one provision, then the satchel is used
         def supplies(): win.state.data["supplies"] = 400; win.state.save()
         py(supplies)
