@@ -1,0 +1,13 @@
+The four themes of the medic's shelf: what isn't this project's own.
+
+Stars and constellations (art/stars.json): made by stars.py from d3-celestial 0.7.35, Copyright (c) 2015, Olaf Frohn (BSD-3-Clause,
+https://github.com/ofrohn/d3-celestial); the star data goes back to the Hipparcos catalogue (ESA) and its extended edition.
+
+Sounds. Public domain recordings (CC0) on Freesound, taken through ESC-50 (https://github.com/karolpiczak/ESC-50), cut, filtered and
+put into rooms by make_shelf.py, and thanked all the same:
+- sea: Carlvus (182613), vhlam (133863)          - stream: alienistcog (124564)       - roll: Filipe Chagas (91912), the rest made by the script
+- birds: urupin (122616), keweldog (223127, 181132)   - bells: Ohrwurm (87936)        - rooster: Charliefarley (34119)
+- sheep: swiftoid (182508)                       - drawer: kyles (51805)              - purr: made by the script
+All the others are the game's own, from addon/web/sounds: see CREDITS.txt there.
+
+Fonts (fonts/): EB Garamond, IM Fell English SC, Barlow Condensed (SIL Open Font License 1.1).

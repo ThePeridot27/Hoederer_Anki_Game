@@ -1,21 +1,52 @@
-# Four themes for the medic's shelf (trial, 28 Dec 2026)
+# Four themes for the medic's shelf (trial, 28 Dec 2026, second round)
 
-The four the player picked out of the twelve (11, 6, 2, 5), rebuilt: the sky over the camp, the winter garden, the book wagon, the records room. One a day, dealt by the day alone (`Shelf.themeFor`): every four days each comes once, in a random order, never the same two days running. Not in the add-on yet. The player tries it on the live page "The medic's shelf: four themes" (https://claude.ai/artifact/ErAEAsmrrUkNYHgW9AeMXS); `page/` is that page.
+The four the player picked out of twelve (11, 6, 2, 5): the sky over the camp, the winter garden, the book wagon, the records room. One a day, dealt by the day alone (`Shelf.themeFor`): every four days each comes once, in a random order, never the same two days running. **Not in the add-on yet**: he judges them on the live page "The medic's shelf: four themes" (https://claude.ai/artifact/ErAEAsmrrUkNYHgW9AeMXS) first; `page/` is that page.
 
-- `page/shelf.js` is meant for the add-on: it knows nothing about Anki, only which day it is and how far one has come (0 to 1, and how firmly each topic is held). `page/trial.js` and the strip under the stage are only for trying it out. In the add-on the day has to be Anki's own day, which turns at its rollover hour, not at midnight, and long answers need the scrolling that `trial.js` has.
-- Every light is a picture of its own (linear, cube root, `art/index.json` holds the scale) and the page adds them up, so lamps are lit one after another and flicker. The garden and the wagon change their whole picture twice a day (at 34% and 72%).
-- The sky's figures are dust along the lines in `figures.py`, strewn about until a topic is held.
+What he asked for, and what therefore has to stay:
+
+- **How far**: everything goes by the day's progress towards the goal he sets for the day (all of today's cards if he sets none), 0 to 1. Leaving a session changes nothing.
+- **Sky**: real stars and real constellations (`stars.py`), 10 to 14 of them, dealt anew each time the theme comes up; no lines, only stars and a breath of haze; name, topic and count show only under the pointer, and once for a few seconds when a constellation has just been filled. A shooting star every minute or two: one (60 %), two (30 %) or three (10 %), one shortly after the other, each somewhere else.
+- **Garden**: five pictures, from a broken pane and snow on the beds to full bloom in the sun (at 25, 50, 75 and 92 %); day breaks from 80 % on.
+- **Wagon**: not all of it equally bright; lamps are weaker by day. Sixteen places outside (`roads.py`), four to a quarter: dread, uneasy, calm, hopeful; three hours each (`hours.py`), and no hour may turn a quarter's mood round (no pretty sunset over the uneasy ones). The day decides which. **It rolls only when the place changes.** The marker on the map moves with every card.
+- **Records room**: uneasy at first, warm and at rest from 75 % on. What goes on in it is written in `page/room.js`; **the player isn't told**. It obeys the Horror effects setting (`Shelf.strange(0, 1, 2)`), never begins because of an answer, never right after a miss, and things move only while a card changes.
+- **Three stars**: something red at the card's upper right corner in every theme (seal, label on a sprig, ribbon, flag in the folder). It has to be seen at once; the stars stand there only once.
+- **Sound**: a quiet bed and now and then a single thing (`page/sound.js`), 10 to 25 dB under the sound of an answer (`loud.py` works it out).
+
+## The page
+
+- `shelf.js`, `night.js`, `room.js` and `sound.js` are meant for the add-on; they know nothing about Anki. `trial.js` and the strip under the stage are only for trying it out. In the add-on the day has to be Anki's own (it turns at the rollover hour), long answers need the scrolling that `trial.js` has, and `sound.js` has to go through `js/volume.js`.
+- Every light is a picture of its own (linear, cube root, `art/index.json` holds the scale) and the page adds them up. The road is a second picture behind the wagon's opening, with its depth: rolling moves each thing by how far away it is, fog and hour are added in the page. The records room is three pictures (A, B, C) put together out of three columns whose joins lie on its own edges, and a fourth (E) for the end.
+- Only what is on the screen stays on the graphics card (`sweep`).
+
+## Making the pictures
 
 ```
-pip install bpy pyoidn OpenEXR opencv-python pillow cairocffi playwright
+pip install bpy pyoidn OpenEXR opencv-python pillow playwright
 mkdir -p raw out
 SCALE=.5 SAMPLES=14 python garden.py 3 && python mix.py garden3 2.2     # a look in a minute: out/garden3.jpg
-python sky_make.py && python sky_ground.py                             # full size: 4 to 10 minutes a picture on two cores
-python garden.py 1; python wagon.py 1; python records.py               # garden and wagon: 1, 2, 3
-CROP=.60,.42,.72,.63 python wagon.py 1 && python patch.py .60,.42,.72,.63 wagon1    # light a part of it anew
-python bake.py sky garden1 garden2 garden3 wagon1 wagon2 wagon3 records  # into page/art
-python shoot.py a,sky,0,0 b,garden,1,1     # NAME,THEME,PROGRESS,OPEN (2: a very long answer) into out/
-python trytest.py                          # keys, days, slider, long answers, reduced motion
+python sky_make.py && python sky_ground.py                             # full size: 4 to 16 minutes a picture on two cores
+python garden.py 1                                                     # 1 to 5
+python records.py A                                                    # A, B, C (as found, things moved), E (the end)
+python inside.py && python roads.py mill                               # the wagon's inside; one place outside (names in hours.py)
+python roadlook.py mill lake                                           # places in their three hours: out/road.jpg
+CROP=.60,.42,.72,.63 python inside.py && python patch.py .60,.42,.72,.63 inside    # light a part of it anew
+python bake.py sky garden1 garden5 rec:A inside road:mill skyset       # into page/art ("roads" does all sixteen)
+python sprig.py                                                        # the sprig on the garden's three-star cards
+python hours.py                                                        # the hours, into page/art/road.json
+python stars.py package/data page/art/stars.json                       # the constellations (says where the data is from)
+python make_shelf.py page/snd ESC                                      # the sounds the game doesn't have yet
 ```
 
-An independent reviewer looked twice; what came out of it is in the pictures (the card no longer covers the road and the lit tents, clearer figures, no pipe-like beam, long answers scroll).
+## Looking and testing
+
+```
+python look.py "a|sky|0.5|Shelf.hover(Shelf.stars()[0])|0,0,1280,680|1"   # name|theme|progress|what to do first|part|scale
+python visit.py out/v.jpg mill-0 wood-1-25   # places on the road from inside the wagon: name-hour-seconds
+python roll.py 1 .2 .27 out/roll.jpg     # the wagon rolling, step by step
+python events.py .1 NAME,NAME            # small things in the records room, step by step (their names are in page/room.js)
+python cuts.py ABC,CCC                   # its three columns in any mixture
+python trytest.py                        # everything the page has to do; csp.py: under a strict page policy; phone.py
+python pack.py pub                       # the hosted page: the same, its pictures and sounds in a few bundles (test it: trytest.py pub)
+```
+
+An independent reviewer looked at this round before it went to him: sky 7.5, garden 8, wagon 8, records 7, three-star marks 6.5. What he found was changed afterwards; those changes were not scored again. Nobody here can hear or see it run at full speed: smoothness and sound are for the player to judge.

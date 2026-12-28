@@ -18,6 +18,7 @@ def leafmat(name, col, vein=.0, thin=.42, rough=.45, spot=None, light=1.55):
     K.MATS[name] = q.m; return q.m
 class Plant:
     """Collects the parts of one plant, then sets it down as often as one likes."""
+    young = 0  # early in the year: everything smaller, and a third of it not there yet
     def __init__(self): self.B, self.made = {}, None
     def add(self, m, V, F, uv=None):
         q = self.B.setdefault(m.name, (m, [], [], [])); o = len(q[1]); q[1].extend(V); q[2].extend(tuple(o + i for i in f) for f in F); q[3].extend(uv or [(0, 0)] * len(V))
@@ -48,7 +49,10 @@ class Plant:
         d = unit(d); a = unit(np.cross(d, (.3, .9, .2))); b = np.cross(d, a)
         for i in range(n): q = i * 2 * math.pi / n; self.leaf(np.asarray(p) + d * .001, a * math.cos(q) + b * math.sin(q) + d * cup, r, r * 1.9 / n, petals, .10, .1, up=d, n=4, shape="petal")
         self.ball(np.asarray(p) + d * r * .06, r * .30, eye, .7, 8, 4, d)
-    def put(self, at, rot=0.0, s=1.0, tilt=(0, 0), group="plant"):
+    def put(self, at, rot=0.0, s=1.0, tilt=(0, 0), group="plant", keep=False):
+        if Plant.young and any(at) and not keep:
+            if (int(abs(at[0] * 977 + at[1] * 613)) % 10) < 3: return
+            s = s * Plant.young * (.75 + .5 * ((int(abs(at[1] * 1511)) % 100) / 100))
         if self.made is None:
             self.made = []
             for m, V, F, T in self.B.values():
@@ -118,11 +122,12 @@ def nasturtium(r, arms=11, L=.75, bloom=.35, hang=1.0):
             h = unit((math.cos(b) * .8, math.sin(b) * .8, .55)); e = unit(np.cross(h, (.2, .9, .3))); P.leaf(q - e * s, e, 2 * s, s, G_("lime" if (i + j) % 3 else "mint"), .05, .12, up=h, n=7, shape="round")
             if r.random() < bloom * .5: P.daisy(q + out * .02, out + np.array((0, -.7, 0)), .024, G_("orange" if r.random() < .7 else "red"), G_("yolk"), 5, .5)
     return P
-def lemon_tree(r, H=1.25, crown=.42, fruit=0):
+def lemon_tree(r, H=1.25, crown=.42, fruit=0, full=1.0):
     P = Plant(); T = [np.array((.02 * math.sin(i * 1.3), .015 * math.cos(i * 1.7), H * .62 * i / 5)) for i in range(6)]; P.stalk(T, .020, G_("bark"), .7, 7); c = np.array((0, 0, H * .62 + crown * .72))
     for i in range(46):
         a, z = i * 2.4, -.75 + 1.65 * (i + .5) / 46; q = math.sqrt(max(0, 1 - z * z)); e = c + crown * np.array((q * math.cos(a), q * math.sin(a), z * .88)) * r.uniform(.72, 1.05); m = T[-1] + (e - T[-1]) * .5 + np.array((0, 0, .05)); P.stalk([T[-1], m, e], .0045, G_("bark"), .3, 4)
         for j in range(21):
+            if full < 1 and r.random() > full: continue
             t = .34 + .66 * j / 20; p = (1 - t) ** 2 * T[-1] + 2 * t * (1 - t) * m + t * t * e; b = j * 2.4 + a; o = unit(p - c + 1e-3); P.leaf(p, o * .6 + np.array((math.cos(b), math.sin(b), .3)), .092 * r.uniform(.7, 1.2), .024, G_("lemonleaf"), .45, .30, n=6, shape="lance")
         if i < fruit * 2 and i % 2 == 0: f = e * .86 + c * .14 - UP * .05; P.stalk([f + UP * .06, f], .0016, G_("stem"), 1, 3); P.ball(f, .026, G_("lemon"), 1.28, 12, 9)
         elif i % 5 == 0 and fruit: P.daisy(e, e - c, .014, G_("white"), G_("yolk"), 5, .3)
@@ -135,7 +140,7 @@ def vine(r, path, leaf="vine", step=.040, size=.052, flower=None, bloom=.0, hang
         p = at(s); b = r.uniform(0, 6.28); o = np.array((math.cos(b), math.sin(b), r.uniform(-.5, .5))) * r.uniform(.3, 1) * spread; l = size * r.uniform(.6, 1.25); q = p + o; P.stalk([p, q], .0011, G_("stem"), 1, 3); P.leaf(q, unit(o) + np.array((0, -.35, -.75)), l, l * .55, G_(leaf), .25, .22, up=unit((0, -1, .6)), n=6, shape=shape)
         if flower and r.random() < bloom: P.daisy(q + np.array((0, -.02, .01)), (r.uniform(-.5, .5), -1, .1), .019, G_(flower), G_("yolk"), 5, .25)
         if hang and r.random() < .085:
-            L = hang * r.uniform(.3, 1.0); m = int(L / .032); Y = [p + np.array((.03 * math.sin(i * .5 + b), .03 * math.cos(i * .4 + b), -L * i / m)) for i in range(m + 1)]; P.stalk(Y, .0022, G_("stem"), .3, 4)
+            L = hang * r.uniform(.3, 1.0); m = max(1, int(L / .032)); Y = [p + np.array((.03 * math.sin(i * .5 + b), .03 * math.cos(i * .4 + b), -L * i / m)) for i in range(m + 1)]; P.stalk(Y, .0022, G_("stem"), .3, 4)
             for i in range(1, m + 1): c = i * 2.4; w = size * .85 * (1.05 - .5 * i / m) * r.uniform(.7, 1.15); P.leaf(Y[i], (math.cos(c), math.sin(c), -.35), w, w * .55, G_(leaf), .5, .22, n=6, shape=shape)
         s += step * r.uniform(.6, 1.3)
     return P

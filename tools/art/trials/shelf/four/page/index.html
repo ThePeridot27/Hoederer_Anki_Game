@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The medic's shelf: four themes</title>
-<meta name="claude:search" content="A live trial of four study backdrops for a flashcard shelf: a night sky over a camp with figures made of stars, a green winter greenhouse, a book wagon and a snowed-in records room. Reveal and answer sample cards, drag a slider to see a day pass, or step through the days to see which theme comes up.">
+<meta name="claude:search" content="A live trial of four study backdrops for a flashcard shelf: a night sky with real constellations over a camp, a winter greenhouse that comes back to life, a book wagon on the road and a snowed-in records room. Reveal and answer sample cards, drag a slider to see a day pass, or step through the days to see which theme comes up.">
 <link rel="stylesheet" href="shelf.css">
 </head>
 <body>
 <main>
   <section id="stage" class="stage" aria-label="Study card">
     <canvas id="view" aria-hidden="true"></canvas>
+    <svg id="over" class="over" viewBox="0 0 1280 680" aria-hidden="true"></svg>
     <div class="shade" aria-hidden="true"></div>
     <div id="wait" class="wait" role="status">Lighting the lamps…</div>
     <header class="hud"><span id="deck"></span><span id="count"></span></header>
@@ -19,7 +20,7 @@
   </section>
   <section class="bench" aria-label="Try it out">
     <div class="day">
-      <div><p class="lab"><span id="date"></span>, today’s theme:</p><p class="today" id="today"></p></div>
+      <div><p class="lab"><span id="date"></span>, today’s theme:</p><p class="today" id="today"></p><p class="lab" id="other"></p></div>
       <button type="button" id="next" class="btn quiet">Next day</button>
     </div>
     <ol id="fortnight" class="fortnight" aria-label="The next fourteen days"></ol>
@@ -27,8 +28,18 @@
       <div class="picks" role="group" aria-label="Look at a theme"></div>
       <label class="far"><span>How far into today</span><input id="far" type="range" min="0" max="100" value="0"><output id="farOut">0%</output></label>
     </div>
+    <div class="row set">
+      <label>Today’s goal <input id="goal" type="number" min="1" max="500" value="12" inputmode="numeric"> cards</label>
+      <button type="button" id="back" class="btn quiet">Leave and come back</button>
+      <label class="vol">Sound <input id="vol" type="range" min="0" max="100" value="50"></label>
+      <label>Unsettling things <select id="odd"><option value="2">Full</option><option value="1">Reduced</option><option value="0">Off</option></select></label>
+      <div id="more" class="more" role="group" aria-label="Show me"></div>
+    </div>
   </section>
 </main>
+<script src="night.js"></script>
+<script src="room.js"></script>
+<script src="sound.js"></script>
 <script src="shelf.js"></script>
 <script src="trial.js"></script>
 </body>

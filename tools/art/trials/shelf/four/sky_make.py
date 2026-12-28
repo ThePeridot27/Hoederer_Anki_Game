@@ -49,8 +49,7 @@ def splat(x, y, c, sig):
             q = np.exp(-((x0 + dx + .5 - X) ** 2 + (y0 + dy + .5 - Y) ** 2) / (2 * sig ** 2)); i, j = np.clip(y0 + dy, 0, H * S - 1), np.clip(x0 + dx, 0, W * S - 1)
             np.add.at(big, (i, j), c * q[:, None])
 splat(*scatter(60000, .006, .08, 1.5, 1), .60)
-splat(*scatter(5200, .045, .45, 1.5, 1), .78)
-splat(*scatter(620, .20, 1.2, 1.4, 1), 1.05)
+splat(*scatter(5200, .040, .26, 1.7, 1), .74)  # nothing brighter: the bright ones are real, and the page sets them
 st = cv2.resize(big, (W, H), interpolation=cv2.INTER_AREA) * 1.7
 ext = (1 - .75 * np.clip((t - .55) / .45, 0, 1))[..., None]  # near the horizon the air swallows them
 sky += st * ext + cv2.GaussianBlur(st, (0, 0), 2.6) * .35

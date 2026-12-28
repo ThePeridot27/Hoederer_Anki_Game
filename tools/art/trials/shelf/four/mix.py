@@ -56,6 +56,6 @@ def picture(name, gains, ex=1.0, k=.07, back=None, **kw):
 if __name__ == "__main__":
     name, ex, *gs = sys.argv[1:]; g = {q.split("=")[0]: float(q.split("=")[1]) for q in gs}
     if not g: g = {k: 1.0 for k in json.load(open(f"{RAW}/{name}.json"))["groups"]}
-    import backs; bk = {'wt2': lambda w, h: backs.night(w, h, .2, .02, .5, .8), 'wt3': lambda w, h: backs.dawn(w, h, .40), 'rtest': lambda w, h: backs.night(w, h, .3, 0, .5, .55), 'wagon1': lambda w, h: backs.night(w, h, .1, 0, .6, .5), 'wagon2': lambda w, h: backs.night(w, h, .2, .02, .5, .8), 'wagon3': lambda w, h: backs.dawn(w, h, .47)}.get(name)
+    import backs; bk = {'wt2': lambda w, h: backs.night(w, h, .2, .02, .5, .8), 'wt3': lambda w, h: backs.dawn(w, h, .40), 'recordsA': lambda w, h: backs.night(w, h, .3, 0, .5, .55), 'recordsB': lambda w, h: backs.night(w, h, .3, 0, .5, .55), 'recordsC': lambda w, h: backs.night(w, h, .3, 0, .5, .55), 'rtest': lambda w, h: backs.night(w, h, .3, 0, .5, .55), 'wagon1': lambda w, h: backs.night(w, h, .1, 0, .6, .5), 'wagon2': lambda w, h: backs.night(w, h, .2, .02, .5, .8), 'wagon3': lambda w, h: backs.dawn(w, h, .47)}.get(name)
     im, L, m = picture(name, g, float(ex), back=bk); cv2.imwrite(f"out/{name}.jpg", (im[..., ::-1] * 255 + .5).astype(np.uint8), [1, 92])
     print(name, im.shape, {k: round(float(np.percentile(v, 99.5)), 3) for k, v in L.items()}, m["marks"])
