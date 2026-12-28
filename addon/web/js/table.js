@@ -83,7 +83,7 @@
     var k = st.counts || { new: 0, learning: 0, review: 0 }, total = k.new + k.learning + k.review;
     var t = st.today || { answered: 0, crates: 0, to_next_crate: 10, goal: 0 };
     var part = t.goal ? (100 * t.answered) / t.goal : t.answered + total ? (100 * t.answered) / (t.answered + total) : 0;
-    return head("Studies · " + st.deck, "The medic's shelf", total, "cards on the shelf") + tallies(k) + rule([["kept", part]]) +
+    return head("Studies · " + st.deck, "The medic's shelf", total, U.picked() ? "cards · " + U.picked() : "cards on the shelf") + tallies(k) + rule([["kept", part]]) +
       '<p class="t-line">Today <b>' + U.fmt(t.answered) + "</b> answered" + (t.crates ? " · " + plural(t.crates, "crate") : "") + (t.completed ? ' · <b class="good">goal reached</b>' : " · next crate in <b>" + t.to_next_crate + "</b>") + "</p>" +
       '<p class="t-line">' + (t.worked ? '<b class="good">A day\'s work done</b>' : "<b>" + U.fmt(t.minutes || 0) + "</b> of " + (t.needed || 30) + " minutes") + " · goal: " + (t.goal ? U.fmt(t.goal) + " cards" : "clear the shelf") + "</p>" +
       '<div class="t-row">' + (total ? U.btn(t.answered ? "Back to the books" : "Open the books", "Enter", "primary", "studies-start") : '<span class="t-done">The shelf is clear</span>') + U.btn("Plan today", "P", "ghost", "studies-plan") + "</div>";

@@ -4,7 +4,8 @@ Imports only `anki` (no GUI), so the test suite can drive it against a real
 collection. The rules in the project bible apply here:
 
 - Anki's FSRS scheduler decides when cards are due. The game only shows the
-  queue and passes back Again or Good.
+  queue and passes back Again or Good. With stars or topics chosen on the shelf
+  it picks among what Anki has for today, inside Anki's limits (shelf.py).
 - The only schedule change outside grading is the Siege reset (lost cards back
   to new, original position restored, tagged), done after a backup.
 - Every collection change goes through Anki's undo system.
@@ -23,6 +24,7 @@ from anki.utils import ids2str
 
 from . import fields as fieldmap
 from . import text
+from .shelf import Shelf, active
 from .state import GameState
 
 SIEGE_TAG = "siege::lost"
@@ -55,6 +57,7 @@ class Engine:
         self._last_undo_step: int | None = None
         self._field_stats: dict[tuple[int, int], tuple[float, int]] = {}
         self._words: tuple[Any, list[dict[str, Any]]] | None = None
+        self.shelf = Shelf(col, state)
 
     # deck ------------------------------------------------------------------
 
@@ -483,14 +486,84 @@ class Engine:
         name = self.studies_deck_name()
         if not name:
             return None
+        picked = self._picked(name)
+        if picked:
+            return self.shelf.counts(*picked)
         self.select_deck(name)
         qc = self.col.sched.get_queued_cards(fetch_limit=0)
         return {"new": qc.new_count, "learning": qc.learning_count, "review": qc.review_count}
+
+    # what comes up on the shelf (D118): see shelf.py ---------------------------------
+
+    def _picked(self, name: str) -> tuple[int, dict[str, Any]] | None:
+        """The deck and the player's choice of stars and topics, if there is one. A filtered deck has Anki's search instead."""
+        if self.is_filtered(name):
+            return None
+        did = self.col.decks.id_for_name(name)
+        choice = self.shelf.choice(did)
+        return (did, choice) if active(choice) else None
+
+    def studies_filter(self) -> dict[str, Any] | None:
+        """For Plan today: the stars and topics of the deck, what is chosen, and what an old filtered deck keeps away."""
+        name = self.studies_deck_name()
+        if not name:
+            return None
+        did = self.col.decks.id_for_name(name)
+        if self.is_filtered(name):
+            home = self.shelf.home_of(did)
+            return {"filtered": True, "home": self.col.decks.name(home) if home else None}
+        return {"filtered": False, **self.shelf.info(did), "away": self.shelf.away(did)}
+
+    def set_studies_filter(self, stars: Any = None, topics: Any = None, first: Any = None) -> None:
+        name = self.studies_deck_name()
+        if not name or self.is_filtered(name):
+            raise GameError("Choose a regular deck for the shelf first.")
+        self.state.set_studies_filter(self.col.decks.id_for_name(name), stars=stars, topics=topics, first=first)
+
+    def studies_home(self) -> dict[str, Any]:
+        """Leave filtered decks behind: their cards go home (Anki's Empty) and the shelf looks at the deck itself."""
+        name = self.studies_deck_name()
+        if not name:
+            raise GameError("Choose a deck for your studies in Settings first.")
+        did = self.col.decks.id_for_name(name)
+        if self.is_filtered(name):
+            home = self.shelf.home_of(did)
+            if not home or self.col.decks.name(home) == self.deck_name():
+                raise GameError("Can't tell which deck these cards come from. Choose it in the list above.")
+            count = self.shelf.bring_home([did])
+            self.state.set_setting("studies_deck", self.col.decks.name(home))
+        else:
+            count = self.shelf.bring_home([d["did"] for d in self.shelf.away(did)])
+        self._current = None
+        self._last_undo_step = None  # the game's undo must not reach past this change
+        return {"deck": self.studies_deck_name(), "count": count}
+
+    def _release_queue(self, did: int) -> None:
+        """Make Anki drop the queue it built for this deck. It refuses a card that isn't at the top of one, and a refusal
+        also throws its undo history away. Choosing another deck and coming back is enough."""
+        other = next((d.id for d in self.col.decks.all_names_and_ids() if d.id != did), None)
+        if other:
+            self.col.decks.select(other)
+        self.col.decks.select(did)
+
+    def _studies_picked(self, name: str, did: int, choice: dict[str, Any]) -> dict[str, Any]:
+        found = self.shelf.next(did, choice)
+        if found["cid"] is None:
+            self._current = None
+            search = self.col.build_search_string(SearchNode(deck=name))
+            return {"done": True, "counts": found["counts"], "later": len(self.col.find_cards(f"{search} is:learn -is:due")), "left": found["left"]}
+        card = self.col.get_card(found["cid"])
+        card.start_timer()
+        self._current = {"cid": card.id, "card": card, "states": self.col._backend.get_scheduling_states(card.id), "mode": "studies", "picked": did}
+        return {"done": False, "counts": found["counts"], "card": dict(self.studies_payload(card), outside=found["outside"])}
 
     def studies_next(self) -> dict[str, Any]:
         name = self.studies_deck_name()
         if not name:
             raise GameError("Choose a deck for your studies in Settings first.")
+        picked = self._picked(name)
+        if picked:
+            return self._studies_picked(name, *picked)
         self.select_deck(name)
         qc = self.col.sched.get_queued_cards(fetch_limit=1)
         counts = {"new": qc.new_count, "learning": qc.learning_count, "review": qc.review_count}
@@ -637,7 +710,14 @@ class Engine:
 
     def studies_answer(self, cid: int, rating: str) -> dict[str, Any]:
         cur = self._require_current(cid, "studies")
-        return self._grade(cur, rating)
+        if not cur.get("picked"):
+            return self._grade(cur, rating)
+        pos = self.col.add_custom_undo_entry("Answer Card")  # one step in Anki's history, however it was done
+        self._release_queue(cur["picked"])
+        result = self._grade(cur, rating)
+        self.col.merge_undo_entries(pos)
+        self._mark_undo()
+        return result
 
     @staticmethod
     def template_fields(template: str) -> list[str]:

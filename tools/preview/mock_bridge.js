@@ -135,9 +135,19 @@
   var STUD = { answered: Number(params.get("sanswered") || 15), crates: 1, goal: 0, completed: false };
   var LIM = { new_today: null, review_today: null, new_usual: 9999, review_usual: 9999, preset: "Psiho izpit" };
   function today() { return { minutes: 12 + sidx, needed: 30, worked: false, crate_pay_review: 5, answered: STUD.answered, crates: Math.floor(STUD.answered / 10), to_next_crate: 10 - STUD.answered % 10, crate_size: 10, crate_pay: 10, goal: Number(S.settings.studies_goal || 0), goal_bonus: 10, completed: STUD.completed }; }
+  // stars and topics, as shelf.py counts them: new cards by [topic][stars]; ?filtered=1 is an old filtered deck, ?away=1 one that keeps cards
+  var PICK = { stars: [], topics: [], first: false }, TOPICS = ["01 Uvod in zgodovina", "02 Svetovalni odnos", "03 Teoretski pristopi", "04 Proces svetovanja", "05 Otroci in mladostniki", "06 Krizne intervencije", "07 Evalvacija in poklicni razvoj"];
+  if (params.get("stars")) PICK.stars = params.get("stars").split(",").map(Number);
+  function fresh(t, r) { return [0, 9, 14, 13][r] + (t * r) % 4 - (t === 0 ? r * 4 : 0); }
+  function sum(stars, topics) { var n = 0; TOPICS.forEach(function (name, t) { [3, 2, 1].forEach(function (r) { if ((!stars.length || stars.indexOf(r) >= 0) && (!topics.length || topics.indexOf(name) >= 0)) n += fresh(t, r); }); }); return n; }
+  function filterInfo() {
+    if (params.get("filtered") && !STUD.home) return { filtered: true, home: "Psihologija" };
+    return Object.assign({ filtered: false, active: !!(PICK.stars.length || PICK.topics.length || PICK.first), away: params.get("away") && !STUD.home ? [{ did: 7, name: "Izpit ★★★", cards: 34 }] : [], outside: PICK.stars.length ? 6 : 0, left: [],
+      ranks: [3, 2, 1].map(function (r) { return { stars: r, new: sum([r], PICK.topics), all: 60 }; }), names: TOPICS.map(function (t) { return { name: t, new: sum(PICK.stars, [t]), all: 40 }; }) }, PICK);
+  }
   function studiesInfo() {
     return params.get("studies") === "0" ? { deck: null, counts: null } :
-      { deck: "Psihologija", counts: { new: LIM.new_today != null ? Math.min(252, LIM.new_today) : 252, learning: 3, review: 20 }, today: today(), limits: LIM, commit: S.settings.studies_commit || "think" };
+      { deck: params.get("filtered") && !STUD.home ? "Izpit ★★★" : "Psihologija", counts: { new: Math.min(sum(PICK.stars, PICK.topics), LIM.new_today != null ? LIM.new_today : 9999), learning: 3, review: 20 }, today: today(), filter: filterInfo(), limits: params.get("filtered") && !STUD.home ? { filtered: true } : LIM, commit: S.settings.studies_commit || "think" };
   }
   var LANG = { cards: 57, tenths: 0 };
   function pay() { // what every kanji answer gets back from the add-on
@@ -171,7 +181,7 @@
       case "contract.answer": var cl = light(cards[idx].nid, a.rating === "good" ? ["h", 24, 0, 0.154] : ["c", 1, 0, 0.154]); idx++; return failOnce() || Object.assign(pay(), { light: cl });
       case "reflection": return JSON.parse(JSON.stringify(MIND));
       case "studies.next":
-        if (sidx >= studyCards.length) { var n = studiesDone; studiesDone = 0; return { done: true, counts: { new: 0, learning: 0, review: 0 }, later: 0, bonus: n ? 10 : 0, cards: n, today: today(), line: n ? "Good. Put the books back where you found them." : "Nothing left on the shelf for today." }; }
+        if (sidx >= studyCards.length) { var n = studiesDone; studiesDone = 0; return { done: true, counts: { new: 0, learning: 0, review: 0 }, later: 0, left: PICK.stars.length ? [{ stars: 2, new: 97 }, { stars: 1, new: 66 }] : [], bonus: n ? 10 : 0, cards: n, today: today(), line: n ? "Good. Put the books back where you found them." : "Nothing left on the shelf for today." }; }
         return { done: false, card: studyCards[sidx], counts: { new: 252, learning: 3, review: 20 - sidx }, today: today() };
       case "studies.answer":
         sidx++; studiesDone++; STUD.answered++;
@@ -183,7 +193,9 @@
         if (a.commit) S.settings.studies_commit = a.commit;
         if (a.new != null) LIM.new_today = a.new === "usual" ? null : a.new;
         if (a.review != null) LIM.review_today = a.review === "usual" ? null : a.review;
+        ["stars", "topics", "first"].forEach(function (k) { if (a[k] != null) PICK[k] = a[k]; });
         return { studies: studiesInfo(), settings: S.settings };
+      case "studies.home": STUD.home = true; return { studies: studiesInfo(), settings: S.settings, deck: "Psihologija", count: 34 };
       case "studies.layout":
         var cur = studyCards[sidx];
         cur.prompt_parts.forEach(function (p) { if (p.field === a.field) { if (a.role === "auto") { p.auto = true; } else { p.role = a.role; p.auto = false; } } });

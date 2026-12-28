@@ -24,7 +24,7 @@ from .story import StoryBook
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.28.0 (Six Ways to Be Right)"
+VERSION = "0.29.0 (Three Stars First)"
 MIN_SIZE = (820, 520)  # fits a 1366 x 768 laptop at 125% scaling
 DESIGN = (1280, 720)  # the window size the page is laid out for; everything scales from it (D81)
 GEOMETRY_KEY = "hoederer_camp"
@@ -717,10 +717,12 @@ class GameWindow(QDialog):
         }
         if name:
             info["limits"] = self.engine.deck_limits(name)
+            info["filter"] = self.engine.studies_filter()
         return info
 
-    def cmd_studies_plan(self, goal: Any = None, commit: str | None = None, new: Any = None, review: Any = None) -> dict[str, Any]:
-        """The medic's shelf planner: today's goal, answer style, and Anki's today-only limits."""
+    def cmd_studies_plan(self, goal: Any = None, commit: str | None = None, new: Any = None, review: Any = None,
+                         stars: Any = None, topics: Any = None, first: Any = None) -> dict[str, Any]:
+        """The medic's shelf planner: what comes up (D118), today's goal, answer style, and Anki's today-only limits."""
         try:
             if goal is not None:
                 self.state.set_setting("studies_goal", goal)
@@ -731,7 +733,14 @@ class GameWindow(QDialog):
         name = self.engine.studies_deck_name()
         if name and (new is not None or review is not None):
             self.engine.set_today_limits(name, new=new, review=review)
+        if stars is not None or topics is not None or first is not None:
+            self.engine.set_studies_filter(stars=stars, topics=topics, first=first)
         return {"studies": self._studies_info(), "settings": self.state.settings}
+
+    def cmd_studies_home(self) -> dict[str, Any]:
+        """Cards that sit in a filtered deck go home, and the shelf looks at their own deck (D118)."""
+        done = self.engine.studies_home()
+        return {"studies": self._studies_info(), "settings": self.state.settings, **done}
 
     def cmd_studies_rebuild(self) -> dict[str, Any]:
         count = self.engine.rebuild_studies()
@@ -780,6 +789,7 @@ class GameWindow(QDialog):
     def cmd_studies_layout(self, note_type: str, field: str, role: str | None = None) -> dict[str, Any]:
         try:
             self.state.set_studies_layout(note_type, field, role)
+            self.engine.shelf.forget()
         except ValueError as err:
             raise GameError(str(err)) from err
         return self._with_pin({"card": self.engine.refresh_current()})

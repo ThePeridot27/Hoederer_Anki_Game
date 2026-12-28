@@ -4,7 +4,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.28.0"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.29.0"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -184,8 +184,8 @@
   }
 
   function boot(data) {
-    Table.use({ G: G, esc: esc, fmt: fmt, mins: mins, btn: btn, kbd: kbd, metric: metric, chart: inkChart });
-    Camp.use({ G: G, esc: esc, fmt: fmt, btn: btn, kbd: kbd, draw: draw, act: act, lead: lead, letter: storyLetter, story: storyReady, locus: setLocus, keys: setHotkeys, report: function (e) { reportError(e, "camp"); },
+    Table.use({ G: G, picked: pickedLabel, esc: esc, fmt: fmt, mins: mins, btn: btn, kbd: kbd, metric: metric, chart: inkChart });
+    Camp.use({ G: G, picked: pickedLabel, esc: esc, fmt: fmt, btn: btn, kbd: kbd, draw: draw, act: act, lead: lead, letter: storyLetter, story: storyReady, locus: setLocus, keys: setHotkeys, report: function (e) { reportError(e, "camp"); },
       refresh: refreshCamp, go: function (k, side) { renderCamp(true, { at: k, side: side }); }, table: function () { G.view = "table"; renderCamp(true); }, visit: function (k) { G.view = "place"; renderCamp(true, { at: k }); } });
     Stores.use({ G: G, esc: esc, fmt: fmt, btn: btn, kbd: kbd, draw: draw, art: Table.art, sfx: sfx, toast: toast, error: toastError, hotkeys: setHotkeys, overlay: openOverlay, close: closeOverlay,
       call: function (cmd, args) { return Bridge.call(cmd, args); }, camp: function () { renderCamp(true); }, leave: leaveCamp, take: takeStores, redraw: function () { if (G.screen === "encounter" && G.card) renderEncounter(); },
@@ -407,7 +407,66 @@
     return langOpen || !studiesTotal() ? "language" : "studies";
   }
 
-  // The medic's shelf planner: Anki's today-only limits, today's goal, answer style.
+  // ---------- what comes up on the shelf (D118): stars and topics; the choosing itself is in shelf.py ----------
+  function starRow(n) { return n ? new Array(n + 1).join("★") : "no stars"; }
+  /** The choice in a few words, for the shelf's lines at camp and the header of a card. */
+  function pickedLabel() {
+    var f = ((G.camp || {}).studies || {}).filter || {};
+    if (!f.active) return "";
+    var t = f.topics || [], out = [];
+    if ((f.stars || []).length) out.push(f.stars.map(starRow).join(" "));
+    if (t.length) out.push(t.length === 1 ? t[0] : t.length + " topics");
+    if (f.first) out.push(out.length ? "most stars first" : "★★★ first");
+    return out.join(" · ");
+  }
+  function pickRow(f, k) { // one row of Plan today
+    if (f.filtered) {
+      return '<div class="plan-warn"><p><b>This is a filtered deck.</b> Anki takes each card out of it once it’s done and sends it back to its own deck, so tomorrow’s reviews never show up here. ' +
+        (f.home ? "Study <b>" + esc(f.home) + "</b> itself and choose by stars here instead: nothing gets lost that way.</p>" + btn("Study " + esc(f.home) + " instead", "", "primary", "studies-home") : "Choose the deck its cards come from in the list above, then pick stars here.</p>") + "</div>";
+    }
+    var away = f.away || [], ranks = f.ranks || [], names = f.names || [], html = "";
+    if (away.length) {
+      var n = away.reduce(function (a, d) { return a + d.cards; }, 0);
+      html += '<div class="plan-warn"><p><b>' + fmt(n) + " card" + (n === 1 ? " of this deck is" : "s of this deck are") + "</b> away in " + (away.length === 1 ? "the filtered deck “" + esc(away[0].name) + "”" : away.length + " filtered decks") + " and can’t come up here.</p>" + btn("Bring them home", "", "", "studies-home") + "</div>";
+    }
+    function chip(kind, v, label, count, on) { return '<button class="plan-chip pick' + (on ? " on" : "") + (count === 0 ? " none" : "") + '" data-action="pick" data-k="' + kind + '" data-v="' + esc(String(v)) + '">' + label + (count == null ? "" : "<i>" + fmt(count) + "</i>") + "</button>"; }
+    if (ranks.length) {
+      html += '<div class="plan-row"><span class="plan-k">Stars</span><div class="plan-chips">' + chip("stars", "", "All", null, !f.stars.length) + ranks.map(function (r) { return chip("stars", r.stars, r.stars ? '<span class="stars">' + starRow(r.stars) + "</span>" : "none", r.new, f.stars.indexOf(r.stars) >= 0); }).join("") +
+        '<span class="plan-gap"></span>' + chip("first", f.first ? "0" : "1", "Most stars first", null, f.first) + "</div></div>";
+    }
+    if (names.length) html += '<div class="plan-row top"><span class="plan-k">Topics</span><div class="plan-chips topics">' + chip("topics", "", "All", null, !f.topics.length) + names.map(function (t) { return chip("topics", t.name || "—", esc(t.name || "no topic"), t.new, f.topics.indexOf(t.name) >= 0); }).join("") + "</div></div>";
+    if (!ranks.length && !names.length) return html + '<p class="muted small">This deck has no star ratings, topics or subdecks to choose by.</p>';
+    return html + '<p class="muted small">The numbers are new cards you haven’t met. The choice is about new cards only: <b>whatever you’ve already studied comes back on its day</b>, even if it’s outside the choice (those come last' + (f.outside ? "; today " + fmt(f.outside) : "") + "). No card leaves its deck.</p>";
+  }
+  function pick(kind, v) {
+    var f = (G.camp.studies || {}).filter || {}, args = {}, all = kind === "stars" ? f.ranks.map(function (r) { return r.stars; }) : (f.names || []).map(function (t) { return t.name; });
+    if (kind === "first") args.first = v === "1";
+    else if (v === "") args[kind] = [];
+    else {
+      var val = kind === "stars" ? Number(v) : v === "—" ? "" : v, now = f[kind].slice(), at = now.indexOf(val);
+      if (at >= 0) now.splice(at, 1); else now.push(val);
+      args[kind] = now.length === all.length ? [] : now; // all of them is the same as no choice
+    }
+    G.picked = true;
+    var box = $("#overlay .plan"), top = box ? box.scrollTop : 0;
+    sfx("click");
+    Bridge.call("studies.plan", args).then(function (res) { G.camp.studies = res.studies; openStudiesPlan(); box = $("#overlay .plan"); if (box) box.scrollTop = top; }, toastError);
+  }
+  function studiesHome() {
+    Bridge.call("studies.home").then(function (res) {
+      G.camp.studies = res.studies; G.settings = res.settings; G.picked = true;
+      toast(res.count ? fmt(res.count) + " card" + (res.count === 1 ? "" : "s") + " back in " + esc(res.deck) + "." : "The shelf now holds " + esc(res.deck) + ".");
+      openStudiesPlan();
+    }, toastError);
+  }
+  /** From the middle of a sitting: the numbers may have moved since camp. */
+  function planInSession() { Bridge.call("studies.plan", {}).then(function (res) { G.camp.studies = res.studies; openStudiesPlan(); }, toastError); }
+  function planClosed() { // a card nobody has looked behind yet makes room for one that fits the new choice
+    if (!G.picked) return; G.picked = false;
+    if (G.screen === "encounter" && G.mode === "studies" && !G.busy && (G.phase === "scommit" || G.phase === "sprompt")) nextCard();
+  }
+
+  // The medic's shelf planner: what comes up, Anki's today-only limits, today's goal, answer style.
   function openStudiesPlan() {
     var st = G.camp.studies || {};
     if (!st.deck) { openSettings(); return; }
@@ -430,6 +489,7 @@
       '<div class="plan-now">On the shelf now: <b>' + fmt(k.new + k.learning + k.review) + "</b> cards (" + fmt(k.new) + " new, " + fmt(k.learning) + " unsteady, " + fmt(k.review) + " held) · answered today: <b>" + fmt(t.answered || 0) + "</b></div>" +
       '<div class="plan-row"><span class="plan-k">Deck</span><div class="plan-chips">' + studyDeckSelect() +
       (lim.filtered ? '<button class="plan-chip" data-action="studies-rebuild">Rebuild</button>' : "") + "</div></div>" +
+      (st.filter ? '<h3 class="cz-h">What comes up</h3>' + pickRow(st.filter) : "") +
       '<h3 class="cz-h">Cards today</h3>' +
       (lim.filtered
         ? '<p class="muted small">This is a <b>filtered deck</b>: it holds whatever its search gathered, and has no daily limits of its own. Rebuild gathers it again, the same as in Anki. To study more or fewer cards, change its search or its card limit in Anki first.</p>'
@@ -441,6 +501,7 @@
       '<h3 class="cz-h">Answers</h3><div class="plan-row"><span class="plan-k">Style</span><div class="plan-chips">' + styleRow + "</div></div>" +
       '<p class="muted small">Reveal: think of the answer, reveal, mark it. Type short answers: one-word answers are typed and checked. Write everything: long answers are written out first, then compared.</p>' +
       '<div class="row">' + btn("Done", "Esc", "primary", "close-overlay") + "</div></section>", function () {});
+    G.overlay.onClose = function () { if ($("#overlay").hidden) planClosed(); };
   }
 
   function studyDeckSelect() {
@@ -1071,7 +1132,8 @@
     var meta = [c.card_type === "cloze" ? "cloze" : "question"];
     if (c.check === "typed" && style !== "think") meta.push("typed answer");
     if (c.lapses) meta.push("slipped " + c.lapses + "×");
-    var t = G.studiesToday;
+    if (c.outside) meta.push("outside your choice, but due today");
+    var t = G.studiesToday, picked = pickedLabel();
     var today = t ? "Today " + t.answered + (t.completed ? " · goal reached" : " · crate in " + t.to_next_crate) + (t.worked ? " · a day's work done" : " · " + (t.minutes || 0) + " of " + (t.needed || 30) + " min") : "";
     var body = studyFront(c);
     if (ph === "sprompt" || ph === "stypo") {
@@ -1112,11 +1174,12 @@
     draw('<div class="encounter study">' +
       '<div class="enc-head"><span class="badge ' + b[0] + '">' + b[1] + "</span><span>" + esc(meta.join(" · ")) + "</span>" +
       (c.flag === 1 ? '<span class="flagged">● flagged</span>' : "") + '<span class="spacer"></span><span>' + esc(today) + "</span>" + (t && owns("glass") ? Chest.glass(t.minutes || 0, t.needed || 30, t.worked) : "") +
+      '<button class="link-btn' + (picked ? " picked" : "") + '" data-action="s-plan" title="Choose stars and topics (P)">' + (picked ? esc(picked) : "All cards") + "</button>" +
       '<button class="link-btn" data-action="s-layout" title="Choose which field is the question">Layout</button></div>' +
       '<section class="panel plate study-plate page' + (c.leech ? " elite" : "") + '" id="plate">' + (t && owns("ribbon") ? Chest.ribbon((t.crate_size || 10) - t.to_next_crate, t.crate_size || 10) : "") + body + "</section>" +
       '<div class="actions study-actions">' + actions + '<button class="more-below" data-action="read-on" hidden>' + kbd("Space") + " read on</button></div>" +
       '<div class="enc-foot"><span>This sitting: held ' + G.session.good + " · lost " + G.session.again + "</span><span>" +
-      (G.history.length ? "Ctrl+Z undo · " : "") + pinHint() + "L layout · E edit · B bury · S suspend · F flag · Esc pause</span></div></div>", "encounter:" + G.cardKey);
+      (G.history.length ? "Ctrl+Z undo · " : "") + pinHint() + "P stars · L layout · E edit · B bury · S suspend · F flag · Esc pause</span></div></div>", "encounter:" + G.cardKey);
     setHotkeys([]);
     var scr = $("#screen"), bar = $(".study-actions");
     if (scr && bar) bar.classList.toggle("stuck", scr.scrollHeight > scr.clientHeight + 4);
@@ -1230,6 +1293,7 @@
       // Enter or Space reveals; while writing in the box, Space types and Ctrl+Enter reveals
       if ((k === "Enter" && (e.ctrlKey || e.metaKey || !inCommit)) || (k === " " && !inCommit)) { e.preventDefault(); studyReveal(); return; }
       if (!inCommit && lower === "l") { e.preventDefault(); openStudyLayout(); }
+      if (!inCommit && lower === "p") { e.preventDefault(); planInSession(); }
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1253,6 +1317,7 @@
       handled = true;
       if (lower === "a") play(G.card.answer_audio.length ? G.card.answer_audio : G.card.prompt_audio);
       else if (lower === "l") openStudyLayout();
+      else if (lower === "p") planInSession();
       else if (lower === "e") editCard();
       else if (lower === "b") cardTool("card.bury", "Buried until tomorrow.", true);
       else if (lower === "s") cardTool("card.suspend", "Suspended. Unsuspend it in Anki's browser.", true);
@@ -1281,6 +1346,7 @@
         ". Nothing is lost if you stop now; today's count is saved.</div>";
     var extra = goalLine;
     if (res.later) extra += '<div class="facts"><b>' + fmt(res.later) + "</b> card" + (res.later === 1 ? "" : "s") + " come back later today.</div>";
+    if ((res.left || []).length) extra += '<div class="facts">Done with <b>' + esc(pickedLabel()) + "</b>. Still new outside it: " + res.left.map(function (r) { return "<b>" + fmt(r.new) + "</b> " + starRow(r.stars); }).join(" · ") + '. <button class="link-btn" data-action="studies-plan">Change what comes up</button></div>';
     report(res.line || "…", "Studies", bonus ? "The shelf is clear" : "The books are closed", grid, extra);
     G.card = null;
   }
@@ -1858,7 +1924,8 @@
       "studies-start": function () { startSession("studies"); },
       "s-submit": studySubmit, "s-dontknow": studyDontKnow, "s-typo": studyAcceptTypo, "s-nottypo": studyMarkWrong,
       "s-override": studyOverride, "s-reveal": studyReveal, "s-layout": openStudyLayout,
-      "studies-plan": openStudiesPlan, "studies-rebuild": rebuildShelf, "undo": undo, "read-on": function () { readOn(1); },
+      "studies-plan": openStudiesPlan, "studies-rebuild": rebuildShelf, "studies-home": studiesHome, "s-plan": planInSession,
+      "pick": function () { pick(el.dataset.k, el.dataset.v); }, "undo": undo, "read-on": function () { readOn(1); },
       "ledgers": openLedgers, "stores": function () { Stores.open(); },
       "hasty-show": function () { G.camp.hasty = 0; Bridge.call("hasty", { show: true }).catch(toastError); renderCamp(true); },
       "hasty-leave": function () { G.camp.hasty = 0; Bridge.call("hasty", { show: false }).catch(toastError); renderCamp(true); },

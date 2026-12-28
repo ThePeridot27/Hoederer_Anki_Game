@@ -32,7 +32,7 @@ window.Camp = (function () {
     var c = U.G.camp, s = c.siege || {}, k = c.counts || {}, st = c.studies || {}, sk = st.counts || {}, n = (k.new || 0) + (k.learning || 0) + (k.review || 0), m = (sk.new || 0) + (sk.learning || 0) + (sk.review || 0), past = !!c.past_siege, done = s.started && s.today >= s.cap;
     var lang = c.phase === "siege" ? { name: past ? "The unfinished count" : "The Siege", line: "<b>" + U.fmt(s.remaining) + "</b> words" + (s.started ? " · today " + U.fmt(s.today) + " / " + U.fmt(s.cap) : " unaccounted for"), go: done ? "" : !s.started ? "Begin the Siege" : past ? "Count" : "Hold the line", act: s.started ? "siege-start" : "siege-intro", rest: "Done for today" }
       : { name: "Your watch", line: "<b>" + U.fmt(n) + "</b> words" + (k.new ? " · " + U.fmt(k.new) + " new" : ""), go: n ? "Take the watch" : "", act: "contract-start", rest: "Nothing due" };
-    var shelf = st.deck ? { name: "The medic's shelf", line: "<b>" + U.fmt(m) + "</b> cards" + ((st.today || {}).answered ? " · today " + U.fmt(st.today.answered) : ""), go: m ? ((st.today || {}).answered ? "Back to the books" : "Open the books") : "", act: "studies-start", rest: "The shelf is clear" } : null;
+    var shelf = st.deck ? { name: "The medic's shelf", line: "<b>" + U.fmt(m) + "</b> cards" + (U.picked() ? " · " + U.esc(U.picked()) : "") + ((st.today || {}).answered ? " · today " + U.fmt(st.today.answered) : ""), go: m ? ((st.today || {}).answered ? "Back to the books" : "Open the books") : "", act: "studies-start", rest: "The shelf is clear" } : null;
     lang.key = "1"; if (shelf) shelf.key = "2"; return U.lead() === "studies" && shelf ? [shelf, lang] : [lang, shelf];
   }
   function work() {

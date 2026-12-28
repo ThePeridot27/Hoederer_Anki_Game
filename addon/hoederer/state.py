@@ -19,7 +19,7 @@ import shutil
 import time
 from typing import Any
 
-from . import effects
+from . import effects, shelf
 
 SCHEMA_VERSION = 1
 BACKUPS_KEPT = 10
@@ -49,6 +49,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "studies_commit": "think",  # think: reveal everything | short: type short answers | type: also write long ones
     "studies_goal": 0,  # cards a day on the medic's shelf; 0 = clear today's shelf
     "studies_layout": {},  # note type name -> {field name: question | label | badge | hide}
+    "studies_filter": {},  # deck id -> {"stars": [3, 2], "topics": [...], "first": bool}: what comes up on the shelf (D118)
     "portraits": {},  # slot -> {"zoom", "x", "y", "backdrop"}: framing for each portrait image
     "text_size": "m",  # s | m | l: story and speech text
     "ui_zoom": 100,  # percent: the size of the whole interface
@@ -197,7 +198,7 @@ EMPTY_DAY: dict[str, Any] = {
 def _merge(defaults: dict, loaded: dict) -> dict:
     out = copy.deepcopy(defaults)
     for key, value in loaded.items():
-        if key in out and isinstance(out[key], dict) and isinstance(value, dict) and key not in ("days", "alt_readings", "lines_recent", "field_overrides", "portraits", "seen", "vars", "studies_layout", "unlocked", "faced", "kit"):
+        if key in out and isinstance(out[key], dict) and isinstance(value, dict) and key not in ("days", "alt_readings", "lines_recent", "field_overrides", "portraits", "seen", "vars", "studies_layout", "studies_filter", "unlocked", "faced", "kit"):
             out[key] = _merge(out[key], value)
         else:
             out[key] = value
@@ -512,6 +513,8 @@ class GameState:
                 raise ValueError("The daily goal must be between 0 and 1000 cards")
         if key == "studies_layout":
             raise ValueError("Use set_studies_layout")
+        if key == "studies_filter":
+            raise ValueError("Use set_studies_filter")
         if key == "text_size" and value not in ("s", "m", "l"):
             raise ValueError("Unknown text size")
         if key == "ui_zoom":
@@ -825,6 +828,16 @@ class GameState:
             self.settings["studies_layout"].pop(str(note_type), None)
         self.save()
         return dict(self.settings["studies_layout"].get(str(note_type), {}))
+
+    def set_studies_filter(self, did: int, stars: Any = None, topics: Any = None, first: Any = None) -> dict:
+        """What comes up on the shelf from one deck. None leaves a part as it is, an empty list means everything."""
+        kept = self.settings["studies_filter"]
+        new = shelf.clean({**kept.get(str(did), {}), **{k: v for k, v in (("stars", stars), ("topics", topics), ("first", first)) if v is not None}})
+        kept.pop(str(did), None)
+        if shelf.active(new):
+            kept[str(did)] = new
+        self.save()
+        return new
 
     # Hoederer's meters (D60) -----------------------------------------------------
 
