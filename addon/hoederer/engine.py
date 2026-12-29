@@ -514,6 +514,19 @@ class Engine:
             return {"filtered": True, "home": self.col.decks.name(home) if home else None}
         return {"filtered": False, **self.shelf.info(did), "away": self.shelf.away(did)}
 
+    def studies_place(self, day: dict[str, Any], counts: dict[str, int], later: int = 0) -> dict[str, Any]:
+        """How far today has come, 0 to 1, and with which topics: the place one studies in shows it (js/shelf_page.js, D120).
+
+        The day decides, not the sitting: cards answered today against the goal set for today, or against all there is today.
+        If the shelf holds less than the goal, the shelf is the measure. A card still in its steps counts half until it has
+        left them, so the measure never goes back while one answers. Once the day's goal is reached, it stays reached."""
+        name = self.studies_deck_name()
+        did = self.col.decks.id_for_name(name)
+        done, goal = day["studies_cards"], int(self.state.settings.get("studies_goal", 0))
+        left = counts["new"] + counts["review"] + (counts["learning"] + later) / 2
+        far = 1.0 if day["studies_completed"] else max(done / goal if goal else 0.0, done / (done + left) if done else 0.0)
+        return {"day": self.today(), "p": round(min(1.0, far), 4), "topics": self.shelf.topics(did, self.shelf.choice(did), day["paid_cards"])}
+
     def set_studies_filter(self, stars: Any = None, topics: Any = None, first: Any = None) -> None:
         name = self.studies_deck_name()
         if not name or self.is_filtered(name):
@@ -788,10 +801,15 @@ class Engine:
             plain_answers = [text.plain(fields.get(main, ""))]
             kind_of_card = "basic"
         short = len(plain_answers) == 1 and text.is_short_answer(plain_answers[0])
+        shelf = self.studies_deck_name()
+        stars, topic = self.shelf.about(self.col.decks.id_for_name(shelf), note.id) if shelf else (0, "")
         return {
             "cid": card.id,
             "nid": note.id,
             "mode": "studies",
+            "stars": stars,
+            "stars_field": self.shelf.stars_field(nt),
+            "topic": topic,
             "kind": CARD_KINDS.get(card.type, "review"),
             "leech": note.has_tag("leech"),
             "lapses": card.lapses,

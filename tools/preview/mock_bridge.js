@@ -1,6 +1,6 @@
 /* Mock of the Python bridge, for previewing the UI in a plain browser.
  * ?state=unstarted (default) | siege | campaign | capped  ·  &new=1 makes contract cards new
- * &first=studies puts the shelf in front  ·  &chest=empty | some | full  ·  &stores=empty | some | full | march | out | news | letter  ·  &hasty=8 shows the held-key notice
+ * &first=studies puts the shelf in front  ·  &chest=empty | some | full  ·  &stores=empty | some | full | march | out | news | letter  ·  &shelf=sky|garden|wagon|records|plain|lot is where one studies, &far=.4 how far the day is, &sday=100 which day it is, &many=20 so many cards  ·  &hasty=8 shows the held-key notice
  * &fail=1 makes the first answer fail the way a Python error does (Anki has graded, the page hears an error)
  * tests/test_bridge.py checks that every command and camp field here also exists in the add-on. */
 (function () {
@@ -132,6 +132,14 @@
       prompt: "Who proposed the hierarchy of needs?", answer: "Abraham Maslow", extra: "", extra_parts: [], answers: ["Abraham Maslow", "Maslow"],
       alt_answers: [], prompt_audio: [], answer_audio: [], deck: "Psychology::Motivation" },
   ];
+  // where one studies (D120): the stars and the topic each card has, and how far the day is. Only with ?shelf=, so that the other checks see the plain page
+  [[2, "03 Teoretski pristopi"], [3, "05 Otroci in mladostniki"], [1, ""], [0, ""], [0, ""]].forEach(function (q, i) { studyCards[i].stars = q[0]; studyCards[i].stars_field = i < 2 ? "Pomembnost" : ""; studyCards[i].topic = q[1]; });
+  S.settings.shelf_theme = params.get("shelf") || "plain"; S.settings.shelf_lines = params.get("lines") || "stay";
+  if (params.get("many")) { var few = studyCards.slice(); while (studyCards.length < +params.get("many")) { var again = JSON.parse(JSON.stringify(few[studyCards.length % few.length])); again.cid = again.nid = 9100 + studyCards.length; studyCards.push(again); } }
+  function placeNow() { // like engine.studies_place: all there is today, or the goal
+    var before = Number(params.get("far") || 0), n = studyCards.length, goal = Number(S.settings.studies_goal || 0), done = sidx + before / Math.max(.001, 1 - before) * n, p = STUD.completed || sidx >= n ? 1 : Math.max(goal ? (sidx + before * goal) / goal : 0, done / (done + n - sidx));
+    return { day: Number(params.get("sday") || 100), p: Math.min(1, p), topics: params.get("topics") === "0" ? [{ name: "", all: 120, have: 40, today: sidx }] : TOPICS.map(function (t, i) { return { name: t, all: 24 + i * 7 % 13, have: 4 + i * 3, today: i === 2 ? Math.ceil(sidx / 2) : i === 4 ? Math.floor(sidx / 2) : 0 }; }) };
+  }
   var STUD = { answered: Number(params.get("sanswered") || 15), crates: 1, goal: 0, completed: false };
   var LIM = { new_today: null, review_today: null, new_usual: 9999, review_usual: 9999, preset: "Psiho izpit" };
   function today() { return { minutes: 12 + sidx, needed: 30, worked: false, crate_pay_review: 5, answered: STUD.answered, crates: Math.floor(STUD.answered / 10), to_next_crate: 10 - STUD.answered % 10, crate_size: 10, crate_pay: 10, goal: Number(S.settings.studies_goal || 0), goal_bonus: 10, completed: STUD.completed }; }
@@ -181,8 +189,8 @@
       case "contract.answer": var cl = light(cards[idx].nid, a.rating === "good" ? ["h", 24, 0, 0.154] : ["c", 1, 0, 0.154]); idx++; return failOnce() || Object.assign(pay(), { light: cl });
       case "reflection": return JSON.parse(JSON.stringify(MIND));
       case "studies.next":
-        if (sidx >= studyCards.length) { var n = studiesDone; studiesDone = 0; return { done: true, counts: { new: 0, learning: 0, review: 0 }, later: 0, left: PICK.stars.length ? [{ stars: 2, new: 97 }, { stars: 1, new: 66 }] : [], bonus: n ? 10 : 0, cards: n, today: today(), line: n ? "Good. Put the books back where you found them." : "Nothing left on the shelf for today." }; }
-        return { done: false, card: studyCards[sidx], counts: { new: 252, learning: 3, review: 20 - sidx }, today: today() };
+        if (sidx >= studyCards.length) { var n = studiesDone; studiesDone = 0; return { done: true, counts: { new: 0, learning: 0, review: 0 }, later: 0, left: PICK.stars.length ? [{ stars: 2, new: 97 }, { stars: 1, new: 66 }] : [], bonus: n ? 10 : 0, cards: n, today: today(), place: placeNow(), line: n ? "Good. Put the books back where you found them." : "Nothing left on the shelf for today." }; }
+        return { done: false, card: studyCards[sidx], counts: { new: 252, learning: 3, review: 20 - sidx }, today: today(), place: placeNow() };
       case "studies.answer":
         sidx++; studiesDone++; STUD.answered++;
         var paid = STUD.answered % 10 === 0 ? 10 : 0;

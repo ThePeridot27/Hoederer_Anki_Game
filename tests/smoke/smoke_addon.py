@@ -279,6 +279,17 @@ def run():
                 win.web.evalWithCallback("Game._state.phase", lambda v: (results.__setitem__("held_key_phase", v), next_()))
             QTimer.singleShot(400, again)
         steps.append(held_key)
+        # the place one studies in (D120): its pictures and sounds through Anki's own server, drawn by Anki's Chromium, and moved on by a card
+        until("!!(window.Study && Study.ready)", 40000); wait(1200)
+        js("[Study.name === Shelf.themeFor(Study.place.day), Shelf.pictures > 4, Shelf.fault(), Study.place.p, ShelfSound.on, !!document.querySelector('.encounter.themed .sh-card #plate')].join()", "shelf_place")
+        grab("s_shelf.png")
+        js("window.__cid = Game._state.card.cid"); js(key % ("Enter", "false", "false"))
+        until("Game._state.card && Game._state.card.cid !== window.__cid && !Game._state.busy", 8000); wait(300)
+        js("Study.place.p > 0 && Shelf.state.p === Study.place.p", "shelf_moves")
+        # every place there is, one after the other, by the setting
+        js("window.__pl = []; (async function () { for (var t of Shelf.names) { await Bridge.call('settings.set', {key: 'shelf_theme', value: t}); Game._state.settings.shelf_theme = t; Study.again(); for (var i = 0; i < 300 && !Study.ready; i++) await new Promise(function (r) { setTimeout(r, 100); }); window.__pl.push(Study.name + ':' + Study.ready + ':' + Shelf.fault()); } await Bridge.call('settings.set', {key: 'shelf_theme', value: 'lot'}); window.__plDone = true; })()")
+        until("window.__plDone === true", 60000)
+        js("window.__pl.join()", "shelf_places")
         def zoomed(): win.cmd_settings_set("ui_zoom", 110); results["zoom_changes"] = abs(win.web.zoomFactor() - 1.1 * fit()) < 0.01; win.cmd_settings_set("ui_zoom", 100)
         py(zoomed)
         def pinch():  # a touchpad pinch reaches Qt as Ctrl + wheel: the page magnifies, the page's own scale stays put

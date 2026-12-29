@@ -4,7 +4,7 @@
   "use strict";
 
   // ---------- helpers ----------
-  var APP_VERSION = "0.29.1"; // must match VERSION in hoederer/window.py (a test checks this)
+  var APP_VERSION = "0.30.0"; // must match VERSION in hoederer/window.py (a test checks this)
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
@@ -45,7 +45,8 @@
     document.body.classList.toggle("on-table", !!$("#screen > .table"));
     document.body.classList.toggle("on-map", !!$("#screen > .map-screen"));
     if (["encounter", "mind", "lights"].indexOf(key.split(":")[0]) < 0) Reflection.close(); // the water lies under these only
-    if (window.Embers) Embers.hide(key === "place" || document.body.classList.contains("on-table") || document.body.classList.contains("on-map") || key.split(":")[0] === "mind");
+    var part = key.split(":")[0]; if (window.Study && !(G.mode === "studies" && (part === "encounter" || part === "shelf"))) Study.leave();
+    if (window.Embers) Embers.hide(key === "place" || !!(window.Study && Study.on()) || document.body.classList.contains("on-table") || document.body.classList.contains("on-map") || key.split(":")[0] === "mind");
     if (window.Stage) Stage.fit();
   }
   function morph(from, to) {
@@ -105,7 +106,7 @@
     ["s", "m", "l"].forEach(function (z) { document.body.classList.toggle("ts-" + z, (s.text_size || "m") === z); });
     if (window.Sfx) { heard(); }
     if (window.Embers) Embers.setReduced(!!s.reduce_motion);
-    Reflection.options(s); if (window.Volume) Volume.fill();
+    Reflection.options(s); if (window.Study) Study.options(); if (window.Volume) Volume.fill();
   }
   function heard() { // a volume was changed, or has just been read
     var s = G.settings || {}; if (window.Sfx) { Sfx.setVolume(s.sfx_volume == null ? 0.5 : s.sfx_volume); Sfx.setAmbienceOn(s.ambience !== false); Sfx.setAround(Volume.around()); }
@@ -114,7 +115,9 @@
 
   function sfx(name, arg) { try { if (window.Sfx) Sfx[name](arg); } catch (e) { /* audio is optional */ } }
   function ambience(kind) {
-    try { if (window.Sfx) Sfx.ambience(kind); if (window.Halls) { if (kind === "halls") Halls.start({ horror: (G.settings || {}).horror_effects || "full" }); else Halls.stop(); } } catch (e) { /* audio is optional */ }
+    try { // at the shelf, the place one studies in has its own (shelf_sounds.js); without one, or if it can't, the fire
+      if (window.Study && Study.sound(kind === "tent" && G.mode === "studies" && (G.screen === "encounter" || G.screen === "shelf"))) kind = null;
+      if (window.Sfx) Sfx.ambience(kind); if (window.Halls) { if (kind === "halls") Halls.start({ horror: (G.settings || {}).horror_effects || "full" }); else Halls.stop(); } } catch (e) { /* audio is optional */ }
   }
 
   function play(files) {
@@ -187,6 +190,7 @@
     Table.use({ G: G, picked: pickedLabel, esc: esc, fmt: fmt, mins: mins, btn: btn, kbd: kbd, metric: metric, chart: inkChart });
     Camp.use({ G: G, picked: pickedLabel, esc: esc, fmt: fmt, btn: btn, kbd: kbd, draw: draw, act: act, lead: lead, letter: storyLetter, story: storyReady, locus: setLocus, keys: setHotkeys, report: function (e) { reportError(e, "camp"); },
       refresh: refreshCamp, go: function (k, side) { renderCamp(true, { at: k, side: side }); }, table: function () { G.view = "table"; renderCamp(true); }, visit: function (k) { G.view = "place"; renderCamp(true, { at: k }); } });
+    if (window.Study) Study.use({ G: G, report: function (e) { reportError(e, "shelf"); }, redraw: function () { if (G.mode === "studies" && G.screen === "encounter" && G.card) renderEncounter(); } });
     Stores.use({ G: G, esc: esc, fmt: fmt, btn: btn, kbd: kbd, draw: draw, art: Table.art, sfx: sfx, toast: toast, error: toastError, hotkeys: setHotkeys, overlay: openOverlay, close: closeOverlay,
       call: function (cmd, args) { return Bridge.call(cmd, args); }, camp: function () { renderCamp(true); }, leave: leaveCamp, take: takeStores, redraw: function () { if (G.screen === "encounter" && G.card) renderEncounter(); },
       ambience: function (kind) { ambience(kind || (G.screen !== "encounter" ? "tent" : G.mode === "studies" ? "tent" : "halls")); }, studyFront: studyFront, studyAnswer: function (c) { return studyAnswerBlock(c); }, ruby: wordRuby });
@@ -216,7 +220,8 @@
       if (key === "siege_daily_cap") $("#capVal").textContent = e.target.value;
       if (e.target.dataset.cz === "zoom") czZoom(Number(e.target.value), false);
     });
-    $("#screen").addEventListener("scroll", showMore, { passive: true });
+    $("#screen").addEventListener("scroll", showMore, { passive: true, capture: true }); // also what scrolls inside a card
+    window.addEventListener("wheel", function (e) { var s = scroller(); if (s.id !== "screen" && !e.ctrlKey && !G.overlay && !s.contains(e.target) && !(e.target.closest && e.target.closest(".vol"))) s.scrollTop += e.deltaY; }, { passive: true }); // beside the card too
     $("#overlay").addEventListener("pointerdown", czDragStart);
     $("#overlay").addEventListener("wheel", czWheel, { passive: false });
     renderCamp(G.restart);
@@ -644,11 +649,22 @@
   function sessionEnd(res) {
     hallsEnd();
     var s = G.session || {};
+    if (window.Study && G.mode === "studies" && !res.fell && s.answered && res.place && res.place.p >= 1 && !G.settings.quick_mode && Study.finish(res.place)) { // the day is done: first the place alone, as it has become
+      G.screen = "shelf"; G.card = null; G.shelfEnd = { res: res, at: performance.now() }; setProgress(null); setHotkeys([]); setLocus("The medic's shelf"); sfx("close"); s.closed = true;
+      draw('<div class="sh-end" data-action="shelf-on"><p>' + (res.bonus || !(res.today || {}).goal ? "The shelf is clear for today" : "Today’s goal is reached") + "</p><span>Any key goes on</span></div>", "shelf:end"); ambience("tent"); return;
+    }
     if (G.settings.lights_after && !G.settings.quick_mode && s.answered && Reflection.lights(function () { renderDebrief(res); })) {
       ambience(null); if (window.Unease) Unease.stop();
       G.screen = "lights"; G.card = null; setProgress(null); setHotkeys([]);
       draw('<div class="mind-screen"></div>', "lights");
     } else renderDebrief(res);
+  }
+
+  function shelfOn(e) {
+    if (e && (e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z")) { e.preventDefault(); undo(); return; }
+    if (e && (/^(Control|Shift|Alt|AltGraph|Meta|CapsLock)$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey)) return;
+    if (e) { e.preventDefault(); e.stopPropagation(); } var end = G.shelfEnd; if (!end || performance.now() - end.at < 500) return; // not with the key that answered the last card
+    G.shelfEnd = null; renderDebrief(end.res);
   }
 
   function campPrimary() {
@@ -681,6 +697,7 @@
     G.busy = true;
     return Bridge.call(G.mode + ".next").then(function (res) {
       G.busy = false;
+      if (window.Study && G.mode === "studies" && res.place) { var held = G.history[G.history.length - 1]; if (!res.done) Study.enter(res.place, !!held && held.rating === "good"); }
       if (res.done) { sessionEnd(res); return; }
       G.card = res.card;
       G.status = res.status || null;
@@ -892,6 +909,7 @@
     };
     var studies = G.mode === "studies", lost = rating === "again" && !opts.dossier ? G.card : null;
     if (studies) { meta.nid = G.card.cid; meta.checked = G.card.check === "typed"; }
+    if (studies && rating === "again" && window.Study) Study.missed();
     var call = G.mode === "siege"
       ? Bridge.call("siege.answer", { cid: G.card.cid, outcome: rating === "good" ? "keep" : "lost", meta: meta })
       : Bridge.call(studies ? "studies.answer" : "contract.answer", { cid: G.card.cid, rating: rating, meta: meta });
@@ -1096,15 +1114,17 @@
 
   function plainLen(html) { return String(html || "").replace(/<[^>]+>/g, "").replace(/&[a-z]+;/g, " ").length; }
 
-  function studyFront(c) {
+  /** o: what the place it lies in does with it (shelf_page.js): stars drawn there, the field they came from left out, the labels on a tab of their own. */
+  function studyFront(c, o) {
+    o = o || {};
     var parts = c.prompt_parts && c.prompt_parts.length ? c.prompt_parts : [{ role: "question", html: c.prompt, field: "" }];
-    var labels = parts.filter(function (p) { return p.role === "label"; });
-    var badges = parts.filter(function (p) { return p.role === "badge"; });
+    var labels = o.tab ? [] : parts.filter(function (p) { return p.role === "label" && p.field !== o.hide; });
+    var badges = parts.filter(function (p) { return p.role === "badge" && p.field !== o.hide; });
     var qs = parts.filter(function (p) { return p.role === "question"; });
     if (!qs.length) qs = [{ html: c.prompt }];
-    var meta = labels.length || badges.length
+    var meta = labels.length || badges.length || o.stars || o.said
       ? '<div class="sq-meta">' + labels.map(function (p) { return '<span class="sq-label" title="' + esc(p.field) + '">' + p.html + "</span>"; }).join('<span class="sq-sep">/</span>') +
-        '<span class="spacer"></span>' + badges.map(function (p) { return '<span class="sq-badge" title="' + esc(p.field) + '">' + p.html + "</span>"; }).join("") + "</div>"
+        '<span class="spacer"></span>' + badges.map(function (p) { return '<span class="sq-badge" title="' + esc(p.field) + '">' + p.html + "</span>"; }).join("") + (o.stars || "") + (o.said || "") + "</div>"
       : "";
     var q = qs.map(function (p) { return p.html; }).join('<div class="sq-qsep"></div>');
     var len = plainLen(q);
@@ -1135,13 +1155,18 @@
     if (c.outside) meta.push("outside your choice, but due today");
     var t = G.studiesToday, picked = pickedLabel();
     var today = t ? "Today " + t.answered + (t.completed ? " · goal reached" : " · crate in " + t.to_next_crate) + (t.worked ? " · a day's work done" : " · " + (t.minutes || 0) + " of " + (t.needed || 30) + " min") : "";
-    var body = studyFront(c);
+    var writing = style === "type" && c.check !== "typed", most = (((G.camp || {}).studies || {}).filter || {}).ranks || [];
+    var look = window.Study ? Study.look(c, most.reduce(function (a, r) { return Math.max(a, r.stars); }, 0), writing) : { cls: "", mark: "" }, tab = "";
+    if (look.name === "records") { // the folder's tab says what is in it
+      tab = (c.prompt_parts || []).filter(function (p) { return p.role === "label" && p.field !== look.hide; }).map(function (p) { return p.html; }).join(" / ") || esc(c.topic || String(c.deck || "").split("::").pop());
+      look.tab = !!tab; tab = tab ? '<div class="sh-tab">' + tab + "</div>" : "";
+    }
+    var body = studyFront(c, look);
     if (ph === "sprompt" || ph === "stypo") {
       body += '<div class="answer-wrap wide"><input id="answer" class="answer study-input" autocomplete="off" spellcheck="false" ' +
         (ph === "sprompt" ? "" : "disabled ") + 'value="' + esc(ph === "sprompt" ? "" : ck.typed || "") + '" placeholder="type the answer"></div>' +
         '<div class="hint" id="hint">' + (ph === "sprompt" ? "Enter to answer · Shift+Enter if you don't know it" : "") + "</div>";
     }
-    var writing = style === "type" && c.check !== "typed";
     if (ph === "scommit") {
       body += writing
         ? '<textarea id="commit" class="commit" placeholder="Write your answer roughly, in your own words"></textarea><div class="hint">Ctrl+Enter to reveal</div>'
@@ -1171,18 +1196,19 @@
       scompare: btn("Missed something — Again", "1", "bad", "s-again") + btn("Had it all — Good", "Enter / Space", "primary", "s-good") +
         '<span class="rule-inline">Anything partly missing counts as Again</span>',
     }[ph] || "";
-    draw('<div class="encounter study">' +
-      '<div class="enc-head"><span class="badge ' + b[0] + '">' + b[1] + "</span><span>" + esc(meta.join(" · ")) + "</span>" +
-      (c.flag === 1 ? '<span class="flagged">● flagged</span>' : "") + '<span class="spacer"></span><span>' + esc(today) + "</span>" + (t && owns("glass") ? Chest.glass(t.minutes || 0, t.needed || 30, t.worked) : "") +
+    draw('<div class="encounter study' + look.cls + (/^s(right|wrong|compare)$/.test(ph) ? " open" : "") + '">' +
+      '<div class="enc-head"><span class="badge ' + b[0] + '">' + b[1] + '</span><span class="eh-what">' + esc(meta.join(" · ")) + "</span>" +
+      (c.flag === 1 ? '<span class="flagged">● flagged</span>' : "") + '<span class="spacer"></span><span class="eh-day">' + esc(today) + "</span>" + (t && owns("glass") ? Chest.glass(t.minutes || 0, t.needed || 30, t.worked) : "") +
       '<button class="link-btn' + (picked ? " picked" : "") + '" data-action="s-plan" title="Choose stars and topics (P)">' + (picked ? esc(picked) : "All cards") + "</button>" +
       '<button class="link-btn" data-action="s-layout" title="Choose which field is the question">Layout</button></div>' +
-      '<section class="panel plate study-plate page' + (c.leech ? " elite" : "") + '" id="plate">' + (t && owns("ribbon") ? Chest.ribbon((t.crate_size || 10) - t.to_next_crate, t.crate_size || 10) : "") + body + "</section>" +
+      '<div class="sh-card">' + tab + look.mark + '<section class="panel plate study-plate page' + (c.leech ? " elite" : "") + '" id="plate"><i class="sh-edge"></i>' + (t && owns("ribbon") ? Chest.ribbon((t.crate_size || 10) - t.to_next_crate, t.crate_size || 10) : "") + body + "</section></div>" +
       '<div class="actions study-actions">' + actions + '<button class="more-below" data-action="read-on" hidden>' + kbd("Space") + " read on</button></div>" +
       '<div class="enc-foot"><span>This sitting: held ' + G.session.good + " · lost " + G.session.again + "</span><span>" +
       (G.history.length ? "Ctrl+Z undo · " : "") + pinHint() + "P stars · L layout · E edit · B bury · S suspend · F flag · Esc pause</span></div></div>", "encounter:" + G.cardKey);
     setHotkeys([]);
     var scr = $("#screen"), bar = $(".study-actions");
-    if (scr && bar) bar.classList.toggle("stuck", scr.scrollHeight > scr.clientHeight + 4);
+    if (scr && bar) bar.classList.toggle("stuck", !look.name && scr.scrollHeight > scr.clientHeight + 4);
+    var inner = scroller(); if (inner !== scr && inner.scrollHeight > inner.clientHeight + 4) $(".encounter").classList.add("long"); // more than fits: a little smaller
     showMore();
     G.phaseAt = performance.now();
     if (ph === "scompare" && G.commitText) {
@@ -1234,7 +1260,7 @@
       studyMarkWrong();
     }
   }
-  function studyMarkWrong() { var held = breakStreak(); G.phase = "swrong"; renderEncounter(); flash("miss"); sfx(held ? "shield" : "fizzle"); }
+  function studyMarkWrong() { if (window.Study) Study.missed(); var held = breakStreak(); G.phase = "swrong"; renderEncounter(); flash("miss"); sfx(held ? "shield" : "fizzle"); }
   function studyDontKnow() { G.check = { verdict: "wrong", typed: "" }; studyMarkWrong(); }
   function studyAcceptTypo() { G.check.typo = true; G.phase = "sright"; renderEncounter(); flash("hit"); sfx("heal", G.momentum); }
   function studyOverride() {
@@ -1251,14 +1277,17 @@
 
   // ---------- reading long cards from the keyboard ----------
   // How much of the card is still hidden below (behind the grade buttons counts as hidden).
+  /** What moves when one reads on: the page, or the answer inside the card where the card lies in a place. */
+  function scroller() { return (document.body.classList.contains("on-shelf") && $("#plate .sa-wrap, #plate .compare")) || $("#screen"); }
   function below() {
+    var inner = scroller(); if (inner.id !== "screen") return inner.scrollHeight - inner.scrollTop - inner.clientHeight;
     var scr = $("#screen"), end = $("#plate .sa-wrap") || $("#plate .compare"), bar = $(".actions");
     if (!scr || !end || !bar) return 0;
     return end.getBoundingClientRect().bottom - Math.min(bar.getBoundingClientRect().top + (bar.classList.contains("stuck") ? 14 : 0), scr.getBoundingClientRect().bottom);
   }
-  function showMore() { var m = $(".more-below"); if (m) m.hidden = !(G.phase === "scompare" || G.phase === "sright" || G.phase === "swrong") || below() < 10; }
+  function showMore() { var m = $(".more-below"), s = scroller(); if (m) m.hidden = !(G.phase === "scompare" || G.phase === "sright" || G.phase === "swrong") || below() < 10; if (s.id !== "screen") s.classList.toggle("more", below() > 6); }
   function readOn(dir, small) {
-    var scr = $("#screen"), step = small ? 70 : Math.max(120, scr.clientHeight * 0.62);
+    var scr = scroller(), step = small ? 70 : Math.max(120, scr.clientHeight * (scr.id === "screen" ? 0.62 : 0.8));
     scr.scrollBy({ top: dir * step, behavior: small || document.body.classList.contains("reduce") || document.body.classList.contains("quick") ? "auto" : "smooth" });
   }
   // Arrows, Page Up/Down, Home and End move the page; typing in a box keeps its own arrows and Home/End.
@@ -1268,8 +1297,8 @@
     if (k === "PageDown" || k === "PageUp") readOn(k === "PageDown" ? 1 : -1);
     else if (typing) return false;
     else if (k === "ArrowDown" || k === "ArrowUp") readOn(k === "ArrowDown" ? 1 : -1, true);
-    else if (k === "Home") $("#screen").scrollTop = 0;
-    else if (k === "End") $("#screen").scrollTop = $("#screen").scrollHeight;
+    else if (k === "Home") scroller().scrollTop = 0;
+    else if (k === "End") scroller().scrollTop = scroller().scrollHeight;
     else return false;
     e.preventDefault();
     return true;
@@ -1332,7 +1361,7 @@
     var s = G.session || { answered: 0 };
     var bonus = res.bonus || 0, t = res.today || G.studiesToday || {};
     if (bonus) { G.supplies += bonus; setSupplies(); s.paid = (s.paid || 0) + bonus; }
-    if (s.answered) sfx("close");
+    if (s.answered && !s.closed) sfx("close");
     setProgress(null);
     setLocus("The medic's shelf");
     var grid = metric("This sitting", fmt(s.answered) + " cards") +
@@ -1409,16 +1438,18 @@
       group("Look and comfort", true, [
         setting("Interface size", "Everything in the camp, cards included.", pickOne("ui_zoom", [[90, "Smaller"], [100, "Normal"], [110, "Larger"], [125, "Largest"]], s.ui_zoom || 100)),
         setting("Where you arrive", "By the fire, in the camp itself, or at the war table with everything on it. Space goes from one to the other.", pickOne("camp_home", [["fire", "By the fire"], ["table", "At the war table"]], s.camp_home || "fire")),
-        setting("How the camp is drawn", "Smooth, or with fewer pictures a second and a little coarser: easier on the battery.", pickOne("camp_power", [["full", "Smooth"], ["low", "Sparing"]], s.camp_power || "full")),
+        setting("How the camp is drawn", "Smooth, or with fewer pictures a second and a little coarser: easier on the battery. Also for the medic's shelf.", pickOne("camp_power", [["full", "Smooth"], ["low", "Sparing"]], s.camp_power || "full")),
+        setting("Where you study", "The medic's shelf: one of four places each day, by lot, and it changes as the day's cards get done.", pickOne("shelf_theme", [["lot", "Another place each day"]].concat(window.Study ? Object.keys(Study.NAMES).map(function (t) { return [t, "Always: " + Study.NAMES[t].replace(/^The/, "the")]; }) : [], [["plain", "No place, only the page"]]), s.shelf_theme || "lot")),
+        setting("Finished constellations", "At the shelf, in the sky over the camp: what a constellation does once its cards are done. Point at one to see its name.", pickOne("shelf_lines", [["stay", "Keep a faint outline"], ["once", "Outline and name, once"], ["none", "Only the stars"]], s.shelf_lines || "stay")),
         setting("Lamp beside the card", "The word's own door in Reflection, next to its card. Its lamp catches when you know the reading.", toggle("lamp_beside")),
         setting("Lights after a session", "The kanji words you answered come on over the water before the summary. Any key goes on.", toggle("lights_after")),
-        setting("Horror effects", "How far the camp, the places in Reflection and the halls behind the kanji cards can unsettle you.", pickOne("horror_effects", [["full", "Full"], ["reduced", "Reduced"], ["off", "Off"]], s.horror_effects || "full")),
+        setting("Horror effects", "How far the camp, the places in Reflection, the medic's shelf and the halls behind the kanji cards can unsettle you.", pickOne("horror_effects", [["full", "Full"], ["reduced", "Reduced"], ["off", "Off"]], s.horror_effects || "full")),
         setting("Quick mode", "Skip animations on tired days.", toggle("quick_mode")),
         setting("Reduce motion", "No embers, no sway.", toggle("reduce_motion")),
         setting("Portraits, names and reading", "Faces for Hoederer and the cast, your name, story text size and speed.", btn("Customize", "", "", "customize")),
       ]) +
       group("Sound", true, [
-        '<div class="setting wide"><div class="vol-set">' + Volume.sliders() + '<p class="desc">Around you: the camp, what is heard behind the cards of the Siege and the watch, the fire at the medic\'s shelf, the rooms in Reflection. ' + kbd(",") + " and " + kbd(".") + " turn it down and up from anywhere.</p></div></div>",
+        '<div class="setting wide"><div class="vol-set">' + Volume.sliders() + '<p class="desc">Around you: the camp, what is heard behind the cards of the Siege and the watch, the place at the medic\'s shelf, the rooms in Reflection. ' + kbd(",") + " and " + kbd(".") + " turn it down and up from anywhere.</p></div></div>",
         setting("Play word audio", "When the answer is shown.", toggle("autoplay_word_audio")),
         setting("Play sentence audio", "After the word audio.", toggle("autoplay_sentence_audio")),
         setting("Right and wrong", "How your answers sound in the Siege and at the watch.", pickOne("answer_theme", [["lot", "A new theme each session"]].concat(window.Answers ? Answers.ORDER.map(function (t) { return [t, "Always: " + Answers.NAMES[t]]; }) : [], [["lamps", "Lamps, as it was"]]), s.answer_theme || "lot")),
@@ -1470,6 +1501,7 @@
       else if ((key === "horror_effects" || key === "reduce_motion" || key === "quick_mode") && G.screen === "camp") renderCamp(true);
       else if (key === "camp_home" && G.screen === "camp") { atHome(); renderCamp(true); }
       else if (key === "camp_power" && window.Camp) Camp.loud();
+      if (key === "shelf_theme" && window.Study) { Study.again(); if (G.mode === "studies" && G.screen === "encounter" && G.card) renderEncounter(); }
     }, toastError);
   }
 
@@ -1921,7 +1953,7 @@
       "test-now": function () { G.phase = "prompt"; renderEncounter(); },
       "play-word": function () { play(G.card && G.card.word_audio); }, "play-sentence": function () { play(G.card && G.card.sentence_audio); },
       "toggle": function () { var k = el.dataset.key; saveSetting(k, !G.settings[k]).then(function () { el.classList.toggle("on", !!G.settings[k]); }); },
-      "studies-start": function () { startSession("studies"); },
+      "shelf-on": function () { shelfOn(null); }, "studies-start": function () { startSession("studies"); },
       "s-submit": studySubmit, "s-dontknow": studyDontKnow, "s-typo": studyAcceptTypo, "s-nottypo": studyMarkWrong,
       "s-override": studyOverride, "s-reveal": studyReveal, "s-layout": openStudyLayout,
       "studies-plan": openStudiesPlan, "studies-rebuild": rebuildShelf, "studies-home": studiesHome, "s-plan": planInSession,
@@ -1965,6 +1997,7 @@
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); } // or Anki's own web view would close the window
       Reflection.key(e); return;
     }
+    if (G.screen === "shelf" && !G.overlay) { if (e.repeat || G.busy) e.preventDefault(); else shelfOn(e); return; }
     var tag = e.target && e.target.tagName;
     // A held key must never answer, grade or open anything: only typing and scrolling may repeat.
     if (e.repeat) {

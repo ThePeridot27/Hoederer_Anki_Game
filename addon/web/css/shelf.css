@@ -1,0 +1,100 @@
+/* The medic's shelf in its places (D120): the picture lies under everything (shelf.js), the card on it like a thing that belongs there.
+   One unit of the picture is --pu on the page, and --u for the card (shelf_page.js), so card and picture always fit together. */
+.sh { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: #0b0908; }
+.sh-sky .sh { background: #0b1020; } .sh-garden .sh { background: #12160f; } .sh-wagon .sh { background: #140d08; } .sh-records .sh { background: #100d0a; }
+.sh-in { position: absolute; left: var(--sx, 0); bottom: 0; width: calc(1280 * var(--pu, 1px)); height: calc(680 * var(--pu, 1px)); opacity: 0; transition: opacity .7s ease-out; } .sh.on .sh-in { opacity: 1; }
+.sh-view, .sh-over { position: absolute; inset: 0; width: 100%; height: 100%; display: block; } .sh-over { overflow: visible; }
+/* the picture comes out of the dark of the top bar without an edge (--st: where it begins) */
+.sh-shade { position: absolute; inset: 0; --c: 9,6,4; background: linear-gradient(180deg, rgb(var(--c)) var(--st, 0px), rgba(var(--c),.62) calc(var(--st, 0px) + 16px), rgba(var(--c),.30) calc(var(--st, 0px) + 44px), rgba(var(--c),.08) calc(var(--st, 0px) + 84px), rgba(var(--c),0) calc(var(--st, 0px) + 120px)), linear-gradient(0deg, rgba(8,5,3,.58), rgba(8,5,3,0) 16%); }
+.sh-sky .sh-shade { --c: 6,9,20; }
+.on-shelf .glow, .on-shelf .vignette, .on-shelf .veil, .on-shelf .watcher, .on-shelf .embers { visibility: hidden; }
+
+/* a name in the sky, the way on the wagon's map */
+.sh-over .hov { opacity: 0; transition: opacity .7s ease-out; } .sh-over .hov.on { opacity: 1; transition: opacity .35s ease-out; }
+.sh-over .form { fill: none; stroke: #c9d8ff; stroke-opacity: .40; stroke-width: 1; stroke-linecap: round; }
+.sh-over .stay { opacity: 0; transition: opacity 1.2s; } .sh-over[data-theme="sky"] .stay { opacity: 1; } .sh-over .stay .form { stroke-opacity: .30; opacity: 0; transition: opacity 3.2s ease-in-out; } .sh-over .stay .form.on { opacity: 1; } .sh-over[data-theme] .stay.off { opacity: 0; }
+.sh-over text { text-anchor: middle; paint-order: stroke; stroke: rgba(5,9,24,.62); stroke-width: 3.5px; stroke-linejoin: round; }
+.sh-over .nm { font-family: "IM Fell English SC", "EB Garamond", serif; font-size: 18px; letter-spacing: .02em; fill: #e6edff; fill-opacity: .92; } .sh-over .tp { font-family: var(--font-ui); font-size: 15px; font-weight: 500; letter-spacing: .03em; fill: #bccae8; fill-opacity: .92; }
+.sh-over .way { opacity: 0; transition: opacity 1.2s; } .sh-over[data-theme="wagon"] .way { opacity: 1; }
+.sh-over .thread { fill: none; stroke: #a32c1c; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; } .sh-over .stop { fill: #2a180e; fill-opacity: .7; stroke: #e2bd84; stroke-opacity: .55; stroke-width: 1.1; transition: fill .8s, fill-opacity .8s, stroke .8s; } .sh-over .stop.on { fill: #a32c1c; fill-opacity: 1; stroke: #ffb79a; }
+.sh-over .pin { fill: #c8371f; } .sh-over .gl { fill: #ffd0b0; fill-opacity: .85; } .sh-over .sh { fill: #1a0d06; fill-opacity: .5; }
+
+/* what stands round the card */
+.on-shelf .screen { position: static; padding: 0; overflow: visible; display: block; }
+.on-shelf .topbar { position: relative; z-index: 3; background: none; border-bottom-color: transparent; text-shadow: 0 1px 3px rgba(0,0,0,.85); } .on-shelf .brand-sub { color: #d9ccb6; }
+.encounter.themed { position: absolute; inset: 0; width: auto; display: block; animation: none; }
+.themed .enc-head { position: absolute; left: 24px; right: 24px; top: 60px; color: #d6c9b3; letter-spacing: .05em; text-shadow: 0 1px 3px #000, 0 0 10px rgba(0,0,0,.8); }
+.themed .enc-head .badge { background: rgba(12,10,10,.62); text-shadow: none; } .themed .enc-head .link-btn { background: rgba(12,10,10,.62); color: #d6c9b3; text-shadow: none; } .themed .enc-head .link-btn:hover { color: #fff3df; }
+.themed .enc-foot { position: absolute; left: 24px; right: 24px; bottom: 9px; color: #c3b69f; letter-spacing: .05em; text-shadow: 0 1px 3px #000, 0 0 10px rgba(0,0,0,.9); pointer-events: none; }
+.themed .study-actions { position: absolute; left: var(--al, 0px); right: var(--ar, 0px); bottom: 32px; min-height: 0; padding: 0; background: none; }
+.themed .actions .btn { background: rgba(22,16,13,.90); } .themed .actions .btn.primary { background: linear-gradient(180deg, #ef7a3f, #c9501f); } .themed .actions .btn.bad { background: rgba(34,16,13,.92); }
+.themed .rule-inline { display: none; } .themed .more-below { right: calc(50% - (var(--w) / 2 - 20) * var(--u)); bottom: 70px; background: rgba(34,22,14,.90); color: #f1e4cb; } /* on the lower corner of the card, where the text goes on */
+.on-shelf .toast { bottom: 88px; }
+
+/* the card: one thing for each place, with the same bones. The question keeps standing, the answer is read on inside. */
+.sh-card { position: relative; width: 100%; }
+.themed .sh-card { position: absolute; left: calc(50% - var(--w) * var(--u) / 2); width: calc(var(--w) * var(--u)); bottom: 94px; animation: sh-lay .34s cubic-bezier(.2,.7,.2,1); --tall: calc(var(--sh, 720px) - 212px); } /* it moves in and never fades: a page gone for a moment reads as a flash */
+@keyframes sh-lay { from { transform: translateY(14px); } } .reduce .sh-card, .quick .sh-card { animation: none !important; }
+.themed .study-plate.page { display: flex; flex-direction: column; max-height: var(--tall); padding: var(--pad); overflow: visible; font-size: calc(20 * var(--u)); color: var(--pink); --pink: var(--c1); --pfaint: var(--c2); --prule: var(--rule); border: 0; box-shadow: none; }
+.themed .study-plate.page::before { display: none; } .themed .study-plate.page.elite { box-shadow: inset 0 0 0 calc(1.500 * var(--u)) rgba(138,48,21,.34); }
+.themed .study-plate > * { flex: none; } .sh-edge { display: none; }
+.themed .sq-meta { min-height: calc(22 * var(--u)); margin-bottom: calc(8 * var(--u)); } .themed.three .sq-meta { padding-right: calc(var(--gap, 0) * var(--u)); }
+.themed .study-plate.page .sq-label { font-family: "IM Fell English SC", "EB Garamond", serif; font-variant: normal; font-size: calc(18 * var(--u)); letter-spacing: .01em; color: var(--c2); }
+.themed .study-plate.page .sq-badge { font-size: calc(17 * var(--u)); }
+.themed .study-plate.page .sq-question { max-height: calc(var(--tall) * .46); overflow-y: auto; scrollbar-width: thin; padding-bottom: calc(5 * var(--u)); max-width: none; font-size: calc(30 * var(--u)); line-height: 1.17; color: var(--c1); text-wrap: balance; }
+.themed:not(.open) .study-plate.page .sq-question { flex: 0 1 auto; max-height: none; } .themed .study-plate.page .sq-question.short { font-size: calc(33 * var(--u)); } .themed .study-plate.page .sq-question.long { font-size: calc(24 * var(--u)); text-wrap: pretty; }
+.themed.open .study-plate.page .sq-question { font-size: calc(26 * var(--u)); } .themed.open .study-plate.page .sq-question.long { font-size: calc(21.500 * var(--u)); } .themed .sq-question img { max-height: calc(230 * var(--u)); }
+.themed .study-plate.page .hint, .themed .study-plate.page .sq-hint { font-size: calc(19 * var(--u)); color: var(--c2); margin-top: calc(10 * var(--u)); }
+.themed .study-plate.page .sa-wrap, .themed .study-plate.page .compare { flex: 0 1 auto; min-height: 0; overflow-y: auto; margin-top: calc(12 * var(--u)); padding-top: calc(12 * var(--u)); padding-right: calc(8 * var(--u)); border-top: 1px solid var(--rule); overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--c2) 60%, transparent) transparent; }
+.themed .sa-wrap.more, .themed .compare.more { -webkit-mask: linear-gradient(180deg, #000 calc(100% - 34 * var(--u)), transparent); mask: linear-gradient(180deg, #000 calc(100% - 34 * var(--u)), transparent); }
+.themed .study-plate.page .sa-main { font-size: calc(20 * var(--u)); line-height: 1.38; max-width: none; color: var(--c1); } .themed.long .study-plate.page .sa-main { font-size: calc(18.500 * var(--u)); line-height: 1.34; }
+.themed .sa-main ul, .themed .sa-main ol { padding-left: calc(25 * var(--u)); } .themed .study-plate.page .sa-main table { width: 100%; font-size: 1em; margin: 0 0 calc(8 * var(--u)); } .themed .study-plate.page .sa-main td, .themed .study-plate.page .sa-main th { padding: calc(6 * var(--u)) calc(16 * var(--u)) calc(6 * var(--u)) 0; border-bottom-color: var(--rule); } .themed .study-plate.page .sa-main td:first-child { white-space: normal; min-width: 7em; color: var(--c1); } .themed.wide .study-plate.page .sa-main td:first-child { min-width: 10.5em; }
+.themed .study-plate.page .sa-main b, .themed .study-plate.page .sa-main strong { color: var(--c1); } .themed .study-plate.page .sa-main th, .themed .study-plate.page .sa-main li::marker, .themed .study-plate.page .sa-extra-h, .themed .study-plate.page .compare .eyebrow { color: var(--c2); }
+.themed .study-plate.page .sa-extras { grid-template-columns: repeat(auto-fit, minmax(calc(230 * var(--u)), 1fr)); gap: calc(8 * var(--u)) calc(28 * var(--u)); margin-top: calc(12 * var(--u)); padding-top: calc(10 * var(--u)); border-top-color: var(--rule); } .themed .study-plate.page .sa-extra { font-size: calc(18 * var(--u)); color: var(--c2); }
+.themed .study-plate.page .verdict { margin-top: calc(8 * var(--u)); font-size: calc(20 * var(--u)); text-align: left; } .themed .answer-wrap.wide { margin-top: calc(14 * var(--u)); } .themed .study-plate.page .study-input { font-size: calc(26 * var(--u)); }
+.themed .study-plate.page .commit { min-height: 128px; margin-top: calc(14 * var(--u)); padding-top: 3px; padding-bottom: 0; line-height: 32px; font-size: calc(19 * var(--u)); } .themed .compare { gap: calc(24 * var(--u)); } .themed .study-plate.page .yours { font-size: calc(18.500 * var(--u)); }
+.themed .pin-note, .themed .slip-note { margin: calc(10 * var(--u)) 0 0; font-size: calc(18 * var(--u)); }
+.kit-lamp .themed .study-plate.page { isolation: isolate; }
+
+/* stars: small and quiet, except where there are three; those get the mark */
+.sh-stars { display: inline-flex; gap: 5px; color: #a5371f; } .sh-stars i { width: 14px; height: 14px; background: currentColor; clip-path: polygon(50% 0, 62% 36%, 100% 38%, 70% 61%, 81% 98%, 50% 76%, 19% 98%, 30% 61%, 0 38%, 38% 36%); opacity: .24; } .sh-stars i.on { opacity: 1; }
+.themed .sh-stars i { width: calc(13 * var(--u)); height: calc(13 * var(--u)); }
+.sh-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sh-mark { position: absolute; z-index: 2; pointer-events: none; right: 26px; top: -40px; width: 150px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); } .encounter.study.three:not(.themed) .sh-card { margin-top: 30px; } .encounter.three:not(.themed) .page-ribbon { right: auto; left: 22px; }
+/* the crate's ribbon from the medic's chest keeps to the other side, in a colour that nobody takes for three stars */
+.themed .page-ribbon { right: auto; left: calc(13 * var(--u)); width: calc(10 * var(--u)); top: -1px; background: var(--rib); }
+
+/* the sky: a sheet out of a star atlas, parchment, its edge ruled off in degrees */
+.t-sky { --w: 668; --pad: calc(29 * var(--u)) calc(46 * var(--u)) calc(27 * var(--u)); --c1: #26201c; --c2: #5b4a3a; --rule: rgba(60,50,45,.28); --gap: 150; --rib: linear-gradient(90deg, #2c3a5c, #46587f 40%, #2a3757); } .t-sky .sh-card { filter: drop-shadow(0 calc(12 * var(--u)) calc(26 * var(--u)) rgba(2,5,14,.75)); }
+.t-sky.wide { --w: 852; }
+.t-sky .study-plate.page { border-radius: calc(3 * var(--u)); background: radial-gradient(130% 110% at 55% 0, #f1e6c9, #e5d7b2 68%, #d5c296); }
+.t-sky .sh-edge { display: block; position: absolute; inset: calc(9 * var(--u)); border: 1px solid rgba(38,50,82,.62); outline: 1px solid rgba(38,50,82,.42); outline-offset: calc(-7 * var(--u)); pointer-events: none; }
+.t-sky .sh-edge::after { content: ""; position: absolute; inset: calc(1.500 * var(--u)); --d: rgba(38,50,82,.52); --s: calc(26 * var(--u)); --t: calc(2.4 * var(--u)); background: repeating-linear-gradient(90deg, var(--d) 0 calc(var(--s) / 2), transparent 0 var(--s)) top / 100% var(--t) no-repeat, repeating-linear-gradient(90deg, transparent 0 calc(var(--s) / 2), var(--d) 0 var(--s)) bottom / 100% var(--t) no-repeat, repeating-linear-gradient(0deg, var(--d) 0 calc(var(--s) / 2), transparent 0 var(--s)) left / var(--t) 100% no-repeat, repeating-linear-gradient(0deg, transparent 0 calc(var(--s) / 2), var(--d) 0 var(--s)) right / var(--t) 100% no-repeat; }
+.t-sky .sh-mark { right: calc(20 * var(--u)); top: calc(-44 * var(--u)); width: calc(168 * var(--u)); }
+
+/* the garden: a sheet out of a herbarium; three stars stick a labelled sprig behind it */
+.t-garden { --w: 668; --pad: calc(28 * var(--u)) calc(44 * var(--u)) calc(24 * var(--u)); --c1: #1f2c19; --c2: #465533; --rule: rgba(60,80,45,.30); --gap: 92; --rib: linear-gradient(90deg, #41562f, #67844a 40%, #3d512c); } .t-garden .sh-card { filter: drop-shadow(0 calc(14 * var(--u)) calc(22 * var(--u)) rgba(4,8,3,.65)); }
+.t-garden.wide { --w: 852; }
+.t-garden .study-plate.page { background: radial-gradient(120% 90% at 20% 0, #f3edd6, #e6dfc2 70%, #d9d1b0); border-radius: calc(3 * var(--u)); }
+.t-garden .sh-edge { display: block; position: absolute; inset: calc(10 * var(--u)); border: 1px solid rgba(80,100,60,.42); outline: 1px solid rgba(80,100,60,.20); outline-offset: calc(-5 * var(--u)); pointer-events: none; }
+.sh-slip { position: absolute; right: calc(-16 * var(--u)); top: calc(-52 * var(--u)); width: calc(104 * var(--u)); height: auto; z-index: 1; pointer-events: none; transform: rotate(5deg); filter: drop-shadow(0 calc(3 * var(--u)) calc(4 * var(--u)) rgba(30,40,15,.45)); }
+.t-garden .sh-mark { right: calc(-40 * var(--u)); top: calc(70 * var(--u)); width: calc(76 * var(--u)); transform: rotate(14deg); } .t-garden.open .sh-slip { top: calc(-30 * var(--u)); } .t-garden.open .sh-mark { top: calc(92 * var(--u)); } /* clear of the line above a tall card */
+
+/* the wagon: a page of her book, a ribbon in it */
+.t-wagon { --w: 740; --pad: calc(22 * var(--u)) calc(48 * var(--u)) calc(24 * var(--u)) calc(60 * var(--u)); --c1: #2a1a10; --c2: #6b4a34; --rule: rgba(60,40,25,.30); --gap: 62; --rib: linear-gradient(90deg, #7a5a1e, #b48a35 40%, #75561c); } .t-wagon .sh-card { filter: drop-shadow(0 calc(14 * var(--u)) calc(24 * var(--u)) rgba(10,4,0,.7)); }
+.t-wagon.wide { --w: 852; }
+.t-wagon .study-plate.page { background: linear-gradient(90deg, rgba(70,40,18,.46), rgba(70,40,18,0) 8%), radial-gradient(130% 110% at 60% 0, #f1e5c6, #e4d5ae 70%, #d6c396); border-radius: calc(2 * var(--u)) calc(7 * var(--u)) calc(7 * var(--u)) calc(2 * var(--u)); box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 -1px #cdb98a, calc(8 * var(--u)) calc(8 * var(--u)) 0 -2px #bba574; }
+.t-wagon .sh-mark { right: calc(24 * var(--u)); top: calc(-9 * var(--u)); width: calc(44 * var(--u)); } .t-wagon.open .sh-mark { width: calc(34 * var(--u)); right: calc(29 * var(--u)); } .t-wagon .page-ribbon { left: calc(30 * var(--u)); }
+
+/* the records room: a folder with a tab, the sheet lying in it */
+.t-records { --w: 668; --pad: calc(18 * var(--u)) calc(38 * var(--u)) calc(20 * var(--u)); --c1: #2a1a10; --c2: #6b4a34; --rule: rgba(60,40,25,.30); --al: calc(100% - 724 * var(--u)); --ar: calc(56 * var(--u)); --rib: linear-gradient(90deg, #5d5534, #8c8152 40%, #575031); } .t-records .sh-card { left: auto; right: calc(56 * var(--u)); filter: drop-shadow(0 calc(16 * var(--u)) calc(26 * var(--u)) rgba(0,0,0,.75)); }
+.t-records.wide { --w: 832; }
+.t-records .study-actions { flex-wrap: nowrap; } .t-records:has([data-action="s-typo"]) { --al: calc(100% - 888 * var(--u)); } .t-records .study-actions .btn { white-space: nowrap; }
+.sh-tab { display: inline-block; vertical-align: bottom; max-width: calc(100% - 190 * var(--u)); margin-left: calc(30 * var(--u)); padding: calc(7 * var(--u)) calc(26 * var(--u)) calc(5 * var(--u)); background: #c7b27e; border-radius: calc(7 * var(--u)) calc(7 * var(--u)) 0 0; font-family: "IM Fell English SC", "EB Garamond", serif; font-size: calc(18 * var(--u)); line-height: 1.2; color: #4a3422; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-records .sh-mark { right: calc(34 * var(--u)); top: calc(-10 * var(--u)); width: calc(104 * var(--u)); z-index: 0; } .t-records .study-plate.page { z-index: 1; }
+.t-records .study-plate.page { border: calc(9 * var(--u)) solid #c7b27e; border-radius: calc(4 * var(--u)); background: radial-gradient(120% 100% at 30% 0, #efe4c6, #e2d4ae 75%); box-shadow: inset 0 0 calc(12 * var(--u)) rgba(80,50,20,.35); max-height: calc(var(--tall) - 32 * var(--u)); }
+.t-records .sq-meta { min-height: 0; margin-bottom: calc(4 * var(--u)); padding-right: 0; } .t-records .more-below { right: calc(26 * var(--u)); }
+
+/* the day is done: the place alone */
+.sh-end { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 46px; cursor: pointer; text-align: center; animation: none !important; text-shadow: 0 1px 3px #000, 0 0 18px rgba(0,0,0,.9); }
+.sh-end p { margin: 0; font-family: var(--font-story); font-size: 38px; font-weight: 600; line-height: 1.15; color: #f6ebd8; } .sh-end span { margin-top: 6px; font-size: 16px; letter-spacing: .05em; color: #d2c5ae; }

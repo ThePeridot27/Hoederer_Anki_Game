@@ -24,7 +24,7 @@ from .story import StoryBook
 ADDON_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_FILES = os.path.join(ADDON_ROOT, "user_files")
 WEB = os.path.join(ADDON_ROOT, "web")
-VERSION = "0.29.1 (Three Stars First)"
+VERSION = "0.30.0 (Four Places to Study)"
 MIN_SIZE = (820, 520)  # fits a 1366 x 768 laptop at 125% scaling
 DESIGN = (1280, 720)  # the window size the page is laid out for; everything scales from it (D81)
 GEOMETRY_KEY = "hoederer_camp"
@@ -87,7 +87,7 @@ class GameWindow(QDialog):
             body = f.read()
         self.web.stdHtml(
             body,
-            css=[base + "css/fonts.css", base + "css/game.css", base + "css/table.css", base + "css/map.css", base + "css/stores.css", base + "css/reflection.css", base + "css/camp.css"],
+            css=[base + "css/fonts.css", base + "css/game.css", base + "css/table.css", base + "css/map.css", base + "css/stores.css", base + "css/reflection.css", base + "css/camp.css", base + "css/shelf.css"],
             js=[
                 base + "vendor/wanakana.min.js",
                 base + "vendor/ink.js",
@@ -120,6 +120,11 @@ class GameWindow(QDialog):
                 base + "js/around.js",
                 base + "js/camp.js",
                 base + "js/reflection.js",
+                base + "js/shelf_sky.js",
+                base + "js/shelf_room.js",
+                base + "js/shelf_sounds.js",
+                base + "js/shelf.js",
+                base + "js/shelf_page.js",
                 base + "js/app.js",
             ],
             context=self,
@@ -767,6 +772,7 @@ class GameWindow(QDialog):
                 res["line"] = self.lines.pick("studies_empty")
             res["day_ledger"] = self.state.day(today)
         res["today"] = self.state.studies_today(today)
+        res["place"] = self.engine.studies_place(self.state.day(today), res["counts"], int(res.get("later") or 0))
         return res
 
     def cmd_studies_answer(self, cid: int, rating: str, meta: dict) -> dict[str, Any]:

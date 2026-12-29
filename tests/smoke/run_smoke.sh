@@ -16,7 +16,7 @@ pm = ProfileManager(ProfileManager.get_created_base_folder(sys.argv[1])); pm.set
 PY
 export SMOKE_OUT="$OUT" SMOKE_FIXTURE="$ROOT/tests/fixtures/core2000_sample.txt" QT_QPA_PLATFORM=offscreen \
   QTWEBENGINE_CHROMIUM_FLAGS="--no-sandbox --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist" QTWEBENGINE_DISABLE_SANDBOX=1 ANKI_NOHIGHDPI=1
-timeout 320 python3 -c "import sys, aqt; sys.argv=['anki','-b','$BASE','-l','en']; aqt.run()" > "$OUT/anki_stdout.txt" 2>&1 || true
+timeout 400 python3 -c "import sys, aqt; sys.argv=['anki','-b','$BASE','-l','en']; aqt.run()" > "$OUT/anki_stdout.txt" 2>&1 || true
 cat "$OUT/results.json"
 python3 - "$OUT/results.json" <<'PY'
 import json, sys
@@ -56,6 +56,9 @@ checks = {"camp rendered": bool(r.get("camp_number")), "the game opens in the ca
           "Anki's answer reaches the lamp": r.get("mind_answered") == "1,h,true",
           "the lights come on after a session": "1 lamp is lit" in str(r.get("mind_caption")),
           "looking changes no card, answering changes one": r.get("mind_changed") == 1,
+          "the place one studies in is drawn in Anki, today's, with its sounds": r.get("shelf_place") == "true,true,0,1,true,true",  # the day's goal was reached further up
+          "a card moves it on": r.get("shelf_moves") is True,
+          "all four places open in Anki": r.get("shelf_places") == ",".join(f"{t}:true:0" for t in ("sky", "garden", "wagon", "records")),
           "a held key reveals and never grades": r.get("held_key_graded") == 0 and r.get("held_key_phase") == "scompare",
           "no timeouts": not r.get("timeouts"),
           "versions match (no restart notice)": r.get("no_restart_notice") is True,

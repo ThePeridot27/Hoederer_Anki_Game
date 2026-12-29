@@ -1,6 +1,6 @@
 # Four themes for the medic's shelf (trial, 28 and 29 Dec 2026, third round)
 
-The four the player picked out of twelve (11, 6, 2, 5): the sky over the camp, the winter garden, the book wagon, the records room. One a day, dealt by the day alone (`Shelf.themeFor`): every four days each comes once, in a random order, never the same two days running. **Not in the add-on yet**: he judges them on the live page "The medic's shelf: four themes" (https://claude.ai/artifact/ErAEAsmrrUkNYHgW9AeMXS) first; `page/` is that page.
+The four the player picked out of twelve (11, 6, 2, 5): the sky over the camp, the winter garden, the book wagon, the records room. One a day, dealt by the day alone (`Shelf.themeFor`): every four days each comes once, in a random order, never the same two days running. **In the add-on since v0.30.0** (D120): `addon/web/js/shelf*.js`, `css/shelf.css`, `img/shelf`, `sounds/shelf`. Those files are the ones that count now; `page/` is the page he approved them on ("The medic's shelf: four themes", https://claude.ai/artifact/ErAEAsmrrUkNYHgW9AeMXS), kept as it was. New pictures are baked into `page/art` and copied to `addon/web/img/shelf`.
 
 What he asked for, and what therefore has to stay:
 
@@ -14,7 +14,7 @@ What he asked for, and what therefore has to stay:
 
 ## The page
 
-- `shelf.js`, `night.js`, `room.js` and `sound.js` are meant for the add-on; they know nothing about Anki. `trial.js` and the strip under the stage are only for trying it out. In the add-on the day has to be Anki's own (it turns at the rollover hour), long answers need the scrolling that `trial.js` has, and `sound.js` has to go through `js/volume.js`.
+- `shelf.js`, `night.js`, `room.js` and `sound.js` became the add-on's `shelf.js`, `shelf_sky.js`, `shelf_room.js` and `shelf_sounds.js`; what `trial.js` does for its few cards, `shelf_page.js` and `app.js` do there. What is different: drawing slows down when nobody is there and stops when one leaves, the constellations fill with today's cards, and the sounds follow the volume of the surroundings.
 - Every light is a picture of its own (linear, cube root, `art/index.json` holds the scale) and the page adds them up. The road is a second picture behind the wagon's opening, with its depth: rolling moves each thing by how far away it is, fog and hour are added in the page. The records room is three pictures (A, B, C) put together out of three columns whose joins lie on its own edges, and a fourth (E) for the end.
 - Only what is on the screen stays on the graphics card (`sweep`).
 

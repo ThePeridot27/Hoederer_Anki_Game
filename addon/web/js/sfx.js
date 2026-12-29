@@ -20,7 +20,7 @@
  *   paper, seal, chest, click   the things on the war table, and the story's choices
  *   stamp, step            the campaign map: a seal pressed, the company walking on through the snow
  * Ambience: "halls" (the air of the place; halls.js lays more over it) for the Siege and the watch, "tent" (a fire, wind)
- * for the medic's shelf, "wind" (nothing but wind) for the campaign map.
+ * for the medic's shelf without scenery (its four places have their own: shelf_sounds.js), "wind" (nothing but wind) for the campaign map.
  * Files in user_files/sounds named <kind>.ogg, <kind>_2.wav ... replace a kind's built-in takes.
  *
  * Nothing here may cut a sound short (D83): the output is kept awake by a noise far below hearing, because an output
@@ -186,13 +186,14 @@
       // a fire: crackles and a low rumble
       sine(c, out, 0, 55, null, dur, 0.02);
       for (var k = 0.1; k < dur - 0.2; k += rnd(0.04, 0.35)) noise(c, out, k, rnd(0.004, 0.015), "bandpass", rnd(1800, 5200), null, 3, rnd(0.05, 0.2), 0.001);
-      if (withKettle) {
-        // a kettle at the simmer: small bubbles low down, and the lid ticking now and then
-        for (var b = 0.2; b < dur - 0.3; b += rnd(0.05, 0.16)) sine(c, out, b, rnd(210, 420), rnd(480, 760), rnd(0.02, 0.05), rnd(0.02, 0.06));
-        for (var l = rnd(1, 2.5); l < dur - 0.5; l += rnd(1.6, 4)) for (var n = 0; n < 2 + Math.floor(rnd(0, 3)); n++) noise(c, out, l + n * rnd(0.05, 0.09), 0.014, "bandpass", rnd(2600, 3400), null, 9, rnd(0.12, 0.26), 0.001);
-      }
+      if (withKettle) simmer(c, out, dur);
     }
     return c.startRendering().then(function (b) { return seamless(b, 2.5); });
+  }
+  /** A kettle at the simmer: small bubbles low down, and the lid ticking now and then. */
+  function simmer(c, out, dur) {
+    for (var b = 0.2; b < dur - 0.3; b += rnd(0.05, 0.16)) sine(c, out, b, rnd(210, 420), rnd(480, 760), rnd(0.02, 0.05), rnd(0.02, 0.06));
+    for (var l = rnd(1, 2.5); l < dur - 0.5; l += rnd(1.6, 4)) for (var n = 0; n < 2 + Math.floor(rnd(0, 3)); n++) noise(c, out, l + n * rnd(0.05, 0.09), 0.014, "bandpass", rnd(2600, 3400), null, 9, rnd(0.12, 0.26), 0.001);
   }
   /** Lay the last seconds over the first, so the loop has no seam (it used to jump every sixteen seconds). */
   function seamless(b, over) {
@@ -346,6 +347,8 @@
     /** The game's own outputs, for sounds made elsewhere (hush.js): out is limited, amb is ducked under a spoken word. */
     bus: function () { var c = ac(); return c ? { ctx: c, out: out, amb: ambOut, hold: hold } : null; },
     prepare: prepare,
+    /** The kettle alone, as a loop: it comes along to the places of the medic's shelf (shelf_sounds.js). */
+    kettle: function () { var dur = 18.5, c = new OfflineAudioContext(2, SR * dur, SR); simmer(c, bus(c, 0.5), dur); return c.startRendering().then(function (b) { return seamless(b, 2.5); }, function () { return null; }); },
     play: play,
     ambience: setAmbience,
     // the game's events

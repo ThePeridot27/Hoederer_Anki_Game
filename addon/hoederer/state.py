@@ -50,6 +50,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "studies_goal": 0,  # cards a day on the medic's shelf; 0 = clear today's shelf
     "studies_layout": {},  # note type name -> {field name: question | label | badge | hide}
     "studies_filter": {},  # deck id -> {"stars": [3, 2], "topics": [...], "first": bool}: what comes up on the shelf (D118)
+    "shelf_theme": "lot",  # where one studies on the medic's shelf: lot (one a day) | one of SHELF_THEMES | plain (D120)
+    "shelf_lines": "stay",  # a constellation whose cards are done: stay (a faint outline) | once (outline and name, for a moment) | none
     "portraits": {},  # slot -> {"zoom", "x", "y", "backdrop"}: framing for each portrait image
     "text_size": "m",  # s | m | l: story and speech text
     "ui_zoom": 100,  # percent: the size of the whole interface
@@ -81,6 +83,7 @@ FACED_DAYS = 3  # a frayed shelf card met on this many days earns Respect, whate
 MARGIN_DAYS = 3  # shelf days for each of Ilse's margin notes (D76)
 SHELF_DAY_CARDS = 10  # a shelf day: at least one crate's worth of cards
 ANSWER_THEMES = ("door", "pool", "clock", "tape", "signal", "siren")  # answers.js; folders in web/sounds/answers
+SHELF_THEMES = ("sky", "garden", "wagon", "records")  # js/shelf.js
 UI_ZOOMS = (90, 100, 110, 125)
 STUDIES_ROLES = ("question", "label", "badge", "hide")
 
@@ -507,6 +510,10 @@ class GameState:
             value = [t for t in value if t in ANSWER_THEMES][-2:]
         if key == "studies_commit" and value not in ("think", "short", "type"):
             raise ValueError("Unknown answer style")
+        if key == "shelf_theme" and value not in ("lot", "plain", *SHELF_THEMES):
+            raise ValueError("Unknown place to study in")
+        if key == "shelf_lines" and value not in ("stay", "once", "none"):
+            raise ValueError("Unknown way to show a finished constellation")
         if key == "studies_goal":
             value = int(value)
             if not 0 <= value <= 1000:

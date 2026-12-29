@@ -32,7 +32,7 @@
    *  page, too faint to see: that way the browser really has it drawn, and showing it costs nothing. */
   function rehearse() {
     soon = 0;
-    if (moving || drawn <= 1 || still() || app.querySelector(".mv, .mn.on")) return; // the map and the water have cameras of their own
+    if (moving || drawn <= 1 || still() || app.querySelector(".mv, .mn.on, .sh.on")) return; // the map and the water have cameras of their own; the places of the shelf are drawn anew all the time
     if (!under) {
       under = document.createElement("div");
       under.setAttribute("aria-hidden", "true"); under.setAttribute("inert", "");

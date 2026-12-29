@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import re
 import time
+from collections import Counter
 from typing import Any
 
 from . import text
@@ -129,6 +130,33 @@ class Shelf:
                 topic = name[len(base):].split("::")[0] if name.startswith(base) else ""
             out[nid] = (stars, topic)
         return out
+
+    def about(self, did: int, nid: int) -> tuple[int, str]:
+        """One card's stars (0: none given) and its topic ("" if the deck has none)."""
+        ids = list(self.col.decks.deck_and_child_ids(did))
+        return self._read(ids, did).get(nid, (0, ""))
+
+    def stars_field(self, nt: dict[str, Any]) -> str:
+        """The field that holds the stars, if they stand in one: the card shows them once, so the page leaves this one out."""
+        i = self._where(nt["id"])[0]
+        return nt["flds"][i]["name"] if i is not None else ""
+
+    def topics(self, did: int, choice: dict[str, Any], answered: list[int]) -> list[dict[str, Any]]:
+        """The topics on the shelf, for the place one studies in (D120): how many cards each has, how many of them are learned
+        (past their learning steps, none of a note's cards still in them), and how many were answered today."""
+        ids = list(self.col.decks.deck_and_child_ids(did))
+        notes, want, where = self._read(ids, did), set(choice["topics"]), f"did in {ids2str(ids)} or odid in {ids2str(ids)}"
+        learned = set(self.col.db.list(f"select nid from cards where {where} group by nid having min(type) = 2 and max(type) = 2"))
+        today = Counter(self.col.db.list(f"select nid from cards where id in {ids2str(answered)}")) if answered else Counter()
+        out: dict[str, dict[str, Any]] = {}
+        for nid, (_stars, name) in notes.items():
+            if want and name not in want:
+                continue
+            t = out.setdefault(name, {"name": name, "all": 0, "have": 0, "today": 0})
+            t["all"] += 1
+            t["have"] += nid in learned
+            t["today"] += today.get(nid, 0)
+        return [out[name] for name in sorted(out, key=natural)]
 
     def forget(self) -> None:
         """After Layout changes, a field may mean something else."""
