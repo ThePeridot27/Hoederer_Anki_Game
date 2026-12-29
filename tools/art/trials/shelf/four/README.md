@@ -1,13 +1,13 @@
-# Four themes for the medic's shelf (trial, 28 Dec 2026, second round)
+# Four themes for the medic's shelf (trial, 28 and 29 Dec 2026, third round)
 
 The four the player picked out of twelve (11, 6, 2, 5): the sky over the camp, the winter garden, the book wagon, the records room. One a day, dealt by the day alone (`Shelf.themeFor`): every four days each comes once, in a random order, never the same two days running. **Not in the add-on yet**: he judges them on the live page "The medic's shelf: four themes" (https://claude.ai/artifact/ErAEAsmrrUkNYHgW9AeMXS) first; `page/` is that page.
 
 What he asked for, and what therefore has to stay:
 
 - **How far**: everything goes by the day's progress towards the goal he sets for the day (all of today's cards if he sets none), 0 to 1. Leaving a session changes nothing.
-- **Sky**: real stars and real constellations (`stars.py`), 10 to 14 of them, dealt anew each time the theme comes up; no lines, only stars and a breath of haze; name, topic and count show only under the pointer, and once for a few seconds when a constellation has just been filled. A shooting star every minute or two: one (60 %), two (30 %) or three (10 %), one shortly after the other, each somewhere else.
+- **Sky**: real stars and real constellations (`stars.py`), 10 to 14 of them, dealt anew each time the theme comes up. They are **never turned**: each stands as one sees it from Slovenia (north up, east to the left), and those that never rise there are left out; only which ones and where is dealt. Name, topic and count show only under the pointer. A constellation whose cards are all held keeps a faint outline, without name or flash (`Shelf.finished("stay")`; a setting offers "once" and "none"). The card is parchment, its three-star mark three stars out of an old atlas. A shooting star every minute or two: one (60 %), two (30 %) or three (10 %), one shortly after the other, each somewhere else.
 - **Garden**: five pictures, from a broken pane and snow on the beds to full bloom in the sun (at 25, 50, 75 and 92 %); day breaks from 80 % on.
-- **Wagon**: not all of it equally bright; lamps are weaker by day. Sixteen places outside (`roads.py`), four to a quarter: dread, uneasy, calm, hopeful; three hours each (`hours.py`), and no hour may turn a quarter's mood round (no pretty sunset over the uneasy ones). The day decides which. **It rolls only when the place changes.** The marker on the map moves with every card.
+- **Wagon**: not all of it equally bright; lamps are weaker by day. Sixteen places outside (`roads.py`), four to a quarter: dread, uneasy, calm, hopeful; three hours each (`hours.py`), and no hour may turn a quarter's mood round (no pretty sunset over the uneasy ones). The day decides which. **It rolls only when the place changes.** The back is open canvas: two halves tied to the sides, a ragged strip, a tailboard with snow on it, never a clean frame round the picture (it looked like a television). The wind moves it in gusts: the canvas gives out how far each part can move as a light of its own (`flap` in `inside.py`), and the page shifts the picture there. The marker on the map moves with every card.
 - **Records room**: uneasy at first, warm and at rest from 75 % on. What goes on in it is written in `page/room.js`; **the player isn't told**. It obeys the Horror effects setting (`Shelf.strange(0, 1, 2)`), never begins because of an answer, never right after a miss, and things move only while a card changes.
 - **Three stars**: something red at the card's upper right corner in every theme (seal, label on a sprig, ribbon, flag in the folder). It has to be seen at once; the stars stand there only once.
 - **Sound**: a quiet bed and now and then a single thing (`page/sound.js`), 10 to 25 dB under the sound of an answer (`loud.py` works it out).
@@ -41,6 +41,7 @@ python make_shelf.py page/snd ESC                                      # the sou
 
 ```
 python look.py "a|sky|0.5|Shelf.hover(Shelf.stars()[0])|0,0,1280,680|1"   # name|theme|progress|what to do first|part|scale
+python flap.py out/f.jpg pass-0 20 20.3 20.6  # the canvas at the back at several moments
 python visit.py out/v.jpg mill-0 wood-1-25   # places on the road from inside the wagon: name-hour-seconds
 python roll.py 1 .2 .27 out/roll.jpg     # the wagon rolling, step by step
 python events.py .1 NAME,NAME            # small things in the records room, step by step (their names are in page/room.js)

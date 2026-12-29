@@ -12,10 +12,44 @@ def cover():
     P[..., 0], P[..., 2], P[..., 1] = prof[:, 0], prof[:, 1], ys[:, None]; P[..., 2] -= .05 * np.sin((ys[:, None] - Y0) / ((Y1 - Y0) / 4) * math.pi) ** 2 * smooth(1.05, 1.9, prof[:, 1]); P[..., 0] += .018 * fbm(P[..., 1] * 2, P[..., 2] * 2, 4, 3); sheet(P, C)
     W = wood("hoop", "#2a1a0f", "#6b4526", "#a37746", along=0, rough=.55)
     for y in np.linspace(Y0, Y1, 5): tube([(.985 * over(t)[0], y, SIDE + .985 * (over(t)[1] - SIDE)) for t in np.linspace(0, math.pi, 34)], .024, W, 10)
-    # drawn together at the back round an opening, hem and cord
-    n = 110; A, S = np.meshgrid(np.linspace(0, 2 * math.pi, n), np.linspace(0, 1, 20)); ox, oz = .92 * np.cos(A), 1.36 + .70 * np.sin(A); ex, ez = np.clip(1.6 * np.cos(A), -HWD, HWD), np.clip(1.36 + 1.35 * np.sin(A), FL, 2.22); fold = np.sin(A * 26) * (1 - S) ** .7 * (.35 + .65 * smooth(-.75, -.2, np.sin(A)))
-    sheet(np.stack([ox + (ex - ox) * S + .012 * fold * np.cos(A), Y1 + .02 + .045 * fold - .05 * S, oz + (ez - oz) * S + .012 * fold * np.sin(A)], -1), C)
-    tube([(.925 * math.cos(q), Y1 - .01, 1.36 + .705 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 60)], .013, plain("hemp", "#b0935a", .95, vary=.3, scale=90, bump=.6), 7)
+    back(W)
+def flapcloth(name, col, stain, **kw):
+    """Canvas that the wind can take: how much of it stands in its colour attribute and is given out as a light of its own (group flap), so the page knows where to move the picture."""
+    m = cloth(name, col, stain, **kw); t = m.node_tree; b = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED"); a = t.nodes.new("ShaderNodeAttribute"); a.attribute_name = "Col"; t.links.new(a.outputs["Color"], b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = 1.0; return m
+def flap(P, w, mat):
+    m, n = P.shape[:2]; U, V = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, m)); o = K.mesh("flap", P.reshape(-1, 3), K.grid_faces(n, m), mat, np.repeat(np.clip(w, 0, 1).reshape(-1, 1), 3, 1), uv=np.stack([U, V], -1).reshape(-1, 2)); q = o.modifiers.new("s", "SUBSURF"); q.levels = q.render_levels = 1; o.lightgroup = "flap"; return o
+def back(W):
+    """The open back: two halves of the cover tied to the sides by hand, never alike, a ragged strip of it left hanging from the last hoop, a tailboard with snow on it."""
+    rg = random.Random(8); C = flapcloth("flapc", "#8f7d5c", "#4c3d2a", through=.44, seams=3, frost=.55); hemp = plain("hemp", "#b0935a", .95, vary=.3, scale=90, bump=.6); lerp = lambda a, b, t: a + (b - a) * t  # noqa: E731
+    # each half: where it hangs from the hoop, how its free edge swings to the tie, where it falls from there. u: 0 at the side, 1 at the free edge
+    for s, top, ctl, tie, foot, sd in ((-1, (-.10, 2.17), (-.80, 1.98), (-.955, 1.10), (-.70, .50), 3), (1, (.16, 2.16), (.78, 2.08), (1.00, .95), (.60, .60), 7)):
+        n, m, vt = 150, 150, .62; U, V = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, m)); t0 = math.acos(max(-1, min(1, top[0] / HWD))); a = lerp(math.pi * .985 if s < 0 else math.pi * .015, t0, U); Tx, Tz = HWD * np.cos(a), SIDE + 1.22 * np.maximum(0, np.sin(a)) ** .9
+        side = s * (HWD - .02); Kx, Kz = lerp(side, tie[0], U ** .8), tie[1] + .05 * np.sin(U * 3) - .02; mx, mz = (Tx + Kx) / 2, (Tz + Kz) / 2; ex, ez = (top[0] + tie[0]) / 2, (top[1] + tie[1]) / 2; Qx, Qz = mx + U ** 1.6 * (ctl[0] - ex) * 1.0, mz + U ** 1.6 * (ctl[1] - ez)
+        t = np.clip(V / vt, 0, 1); X = (1 - t) ** 2 * Tx + 2 * t * (1 - t) * Qx + t * t * Kx; Z = (1 - t) ** 2 * Tz + 2 * t * (1 - t) * Qz + t * t * Kz; w = np.clip((V - vt) / (1 - vt), 0, 1); fz = foot[1] + .07 * fbm(U * 3 + sd, U * 0 + 1, 3, sd) - .10 * (1 - U); X = X + (lerp(side, foot[0], U ** .9) - Kx) * (1 - (1 - w) ** 2.2); Z = Z + (fz - Kz) * w
+        near = np.exp(-((V - vt) / .10) ** 2); ph = 2 * math.pi * (8.3 * U + .35 * fbm(U * 2, V * 1.6 + sd, 3, 5)) + sd; amp = (.012 + .046 * smooth(.02, .35, V)) * (1 - .35 * near) * (.75 + .5 * fbm(U * 4, V * 2, 3, sd + 2)); wr = .016 * fbm(U * 5 + V * 3, V * 13 - U * 4, 4, sd) * (1 + near)
+        Y = Y1 + .055 + amp * np.cos(ph) + wr + .05 * w * U; X = X + .30 * amp * np.sin(ph) * (1 - U ** 6); fray = smooth(.955, 1, U); X = X - s * fray * (.018 * fbm(V * 26, V * 0 + sd, 4, 2) - .006); Z = Z + smooth(.955, 1, V) * .028 * fbm(U * 24, U * 0 + sd, 4, 4)
+        if s > 0: bl = smooth(.25, 1, U) * smooth(vt, 1, V); rise = smooth(.15, 1, U) ** 1.3 * w ** .8; X, Y, Z = X - .06 * bl, Y + .26 * bl, Z + .36 * rise + .035 * bl * np.sin(U * 7 + 1) - .07 * smooth(.75, 1, w) * U ** 3  # its rope has worked loose: the corner stands out in the wind
+        k = (smooth(.30, 1, U) * (.30 + .70 * smooth(.10, .5, V)) + .35 * smooth(.45, 1, V) * U) * (1 - .88 * near) * (.60 if s < 0 else .85); flap(np.stack([X, Y, Z], -1), np.where(V > vt, np.maximum(k, smooth(.1, 1, U) * w * (.7 if s < 0 else 1.0)), k), C)
+        for i in range(3): q = np.linspace(0, 2 * math.pi, 22); tube([(tie[0] - s * .005 + s * .085 - .115 * math.cos(x), Y1 + .05 + .088 * math.sin(x), tie[1] - .022 + .021 * i + .010 * math.sin(x * 2 + i)) for x in q], .0095, hemp, 7)
+        tube([(tie[0] + s * .19, Y1 + .02, tie[1] + .0), (s * (HWD - .03), Y1 - .01, tie[1] + .10)], .009, hemp, 7); x0 = tie[0] - s * .02
+        for dx, L in ((.0, .34), (.035, .24)): tube([(x0 - s * dx, Y1 - .045, tie[1]), (x0 - s * (dx + .02), Y1 - .062, tie[1] - L * .5), (x0 - s * (dx + .005), Y1 - .055, tie[1] - L)], .0072, hemp, 7)
+        for i in range(18): v = rg.uniform(.12, .97); j = int(v * (m - 1)); p = (X[j, -1], Y[j, -1], Z[j, -1]); L = rg.uniform(.012, .055); tube([p, (p[0] - s * L * .5, p[1], p[2] - L * .5), (p[0] - s * L * .55, p[1] + .004, p[2] - L)], .0011, hemp, 4)
+    # what is left of the middle: a strip that was cut away in a hurry
+    n, m = 340, 40; A = np.linspace(math.pi * .93, math.pi * .07, n); hx, hz = HWD * np.cos(A), SIDE + 1.22 * np.sin(A) ** .9; drop = .090 + .075 * fbm(hx * 2.3 + 1, hx * 0, 3, 4) + .020 * fbm(hx * 13, hx * 0, 3, 6) + .23 * np.exp(-((hx + .52) / .080) ** 2) ** .7 + .10 * np.exp(-((hx - .44) / .11) ** 2) + .05 * smooth(.6, 1.1, np.abs(hx)); S = np.linspace(0, 1, m)[:, None]
+    f = np.cos(hx * 34 + 2 * fbm(hx * 2, hx * 0, 2, 3)) * (.6 + .4 * fbm(hx * 5, hx * 0, 2, 8)); cx, cz = hx / HWD, (hz - SIDE) / 1.22; X, Z = hx - cx * drop * .55 * S, hz + .02 - np.maximum(cz, .45) * drop * S + .010 * fbm(hx * 40, hx * 0, 3, 5) * S ** 6; Y = Y1 - .030 + .030 * f * S ** .7 - .02 * S
+    flap(np.stack(np.broadcast_arrays(X, Y, Z), -1), S ** 1.4 * (.34 + .66 * np.exp(-((hx + .52) / .10) ** 2)), C)
+    for i in range(26): j = rg.randrange(8, n - 8); L = rg.uniform(.012, .06); p = (float(X[-1, j]), float(Y[-1, j]), float(Z[-1, j])); tube([p, (p[0] + rg.uniform(-.008, .008), p[1], p[2] - L)], .0015, hemp, 4)
+    for t in np.linspace(math.pi * .90, math.pi * .10, 21):  # laced to the hoop
+        x, z = over(t); c, q = math.cos(t), math.sin(t); tube([(x * .985 + .030 * c * math.cos(b) - .012 * q * b / 3, Y1 - .005 + .036 * math.sin(b), SIDE + (z - SIDE) * .985 + .030 * q * math.cos(b)) for b in np.linspace(0, 2 * math.pi, 14)], .0052, hemp, 6)
+    # the tailboard, and what the weather has left on it
+    Wx = wood("tail", "#22150c", "#573822", "#8a6440", along=0, rough=.75, wear=.4) if "wear" in wood.__code__.co_varnames else wood("tail", "#22150c", "#573822", "#8a6440", along=0, rough=.75)
+    for z, h, dx, lean in ((.445, .125, .0, .004), (.580, .118, .010, -.007), (.700, .108, -.012, .009)): plank((-HWD + .03 + dx, Y1 + .035, z - lean), (HWD - .03 + dx, Y1 + .035, z + lean), h, .036, up=(0, 1, 0), mat=Wx)
+    for x in (-.78, .02, .80): plank((x, Y1 + .008, .36), (x + .008, Y1 + .008, .745), .085, .026, up=(0, 1, 0), mat=wood("tailz", "#22150c", "#573822", "#8a6440", along=2, rough=.75)); [K.lump((x + .004, Y1 - .008, z), (.011, .008, .011), K.iron(), .03) for z in (.45, .58, .70)]
+    U, V = np.meshgrid(np.linspace(-1, 1, 420), np.linspace(-1, 1, 14)); h = np.clip(.030 + .052 * fbm(U * 4.2 + 2, V * .2, 4, 6) + .02 * smooth(.45, 1, np.abs(U)), 0, .09) * (1 - V ** 2) ** .6; K.mesh("ledge", np.stack([U * (HWD - .06), Y1 + .035 + V * (.030 + .35 * h), .752 + .009 * U + h - .004 * (h < .004)], -1).reshape(-1, 3), K.grid_faces(420, 14), K.snowy("snow"), np.ones((420 * 14, 3)) * K.SNOW)
+    # a blanket hung over it to dry, a coil of rope
+    n, m = 90, 120; U, S = np.meshgrid(np.linspace(0, 1, n), np.linspace(-1, 1, m)); L = np.where(S < 0, .23, .40) * np.abs(S); k = smooth(0, .12, np.abs(S)); fold = .013 * np.sin(U * 21 + 1.2 * S) * k + .008 * fbm(U * 4, S * 3, 3, 2)
+    K.blanket(np.stack([-.60 + .37 * U + .02 * S * (U - .5), Y1 + .035 + np.sign(S) * (.026 + .010 * k) + fold, .775 + .012 * (1 - k) - L * k + .012 * np.sin(U * 6)], -1), cloth("wool2", "#6a4a3a", "#3a271e", through=0, stripe="#a08a62"), .012)
+    for i in range(7): r_ = .082 + .006 * math.sin(i * 2.2); tube([(.47 + r_ * math.cos(b) * .92, Y1 - .020 - .010 * i * .6, .655 + .012 * math.sin(i) + r_ * 1.25 * math.sin(b)) for b in np.linspace(0, 2 * math.pi, 26)], .0085, hemp, 7)
 def bookrow(to, u0, u1, z, r, face):
     """Books of every size, gilt bands on the spines, some leaning, some lying."""
     u = u0; gilt = K.plain("gilt", "#c9952f", .28, metal=1.0, vary=.15); page = plain("pagee", "#cdbd94", .95, vary=.2, scale=120)
@@ -42,10 +76,9 @@ def inside():
     r = random.Random(4); W = wood("wag", "#2a1a0f", "#6b4526", "#a37746", along=1, rough=.6); Wx = wood("wagx", "#2a1a0f", "#6b4526", "#a37746", along=0, rough=.6); Wz = wood("wagz", "#2a1a0f", "#6b4526", "#a37746", along=2, rough=.6); hemp = plain("hemp", "#b0935a", .95, vary=.3, scale=90, bump=.6)
     plank((0, Y0, FL - .05), (0, Y1, FL - .05), 2 * HWD, .02, mat=plain("under", "#0c0806", 1))  # no light through the floor
     for i in range(13): x = -HWD + .10 + i * (2 * HWD - .1) / 12.4; plank((x, Y0, FL), (x, Y1 + .06, FL), .196, .035, mat=W)
-    plank((-HWD, Y1 + .03, FL + .14), (HWD, Y1 + .03, FL + .14), .30, .04, up=(0, 1, 0), mat=Wx)  # the tailboard
     for s in (-1, 1):
         face = 90 if s < 0 else -90; x0 = s * (HWD - .03); to = lambda u, o, z, s=s, x0=x0: (x0 - s * o, 1.02 + u, FL + z)  # noqa: E731
-        L0, L1 = -1.75, 2.30; zs = (.06, .43, .78) if s < 0 else (.43, .78); hi = 1.12
+        L0, L1 = -1.75, 1.90; zs = (.06, .43, .78) if s < 0 else (.43, .78); hi = 1.12
         for z in zs + (hi,): plank(to(L0, .13, z - .012), to(L1, .13, z - .012), .26, .024, mat=W)
         for u in np.linspace(L0, L1, 5): plank(to(u, .13, 0), to(u, .13, hi), .26, .026, up=(0, 1, 0), mat=Wz)
         cut = np.linspace(L0, L1, 5)
@@ -57,7 +90,7 @@ def inside():
                 if (j + k + (s > 0)) % 4 == 0:
                     for q in range(3): (R.bottle if q % 2 else R.crock)(to(cut[k + 1] - .27 + .10 * q, .15, z), .036, .15 + .02 * q)
         # along the top of the shelf
-        for u, k in ((-1.2, 0), (-.55, 1), (.15, 2), (.75, 3), (1.35, 4), (1.95, 0)):
+        for u, k in ((-1.2, 0), (-.55, 1), (.15, 2), (.75, 3), (1.35, 4)):
             p = to(u, .13, hi)
             if (k + (s > 0)) % 5 == 0: R.crock(p, .062, .13, "#7a5a40")
             elif (k + (s > 0)) % 5 == 1: [R.book(to(u + r.uniform(-.02, .02), .13, hi + .036 * i), .034, .15, .21, r.choice(BOOKS), rot=face + r.uniform(-20, 20), flat=True) for i in range(3)]
@@ -181,6 +214,6 @@ def main():
     start(); K.seed(17); cover(); inside()
     P = {"main": (30, WARM), "board": (5.5, (1, .54, .22)), "shelf0": (4.2, (1, .50, .19)), "shelf1": (3.4, (1, .50, .19)), "chest": (2.4, (1, .50, .19))}
     for f in K.FLAMES: w, c = P[f["group"]]; flame(f["at"], f["size"], 14, w, c, f["group"]); mark(f["group"], f["at"])
-    hide(area((0, Y1 + .35, 1.45), (0, .6, .9), 60, (1, 1, 1), 1.7, 1.25, "day")); hide(area((-.5, Y1 + 1.2, 2.6), (.2, 1.0, .5), 26, (1, 1, 1), .8, .6, "day", 40))
-    shoot("inside", (.0, -1.05, 1.42), (0, 3.4, .88), 74, ["day", "main", "board", "shelf0", "shelf1", "chest"], samples=56, world=(0, 0, 0), world_group="day", clear=True)
+    hide(area((0, Y1 + .35, 1.45), (0, .6, .9), 70, (1, 1, 1), 2.0, 1.4, "day")); hide(area((-.5, Y1 + 1.2, 2.6), (.2, 1.0, .5), 26, (1, 1, 1), .8, .6, "day", 40))
+    shoot("inside", (.0, -1.05, 1.42), (0, 3.4, .88), 74, ["day", "main", "board", "shelf0", "shelf1", "chest", "flap"], samples=56, world=(0, 0, 0), world_group="day", clear=True)
 main()

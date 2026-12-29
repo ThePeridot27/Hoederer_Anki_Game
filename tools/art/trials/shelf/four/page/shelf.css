@@ -24,6 +24,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .over { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .over .hov { opacity: 0; transition: opacity .7s ease-out; } .over .hov.on { opacity: 1; transition: opacity .35s ease-out; }
 .over .form { fill: none; stroke: #c9d8ff; stroke-opacity: .40; stroke-width: 1; stroke-linecap: round; }
+.over .stay { opacity: 0; transition: opacity 1.2s; } .over[data-theme="sky"] .stay { opacity: 1; } .over .stay .form { stroke-opacity: .30; opacity: 0; transition: opacity 3.2s ease-in-out; } .over .stay .form.on { opacity: 1; } .over[data-theme] .stay.off { opacity: 0; }
 .over text { text-anchor: middle; paint-order: stroke; stroke: rgba(5,9,24,.62); stroke-width: 3.5px; stroke-linejoin: round; }
 .over .nm { font-family: "Fell", var(--text); font-size: 18px; letter-spacing: .02em; fill: #e6edff; fill-opacity: .92; } .over .tp { font-family: var(--ui); font-size: 15px; letter-spacing: .03em; fill: #bccae8; fill-opacity: .92; }
 .over .way { opacity: 0; transition: opacity 1.2s; } .over[data-theme="wagon"] .way { opacity: 1; }
@@ -61,12 +62,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .card.in .body { animation: lay .42s cubic-bezier(.2,.7,.2,1); }
 @keyframes lay { from { opacity: 0; transform: translateY(calc(16 * var(--u))); } }
 
-/* the sky: a sheet of a star chart, ink the colour of the night, ruled in gold */
-.t-sky { --x: 306; --w: 668; --pad: calc(26 * var(--u)) calc(44 * var(--u)) calc(22 * var(--u)); --c1: #f6ecd4; --c2: #b9c3dc; --rule: rgba(214,186,122,.30); filter: drop-shadow(0 calc(12 * var(--u)) calc(26 * var(--u)) rgba(2,5,14,.75)); }
-.t-sky .body { border-radius: calc(4 * var(--u)); background: radial-gradient(120% 130% at 78% 0, #1c2c4c, #131f3a 45%, #0d162b); }
-.t-sky .body::before { content: ""; position: absolute; inset: calc(9 * var(--u)); border: 1px solid rgba(214,180,106,.62); outline: 1px solid rgba(214,180,106,.24); outline-offset: calc(-5 * var(--u)); border-radius: calc(2 * var(--u)); pointer-events: none; }
-.t-sky .stars { color: #f0c674; }
-.t-sky { --gap: 74; } .t-sky .mark { right: calc(18 * var(--u)); top: calc(-30 * var(--u)); width: calc(100 * var(--u)); }
+/* the sky: a sheet out of a star atlas, parchment, its edge ruled off in degrees */
+.t-sky { --x: 306; --w: 668; --pad: calc(33 * var(--u)) calc(48 * var(--u)) calc(27 * var(--u)); --c1: #26201c; --c2: #5b4a3a; --rule: rgba(60,50,45,.28); --gap: 150; filter: drop-shadow(0 calc(12 * var(--u)) calc(26 * var(--u)) rgba(2,5,14,.75)); }
+.t-sky .body { border-radius: calc(3 * var(--u)); background: radial-gradient(130% 110% at 55% 0, #f1e6c9, #e5d7b2 68%, #d5c296); }
+.t-sky .body::before { content: ""; position: absolute; inset: calc(9 * var(--u)); border: 1px solid rgba(38,50,82,.62); outline: 1px solid rgba(38,50,82,.42); outline-offset: calc(-7 * var(--u)); pointer-events: none; }
+.t-sky .body::after { content: ""; position: absolute; inset: calc(11.5 * var(--u)); pointer-events: none; --d: rgba(38,50,82,.52); --s: calc(26 * var(--u)); --t: calc(2.4 * var(--u)); background: repeating-linear-gradient(90deg, var(--d) 0 calc(var(--s) / 2), transparent 0 var(--s)) top / 100% var(--t) no-repeat, repeating-linear-gradient(90deg, transparent 0 calc(var(--s) / 2), var(--d) 0 var(--s)) bottom / 100% var(--t) no-repeat, repeating-linear-gradient(0deg, var(--d) 0 calc(var(--s) / 2), transparent 0 var(--s)) left / var(--t) 100% no-repeat, repeating-linear-gradient(0deg, transparent 0 calc(var(--s) / 2), var(--d) 0 var(--s)) right / var(--t) 100% no-repeat; }
+.t-sky .stars { color: #a5371f; }
+.t-sky .mark { right: calc(20 * var(--u)); top: calc(-44 * var(--u)); width: calc(168 * var(--u)); }
 
 /* the garden: a sheet out of a herbarium, a wooden slip stuck behind it */
 .t-garden { --x: 306; --w: 668; --pad: calc(30 * var(--u)) calc(44 * var(--u)) calc(24 * var(--u)); --c1: #1f2c19; --c2: #465533; --rule: rgba(60,80,45,.30); filter: drop-shadow(0 calc(14 * var(--u)) calc(22 * var(--u)) rgba(4,8,3,.65)); }
@@ -93,7 +95,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .t-records .top { justify-content: flex-end; } .t-records.three .top { position: absolute; }
 
 /* below the stage: only for trying it out */
-.set { justify-content: flex-start; color: var(--ink-2); } .set label { display: flex; align-items: center; gap: 9px; white-space: nowrap; } .set input[type="number"], .set select { font: inherit; color: var(--ink); background: #1c1716; border: 1px solid var(--line); border-radius: 6px; min-height: 40px; padding: 0 8px; } .set input[type="number"] { width: 74px; } .vol input { width: 120px; accent-color: var(--ember); height: 32px; } .more { display: flex; gap: 8px; }
+.set { justify-content: flex-start; color: var(--ink-2); } .set label { display: flex; align-items: center; gap: 9px; white-space: nowrap; } .set input[type="number"], .set select { font: inherit; color: var(--ink); background: #1c1716; border: 1px solid var(--line); border-radius: 6px; min-height: 40px; padding: 0 8px; } .set input[type="number"] { width: 74px; } .vol input { width: 120px; accent-color: var(--ember); height: 32px; } .more { display: flex; gap: 8px; align-items: center; }
 .bench { padding: 14px 20px 22px; display: grid; gap: 14px; }
 .day { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
 .lab { color: var(--ink-2); } .today { font-family: var(--text); font-size: 25px; line-height: 1.2; }
@@ -111,5 +113,5 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (max-width: 760px) {
   main { min-width: 0; width: 100%; }
   .stage { aspect-ratio: auto; padding-bottom: 14px; --al: 0; --ar: 0; } .stage canvas { position: relative; inset: auto; height: auto; aspect-ratio: 1280 / 680; } .over { bottom: auto; height: auto; aspect-ratio: 1280 / 680; } .shade { display: none; } .hud { position: static; padding: 8px 14px 0; font-size: 15px; } #deck { font-size: 16px; }
-  .card { position: relative; left: auto; bottom: auto; width: auto; margin: 14px 12px 0; --u: .74px; } .t-garden { margin-top: 48px; } .t-garden .slip { right: -2px; } .t-garden .tag { right: -8px; } .card.open .text { max-height: none; } .acts { position: relative; left: 0; right: 0; bottom: auto; margin-top: 16px; --u: .92px; flex-wrap: wrap; } .bench { padding: 14px 12px 24px; }
+  .card { position: relative; left: auto; bottom: auto; width: auto; margin: 14px 12px 0; --u: .74px; } .t-sky { margin-top: 44px; } .t-garden { margin-top: 48px; } .t-garden .slip { right: -2px; } .t-garden .tag { right: -8px; } .card.open .text { max-height: none; } .acts { position: relative; left: 0; right: 0; bottom: auto; margin-top: 16px; --u: .92px; flex-wrap: wrap; } .bench { padding: 14px 12px 24px; }
 }

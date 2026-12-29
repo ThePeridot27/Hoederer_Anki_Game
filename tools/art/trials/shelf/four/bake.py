@@ -11,8 +11,8 @@ def save(key, im, q=86, k=.08, pc=99.97):
     im = glare(np.maximum(im.astype(np.float32), 0), k); im = im if im.shape[1] == W else cv2.resize(im, (W, H), interpolation=cv2.INTER_CUBIC).clip(0)
     top = float(np.clip(np.percentile(im, pc), .05, 12)); v = np.clip(im / top, 0, 1) ** (1 / 3); v = v * 255 + np.random.default_rng(1).random(v.shape[:2])[..., None] - .5
     Image.fromarray(np.clip(v + .5, 0, 255).astype(np.uint8)).save(f"{OUT}/{key}.webp", quality=q, method=6); ix[key] = {"top": round(top, 4)}; print(key, round(top, 3), os.path.getsize(f"{OUT}/{key}.webp") // 1024, "KB", flush=True)
-def aux(key, z, open_, out):
-    d = np.clip(np.log2(np.clip(z, .5, 400) / .5) / np.log2(800), 0, 1); a = np.stack([d, open_, out], -1); a = cv2.resize(a.astype(np.float32), (W, H)); Image.fromarray((a * 255 + .5).astype(np.uint8)).save(f"{OUT}/{key}.webp", quality=92, method=6); print(key, os.path.getsize(f"{OUT}/{key}.webp") // 1024, "KB")
+def aux(key, z, open_, out, lossless=False):
+    d = np.clip(np.log2(np.clip(z, .5, 400) / .5) / np.log2(800), 0, 1); a = np.stack([d, open_, out], -1); a = cv2.resize(a.astype(np.float32), (W, H)); Image.fromarray((a * 255 + .5).astype(np.uint8)).save(f"{OUT}/{key}.webp", **(dict(lossless=True, quality=100) if lossless else dict(quality=92)), method=6); print(key, os.path.getsize(f"{OUT}/{key}.webp") // 1024, "KB")
 def part(key, im, q=82, k=.06, pc=99.9):
     """A piece of a picture, kept at the size it has."""
     im = glare(np.maximum(im.astype(np.float32), 0), k); top = float(np.clip(np.percentile(im, pc), .02, 14)); v = np.clip(im / top, 0, 1) ** (1 / 3) * 255 + np.random.default_rng(1).random(im.shape[:2])[..., None] - .5
@@ -32,7 +32,11 @@ def skyset():
     for k in skies.KINDS: print(k, part("air_" + k, skies.make(k, 672, 510), 86, 0, 99.98), "KB")
 def inside():
     L, m = load("inside"); h, w = L["a"].shape; k = np.zeros((h, w), np.float32); cv2.fillPoly(k, [(np.array([(829, 80), (1066, 67), (1057, 194), (833, 195)]) * (w / 1280, h / 680)).astype(np.int32)], 1.0); k = 1 + 1.0 * cv2.GaussianBlur(k, (0, 0), 1.6)[..., None]  # the map has to be read: a little more light than it gets
-    [save("inside_" + g, L[g] * k) for g in ("day", "main", "board", "shelf0", "shelf1", "chest")]; aux("inside_aux", L["z"], 1 - L["a"], 0 * L["a"]); ix["inside"] = m["marks"]
+    from scipy.ndimage import distance_transform_edt as edt
+    a = np.clip(L["a"], 0, 1).astype(np.float32); f = np.clip((L["flap"][..., 0].astype(np.float32) / np.maximum(a, .2) - .05) / .55, 0, 1) * (a > .3); f = cv2.GaussianBlur(cv2.medianBlur(f, 5), (0, 0), 1.2 * w / 1600)
+    solid = (a > .5) & (cv2.dilate((f > .06).astype(np.uint8), np.ones((5, 5))) == 0); d, at = edt(f < .06, return_indices=True); r = 44 * w / 1600; ext = f[at[0], at[1]] * np.clip(1 - d / r, 0, 1) ** 1.3 * (a < .5); f = cv2.GaussianBlur(np.maximum(f, ext), (0, 0), 2.6 * w / 1600) * (1 - cv2.GaussianBlur(solid.astype(np.float32), (0, 0), .8))  # the air beside a loose edge belongs to it: that is where it moves to
+    op = 1 - a; halo = (cv2.GaussianBlur(op, (0, 0), 16 * w / 1600) * .6 + cv2.GaussianBlur(op, (0, 0), 52 * w / 1600) * .5) * a; L["day"] = L["day"] + halo[..., None] * .16  # what is bright outside runs a little over the edge of the canvas
+    [save("inside_" + g, L[g] * k) for g in ("day", "main", "board", "shelf0", "shelf1", "chest")]; aux("inside_aux", L["z"], op, f, lossless=True); ix["inside"] = m["marks"]
 def rec(v):
     L, m = load("records" + v); h, w = L["a"].shape; W3 = np.array((.2126, .7152, .0722), np.float32)
     if v == "E": # what stands at the edge of the left shelves gets the light of the door full in the face: hold it back there

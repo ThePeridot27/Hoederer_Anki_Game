@@ -9,7 +9,8 @@
   function tint(bv) { for (var i = 1; i < TINT.length; i++) if (bv <= TINT[i][0] || i === TINT.length - 1) { var a = TINT[i - 1], b = TINT[i], k = Math.min(1, Math.max(0, (bv - a[0]) / (b[0] - a[0]))); return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k]; } }
   function seg(px, py, a, b) { var dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? Math.min(1, Math.max(0, ((px - a[0]) * dx + (py - a[1]) * dy) / l)) : 0; return Math.hypot(px - a[0] - dx * t, py - a[1] - dy * t); }
   function mags(q) { return Math.min.apply(null, q[2].map(function (s) { return s[2]; })); }
-  /** topics: [{name, have, all}]. line: how far down the sky is open, 64 columns. Another seed, another sky. */
+  /** Every constellation stands upright, as one sees it from Slovenia when it is highest (north up, east to the left); only where it stands and which ones there are is dealt.
+      topics: [{name, have, all}]. line: how far down the sky is open, 64 columns. Another seed, another sky. */
   function deal(topics, seed, line) {
     var r = rng(seed), n = Math.max(10 + Math.floor(r() * 5), Math.min(16, topics.length)), give = topics.map(function () { return 1; }), i, j, k;
     if (topics.length > 16) { var big = topics.map(function (t, i) { return i; }).sort(function (a, b) { return topics[b].all - topics[a].all; }).slice(0, 16); give = topics.map(function (t, i) { return big.indexOf(i) < 0 ? 0 : 1; }); }
@@ -20,17 +21,17 @@
     bag.sort(function (a, b) { return b[1] - a[1]; }); want.sort(function () { return r() - .5; });
     var floor = function (x) { return Math.min(430, line[Math.max(0, Math.min(63, Math.floor(x / 20)))] - 16); };
     bag.forEach(function (q, b) {
-      var size = (24 + 18 * Math.sqrt(q[1])) * (.92 + .22 * r()), best = null, score = -1e9;
+      var size = 24 + 18 * Math.sqrt(q[1]), best = null, score = -1e9;
       for (var go = 0; go < 420; go++) {
         if ((go === 200 || go === 310) && score < 0) size *= .84;
-        var a = (r() * 2 - 1) * 1.25, c = Math.cos(a), s = Math.sin(a), x = 50 + r() * (W - 100), y = 60 + r() * 350, P = q[2].map(function (p) { return [x + (p[0] * c - p[1] * s) * size, y + (p[0] * s + p[1] * c) * size]; }), ok = 1e9, hid = 0;
+        var x = 50 + r() * (W - 100), y = 60 + r() * 350, P = q[2].map(function (p) { return [x + p[0] * size, y + p[1] * size]; }), ok = 1e9, hid = 0;
         for (i = 0; i < P.length && ok > -200; i++) { var p = P[i]; ok = Math.min(ok, p[0] - 26, W - 26 - p[0], p[1] - 46, floor(p[0]) - p[1]); if (p[0] > 280 && p[0] < 1000 && p[1] > 205) hid++; }
         if (ok < 0) ok = ok * 4 - 100; else ok = 40; ok -= 90 * hid / P.length;
         for (k = 0; k < out.length && ok > score; k++) { var o = out[k], near = 1e9; for (i = 0; i < P.length; i++) { for (j = 0; j < o.L.length; j++) near = Math.min(near, seg(P[i][0], P[i][1], o.P[o.L[j][0]], o.P[o.L[j][1]])); } for (j = 0; j < o.P.length; j++) for (i = 0; i < q[3].length; i++) near = Math.min(near, seg(o.P[j][0], o.P[j][1], P[q[3][i][0]], P[q[3][i][1]])); ok = Math.min(ok, near < 30 ? near * 3 - 120 : Math.min(near, 95) - 20); }
-        if (ok > score) { score = ok; best = { P: P, c: c, s: s, x: x, y: y, size: size }; }
+        if (ok > score) { score = ok; best = { P: P, x: x, y: y, size: size }; }
       }
       if (!best || score < -60) return; var w = want[out.length]; if (!w) return;
-      var M = function (p) { return [best.x + (p[0] * best.c - p[1] * best.s) * best.size, best.y + (p[0] * best.s + p[1] * best.c) * best.size]; };
+      var M = function (p) { return [best.x + p[0] * best.size, best.y + p[1] * best.size]; };
       out.push({ name: q[0], topic: w[0], part: w[1], of: w[2], P: best.P, L: q[3], stars: q[2].map(function (p, i) { return best.P[i].concat([p[2], tint(p[3])]); }), extra: q[4].map(function (p) { return M(p).concat([p[2], tint(p[3])]); }) });
     });
     // whatever found no room leaves its topic to the others of the same one; a topic without any takes the place of a third or second one

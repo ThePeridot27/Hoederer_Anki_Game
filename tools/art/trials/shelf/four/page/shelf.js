@@ -79,9 +79,10 @@
       " vec2 q = uv - .5; c *= 1. - .55 * dot(q, q); c = film(max(c, 0.) * uEx); float g = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uT * 5.588, vec2(.06711056, .00583715)))) - .5; o = vec4(c + g * .012, al); }");
     // the wagon: its inside, and through the open back the road, a picture with its depth: rolling moves every thing by how far away it is
     program("wagon", "in vec2 a; out vec2 uv; void main() { uv = vec2(a.x * .5 + .5, .5 - a.y * .5); gl_Position = vec4(a, 0., 1.); }",
-      "in vec2 uv; out vec4 o; uniform vec3 uG[" + N + "], uAmb, uSun, uLamp, uFog, uAir, uSway; uniform vec4 uWin; uniform vec2 uRoll; uniform float uEx, uExO, uA, uT, uTime, uHaze, uMist; uniform sampler2D uAux, uR0, uR1, uR2, uRA, uS; " + decl6 + NOISE + FILM +
+      "in vec2 uv; out vec4 o; uniform vec3 uG[" + N + "], uAmb, uSun, uLamp, uFog, uAir, uSway; uniform vec4 uWin; uniform vec2 uRoll; uniform vec4 uWind; uniform float uEx, uExO, uA, uT, uTime, uHaze, uMist; uniform sampler2D uAux, uR0, uR1, uR2, uRA, uS; " + decl6 + NOISE + FILM +
       "vec3 cu(sampler2D s, vec2 p) { vec3 v = texture(s, p).rgb; return v * v * v; } float far(vec2 p) { return .5 * exp2(texture(uRA, p).r * 9.6439); }" +
-      "void main() { vec3 c = vec3(0.), v;" + pick6 + " float open = texture(uAux, uv).g; if (open > .004) { vec2 q = (uv - uWin.xy) / (uWin.zw - uWin.xy), hor = vec2(.5, .48); float cs = cos(uSway.z), sn = sin(uSway.z); vec2 r = q - hor; r = vec2(r.x * cs - r.y * sn * .757, r.x * sn / .757 + r.y * cs) + uSway.xy; vec2 s = r;" +
+      "void main() { vec3 c = vec3(0.), v; vec2 scr = uv; float fw = texture(uAux, scr).b, sh = 0.; vec2 at = scr; if (fw > .01 && uWind.x > 0.) { float t = uWind.y, s = scr.x < .5 ? -1. : 1., q = scr.y * 21. + scr.x * s * 9.; float a = sin(q - t * 3.1 + 1.7 * sin(t * .53 + s)), b = sin(q * 1.9 - t * 4.7 + s * 2.), e = sin(q * 3.1 - t * 10.6) * uWind.x * fw * fw; vec2 d = vec2((.55 * a + .28 * b + .20 * e) * .0098 + uWind.z * s * .0045, (.55 * b - .40 * a + .30 * e) * .0078 - uWind.z * .0030 * step(.42, scr.y)); at = scr + d * fw * uWind.x; sh = (cos(q - t * 3.1 + 1.7 * sin(t * .53 + s)) * .30 + .16 * b) * fw * uWind.x; }" +
+      "{ vec2 uv = at;" + pick6 + " } c *= 1. + sh; float open = texture(uAux, at).g; if (open > .004) { vec2 q = (uv - uWin.xy) / (uWin.zw - uWin.xy), hor = vec2(.5, .48); float cs = cos(uSway.z), sn = sin(uSway.z); vec2 r = q - hor; r = vec2(r.x * cs - r.y * sn * .757, r.x * sn / .757 + r.y * cs) + uSway.xy; vec2 s = r;" +
       " if (uRoll.x != 0.) for (int i = 0; i < 4; i++) { float z = far(clamp(hor + s, .002, .998)); s = r * clamp((z + uRoll.x) / z, .30, 1.6); } vec2 p = clamp(hor + s, .002, .998); vec4 x = texture(uRA, p); float z = .5 * exp2(x.r * 9.6439);" +
       " vec3 w = cu(uR0, p) * uAmb + cu(uR1, p) * uSun + cu(uR2, p) * uLamp; float land = 1. - x.g, nz = uMist > 0. ? fb(vec2(p.x * 3.4 + uTime * .016, p.y * 7. - uTime * .003)) : .5; float f = 1. - exp(-max(z - 12., 0.) * uHaze * (1. + uMist * (nz - .5) * 2.6) / 100.); w = w * (1. - f) + uFog * f * land; float hz = clamp(uHaze / 4., 0., .8); vec2 k = p + vec2(uTime * .0004, 0.); w += mix(cu(uS, clamp(k, .002, .998)) * uAir, uFog, hz) * x.g;" +
       " if (uRoll.y > 0.) { float l = length(r), a = atan(r.y, r.x); vec2 u = vec2(cos(a), sin(a)); float st = fb(u * 2.3 + vec2(0., log(l + .05) * 1.5 + uTime * .9)) * .6 + fb(r * 5. + vec2(uTime * .5, -uTime * .3)) * .4; float veil = clamp(uRoll.y * (1.02 + 1.1 * (st - .5) * (1. - uRoll.y)), 0., 1.); vec3 wt = uFog * (1.08 + .62 * (st - .5)) + .006; float go = uRoll.y; for (int i = 0; i < 9; i++) { float fi = float(i), z = mod(uTime * 4.0 + fi * 2.9, 26.) + 1.6, X = (mod(fi, 2.) < .5 ? -1. : 1.) * (1.6 + 2.0 * h2(vec2(fi, 3.))), k = .42 * .7536 * 2. * z; float cx = X / k, hw = (.15 + .12 * h2(vec2(fi, 9.))) / k; float t = smoothstep(hw * 1.25 + .004, hw * .8, abs(r.x - cx - .02 * sin(r.y * 6. + fi) / z)) * smoothstep(1.55 / (k * .757) + .02, 1.40 / (k * .757), r.y) * exp(-z * .060) * smoothstep(1.6, 3., z) * smoothstep(28., 20., z); wt = mix(wt, uFog * .30, t * .8 * go); } w = mix(w, wt, veil); }" +
@@ -191,7 +192,7 @@
     var pr = use("wagon"), h = hourNow(), a = rd.at, q = "road_" + a.name + "_", r = rolling(), w = IX.window, o = hourOf(a), f = rd.from ? ROADS.expose[rd.from.q] : 0, k = ss(2.4, 5, rd.roll ? rd.roll.t : 9), T = function (n) { return IX[n] ? IX[n].top : 0; }, mul = function (v, m) { return v.map(function (x) { return x * m; }); };
     attr(pr, "a", buf.quad, 2); blend(alpha); lights(pr, "wagon", 1, "A", g); bind(pr.u.uAux, 6, "inside_aux"); bind(pr.u.uR0, 7, q + "amb"); bind(pr.u.uR1, 8, q + "sun"); bind(pr.u.uR2, 9, IX[q + "lamps"] ? q + "lamps" : q + "sun"); bind(pr.u.uRA, 10, q + "aux"); bind(pr.u.uS, 11, "air_" + o.sky);
     gl.uniform3fv(pr.u.uAmb, mul(o.amb, T(q + "amb"))); gl.uniform3fv(pr.u.uSun, mul(o.sun, T(q + "sun"))); var lamp = IX[q + "lamps"] ? o.lamps * T(q + "lamps") * lampLife(a, t) : 0; gl.uniform3f(pr.u.uLamp, lamp, lamp, lamp); gl.uniform3fv(pr.u.uFog, h.fog); gl.uniform3f(pr.u.uAir, T("air_" + o.sky), T("air_" + o.sky), T("air_" + o.sky));
-    gl.uniform4f(pr.u.uWin, w[0], w[1], w[2], w[3]); gl.uniform2f(pr.u.uRoll, r.d, r.veil); gl.uniform3fv(pr.u.uSway, r.sway); gl.uniform1f(pr.u.uHaze, o.haze); gl.uniform1f(pr.u.uMist, (LIFE[a.name] || {}).mist || 0); gl.uniform1f(pr.u.uTime, t); gl.uniform1f(pr.u.uT, tick); gl.uniform1f(pr.u.uEx, P.wagon.ex); gl.uniform1f(pr.u.uExO, f ? f + (ROADS.expose[a.q] - f) * k : ROADS.expose[a.q]); gl.uniform1f(pr.u.uA, alpha); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.uniform4f(pr.u.uWin, w[0], w[1], w[2], w[3]); gl.uniform2f(pr.u.uRoll, r.d, r.veil); var gu = gustNow(t); gl.uniform4f(pr.u.uWind, gu, t, .4 + .6 * gu, 0); gl.uniform3fv(pr.u.uSway, r.sway); gl.uniform1f(pr.u.uHaze, o.haze); gl.uniform1f(pr.u.uMist, (LIFE[a.name] || {}).mist || 0); gl.uniform1f(pr.u.uTime, t); gl.uniform1f(pr.u.uT, tick); gl.uniform1f(pr.u.uEx, P.wagon.ex); gl.uniform1f(pr.u.uExO, f ? f + (ROADS.expose[a.q] - f) * k : ROADS.expose[a.q]); gl.uniform1f(pr.u.uA, alpha); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
   // ---------- what lives on the road ----------
@@ -201,6 +202,9 @@
     forest: {}, lake: { gust: 1 }, pass: { gust: 1 }, mill: { smoke: [2, 9, 2.6, .34, .05], sails: 6.2 },
     village: { smoke: [34, 8, 2.2, .30, .05] }, meadow: { smoke: [1, 9, 2.4, .32, .05] }, sea: { smoke: [6, 6, 1.9, .28, .05], glint: 1, birds: ["gulls", 7, 16, 2.6, 3], pale: 1 }, feast: { smoke: [20, 5, 1.6, .26, .055], spark: 1 }
   };
+  // how much the wind takes the canvas at the back: it comes in gusts and lets go again
+  var WIND = { burnt: .65, field: .85, wood: .30, graves: .45, farm: .70, bridge: .85, marsh: .45, tower: 1.05, forest: .30, lake: .60, pass: 1.10, mill: .60, village: .35, meadow: .45, sea: .85, feast: .30 };
+  function gustNow(t) { var a = WIND[rd.at.name] || .5, r = rolling(), k = ss(.34, .80, n1(t * .16, 41)) * .80 + .20 * n1(t * .5, 43); if (rd.from) a += ((WIND[rd.from.name] || .5) - a) * (1 - ss(2.4, 5, rd.roll ? rd.roll.t : 9)); return now.calm ? 0 : a * (.16 + .84 * k) + .75 * r.env; }
   // a lamp in an empty house does not burn like others
   function lampLife(a, t) { if (a.name === "farm") { if (!now.odd) return flick(t, 21, .12); var q = (t * .031 + .4) % 1; return flick(t, 21, .22) * (q > .90 && q < .955 ? .05 + .95 * Math.min(1, Math.abs(q - .9275) / .0275) * .5 : 1); } return a.name === "burnt" ? flick(t, 21, .30) : flick(t, 21, .07); }
   function outside(t, px) {
@@ -231,7 +235,7 @@
       var add = function (p, dim) { var m = p[2], a = Math.min(1.75, Math.pow(10, -.4 * (m - 2.2) * .62)) * dim; if (a < .10) return; S.push(p[0] / 1280, p[1] / 680, a, k, r(), r(), p[3][0], p[3][1], p[3][2]); }; o.stars.forEach(function (p) { add(p, 1); }); o.extra.forEach(function (p) { add(p, .8); });
       o.L.forEach(function (l) { var A = o.P[l[0]], B = o.P[l[1]], w = r(); [[0, -1], [1, -1], [0, 1], [0, 1], [1, -1], [1, 1]].forEach(function (q) { H.push(A[0], A[1], B[0], B[1], q[0], q[1], k, w); }); });
     });
-    buf.star = make(new Float32Array(S)); buf.starN = S.length / 9; buf.haze = make(new Float32Array(H)); buf.hazeN = H.length / 8; if (over) over.hover(null);
+    buf.star = make(new Float32Array(S)); buf.starN = S.length / 9; buf.haze = make(new Float32Array(H)); buf.hazeN = H.length / 8; full.length = 0; full.due = 0; full.on = false; if (over) { over.show(null); over.hover(null); over.forms(figs); }
   }
   var falls = { list: [], next: 40, seed: 1 };
   /** One, two or three, one shortly after the other: 60, 30 and 10 in a hundred. Each somewhere else, its own way. */
@@ -269,7 +273,7 @@
       else { A(); bits(name, stage, 2, 90, [0, .5, .8, 1, 1][stage - 1], { a: [-1.4, .8, .7], b: [1.7, 6, 2.5], col: [1, .80, .42] }, t, px); N(); }
       if (stage === 5) bits(name, stage, 5, 26, 1, { a: [-1.2, 1.4, .1], b: [1.4, 5.5, 2.7], col: [.93, .90, .84] }, t, px);
     } else if (name === "wagon") {
-      outside(t, px); A(); bits(name, stage, 2, 50, 1, { a: [-.9, .3, .8], b: [.9, 3, 2], col: [1, .74, .38] }, t, px); N(); steam(name, stage, t, px);
+      outside(t, px); var hh = hourNow(), fl = Math.min(1, hh.fall + hh.ash * .7); if (fl > .05) bits(name, stage, 1, Math.round(16 + 34 * fl), 1, { at: [0, 3.02, 2.0], col: hh.ash > hh.fall ? [.36, .32, .30] : [.80, .78, .78] }, t * .8, px); A(); bits(name, stage, 2, 50, 1, { a: [-.9, .3, .8], b: [.9, 3, 2], col: [1, .74, .38] }, t, px); N(); steam(name, stage, t, px);
     } else {
       var R = window.Room, e = R.now, c = P.records;
       if (stage === 1) bits(name, stage, 1, 260, 1 - .35 * ss(.3, .75, p), { at: [.12, 5.6, 3.35], col: [.72, .82, 1] }, R.air, px); A(); bits(name, stage, 2, 90, 1, { a: [-.9, .6, .4], b: [1, 7, 2.6], col: [.9, .74, .5] }, t, px); if (e.eyes) odd(3, 2, e.eyes.m || 1, world(c, e.eyes.at), e.eyes.col || [.62, .70, .34], e.eyes.k, t, px, stage); N();
@@ -281,14 +285,16 @@
   function steam(name, stage, t, px) { bits(name, stage, 4, 7, 1, { at: CUPS[name], col: name === "sky" ? [.62, .58, .56] : [.80, .74, .66] }, t, px); }
 
   // ---------- over the picture: a name in the sky, the way on the map ----------
+  function form(o) { return o.L.map(function (l) { var A = o.P[l[0]], B = o.P[l[1]], dx = B[0] - A[0], dy = B[1] - A[1], n = Math.hypot(dx, dy), g = Math.min(7, n * .28); return n < 4 ? "" : "M" + (A[0] + dx / n * g).toFixed(1) + " " + (A[1] + dy / n * g).toFixed(1) + "L" + (B[0] - dx / n * g).toFixed(1) + " " + (B[1] - dy / n * g).toFixed(1); }).join(""); }
   function overlay(svg) {
-    var NS = "http://www.w3.org/2000/svg", mk = function (n, a, to) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); (to || svg).appendChild(e); return e; }, hov = mk("g", { "class": "hov" }), way = mk("g", { "class": "way" }), lines = mk("path", { "class": "form" }, hov), t1 = mk("text", { "class": "nm" }, hov), t2 = mk("text", { "class": "tp" }, hov), done, head, pins = [], pts = null, cum = [0], on = null, self = false;
+    var NS = "http://www.w3.org/2000/svg", mk = function (n, a, to) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); (to || svg).appendChild(e); return e; }, stay = mk("g", { "class": "stay" }), hov = mk("g", { "class": "hov" }), way = mk("g", { "class": "way" }), lines = mk("path", { "class": "form" }, hov), t1 = mk("text", { "class": "nm" }, hov), t2 = mk("text", { "class": "tp" }, hov), done, head, pins = [], pts = null, cum = [0], on = null, self = false;
     return {
+      forms: function (F) { while (stay.firstChild) stay.removeChild(stay.firstChild); F.forEach(function (o) { mk("path", { "class": "form", d: form(o) }, stay); }); }, form: function (i, lit) { if (stay.children[i]) stay.children[i].classList.toggle("on", lit); }, finish: function (how) { stay.classList.toggle("off", how !== "stay"); },
       /** By itself: a constellation that has just been filled. Pointing at another one comes first. */
       show: function (o) { if (o) { if (on) return; self = true; this.hover(o); self = true; } else if (self) { self = false; this.hover(null); } },
       hover: function (o) {
         if (!o && self) return; if (o) self = false; if (o === on) return; on = o; if (!o) { hov.classList.remove("on"); return; }
-        lines.setAttribute("d", o.L.map(function (l) { var A = o.P[l[0]], B = o.P[l[1]], dx = B[0] - A[0], dy = B[1] - A[1], n = Math.hypot(dx, dy), g = Math.min(7, n * .28); return n < 4 ? "" : "M" + (A[0] + dx / n * g).toFixed(1) + " " + (A[1] + dy / n * g).toFixed(1) + "L" + (B[0] - dx / n * g).toFixed(1) + " " + (B[1] - dy / n * g).toFixed(1); }).join(""));
+        lines.setAttribute("d", form(o));
         var xs = o.P.map(function (p) { return p[0]; }), ys = o.P.map(function (p) { return p[1]; }), x = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2, top = Math.min.apply(null, ys), low = Math.max.apply(null, ys), T = topics[o.topic]; t1.textContent = o.name; t2.textContent = T.name + " · " + Math.round(T.have) + " of " + T.all;
         var half = Math.max(t1.getComputedTextLength(), t2.getComputedTextLength()) / 2 + 16; x = Math.min(1280 - half, Math.max(half, x)); var y = low + 26; if (y > 400 || (y > 190 && x > 270 && x < 1010)) y = top - 32; if (y < 58) y = low + 26; t1.setAttribute("x", x); t1.setAttribute("y", y); t2.setAttribute("x", x); t2.setAttribute("y", y + 18); hov.classList.add("on");
       },
@@ -311,11 +317,12 @@
     var s = stageOf(now.name, now.p); if (s !== now.stage && !now.old && !now.wait) { var n = now.name, w = now.wait = needs(n, s); w.then(function () { if (now.wait !== w) return; now.wait = null; if (now.name === n && !now.old) { now.old = [n, now.stage]; now.stage = s; now.mix = 0; tell("stage", s); } }, function () { now.wait = null; }); }
     if (over && now.name === "wagon") over.go(now.shown);
   }
+  /** What a constellation does once all of its topic is held. "stay": its outline comes and stays, without a name; "once": outline and name show for a few breaths; "none": only its stars. */
+  var finish = "stay", full = []; full.due = 0;
   function holdsNow() {
-    for (var i = 0; i < 16; i++) { var was = now.holds[i]; now.holds[i] = figs[i] ? window.Night.shine(figs[i], topics) : 0; if (now.name === "sky" && !now.old && was < .999 && now.holds[i] >= .999 && figs[i].lit === false) { full.push(figs[i]); } if (figs[i]) figs[i].lit = now.holds[i] >= .999; }
-    if (full.length && !full.due) { full.due = now.clock + 1.6; } if (full.due && now.clock > full.due && over) { if (full.on) { over.show(null); full.on = false; full.shift(); full.due = full.length ? now.clock + 1.2 : 0; } else if (full.length) { over.show(full[0]); full.on = true; full.due = now.clock + 5.5; } else full.due = 0; }
+    for (var i = 0; i < 16; i++) { var was = now.holds[i], o = figs[i]; now.holds[i] = o ? window.Night.shine(o, topics) : 0; if (!o) continue; var lit = now.holds[i] >= .999; if (finish === "once" && now.name === "sky" && !now.old && was < .999 && lit && o.lit === false) full.push(o); if (o.lit !== lit) { o.lit = lit; if (over) over.form(i, lit); } }
+    if (full.length && !full.due) full.due = now.clock + 1.6; if (full.due && now.clock > full.due && over) { if (full.on) { over.show(null); full.on = false; full.shift(); full.due = full.length ? now.clock + 1.2 : 0; } else if (full.length) { over.show(full[0]); full.on = true; full.due = now.clock + 5.5; } else full.due = 0; }
   }
-  var full = []; full.due = 0; // constellations that have just been filled: each shows its shape and its name once, for a few breaths
   function draw() { gl.viewport(0, 0, cv.width, cv.height); var t = now.clock; if (now.old && now.mix < 1) { scene(now.old[0], now.old[1], 1, t); var m = now.mix; scene(now.name, now.stage, m * m * (3 - 2 * m), t); } else scene(now.name, now.stage, 1, t); }
   function size() { var w = Math.min(1920, Math.round(cv.clientWidth * Math.min(2, window.devicePixelRatio || 1))); if (w && w !== cv.width) { cv.width = w; cv.height = Math.round(w * 680 / 1280); if (now.name && IX && !dead) draw(); } }
   function arrive(name) { if (over) { over.theme(name); over.hover(null); if (name === "wagon") over.go(now.shown); } holdsNow(); for (var i = 0; i < 16; i++) { now.seen[i] = now.holds[i]; now.fl[i] = 0; } }
@@ -333,7 +340,9 @@
       if (name === "wagon") planRoad((o.day == null ? now.day : o.day) + (o.turn || 0) * 1000); if (name === "records") window.Room.begin(p); now.p = p; now.odd = window.Room.level > 0;
       return needs(name, s).then(function () { if (now.token !== tk) return; fresh(); if (name === "wagon") { rd.at = placeFor(p); rd.from = rd.roll = rd.wait = null; } now.old = now.name && now.name !== name ? [now.name, now.stage] : null; now.mix = now.old ? 0 : 1; now.name = name; now.stage = s; now.wait = null; now.p = now.shown = p; if (name === "sky") { dealSky(now.seed); falls.list = []; falls.next = now.clock + 25 + Math.random() * 45; } arrive(name); if (!now.old) sweep(); tell("show", name); });
     },
-    go: function (p, t) { now.p = p; if (t) topics = t; }, flash: function (topic) { figs.forEach(function (o, i) { if (o.topic === topic && i < 16) now.fl[i] = 1; }); },
+    go: function (p, t) { now.p = p; if (t) topics = t; }, /** A card of this topic was right: its stars answer, but a constellation that is complete stays calm. */
+    flash: function (topic) { figs.forEach(function (o, i) { if (o.topic === topic && i < 16 && (finish === "once" || window.Night.shine(o, topics) < .999)) now.fl[i] = 1; }); },
+    finished: function (how) { finish = how; full.length = 0; full.due = 0; full.on = false; if (over) { over.show(null); over.finish(how); } },
     /** For looking at one place on the road, whatever the day says. */
     visit: function (name, hour) { var q = ROADS.quarters.map(function (l) { return l.indexOf(name) >= 0; }).indexOf(true), a = { name: name, hour: hour || 0, q: q }; rd.plan[q] = a; now.p = now.shown = q * .25 + .12; return roadNeeds(a).then(function () { rd.at = a; rd.from = rd.roll = rd.wait = null; tell("road", a); draw(); }); },
     /** A card has just changed: the only moment at which something in the records room may stand elsewhere. */
